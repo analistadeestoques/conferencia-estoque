@@ -11,11 +11,15 @@
   const novoSetor = nome => ({ id: novoId(), nome, itens: [], cont: {}, sys: {}, obs: {}, resp: '', data: '', cego: false });
   const novaEmpresa = (nome, setores) => ({ id: novoId(), nome, setores: setores.map(novoSetor) });
   const ORDEM = ['Portal A&B', 'Portal Beach', 'Shangrila', 'Status Motel', 'Diamond Motel'];
+  /* Setor = onde o estoque está (Cozinha, Bar, PDV). Almoxarifado é o padrão de toda empresa.
+     Grupo (família) é a lista interna "setores" de cada empresa. */
+  const ALMOX = 'Almoxarifado';
   function estadoInicial() {
     const cozinha = ['Cereais diversos', 'Frios e embutidos', 'Proteínas', 'Uso e consumo', 'Limpeza'];
-    const motel = ['Almoxarifado', 'PDV'];
+    const motel = () => Object.assign(novaEmpresa('', ['Geral']), { locais: ['PDV'] });
+    const comNome = nome => Object.assign(motel(), { nome });
     const empresas = [novaEmpresa('Portal A&B', ['Geral']), novaEmpresa('Portal Beach', cozinha), novaEmpresa('Shangrila', cozinha),
-      novaEmpresa('Status Motel', motel), novaEmpresa('Diamond Motel', motel)];
+      comNome('Status Motel'), comNome('Diamond Motel')];
     return { app: 'conferencia-estoque', v: 1, empresasSeparadas: true, empresas, sel: { emp: empresas[0].id, set: empresas[0].setores[0].id } };
   }
 
@@ -55,7 +59,7 @@
     arrumar(ab);
     const moteis = achar('Motéis');
     if (moteis && !moteis.setores.some(s => s.itens.length)) estado.empresas = estado.empresas.filter(e => e !== moteis);
-    for (const n of ['Status Motel', 'Diamond Motel']) if (!achar(n)) estado.empresas.push(novaEmpresa(n, ['Almoxarifado', 'PDV']));
+    for (const n of ['Status Motel', 'Diamond Motel']) if (!achar(n)) estado.empresas.push(Object.assign(novaEmpresa(n, ['Geral']), { locais: ['PDV'] }));
     const pos = e => { const i = ORDEM.indexOf(e.nome); return i < 0 ? ORDEM.length : i; };
     estado.empresas.sort((x, y) => pos(x) - pos(y));
     estado.empresasSeparadas = true;
@@ -183,7 +187,7 @@
   function locaisDoProduto(empresa, id) {
     const { s, it } = procurar(empresa, id), p = retrato(s, it);
     const todos = empresa.setores.flatMap(x => x.itens.map(i => retrato(x, i))).concat(empresa.desligados || []);
-    return [...new Set(todos.filter(x => mesmoProduto(x, p)).map(x => x.cat || x.setor))];
+    return [...new Set(todos.filter(x => mesmoProduto(x, p)).map(localItem))];
   }
   function excluirProduto(empresa, id) {
     const { s, it } = procurar(empresa, id), p = retrato(s, it);
@@ -224,54 +228,65 @@
 
   /* Colunas: Código | Item | Unidade | Categoria. Uma coluna só = nome do item. */
   function importarCadastro(setor, texto, opc = {}) {
+    /* Com setor escolhido, só os itens dele são procurados ou removidos. */
+    const doLocal = i => !opc.local || localItem(i) === opc.local;
     let ls = linhas(texto);
     if (ls.length && ehCabecalho(ls[0])) ls = ls.slice(1);
     const vistos = new Set();
     let novos = 0, atualizados = 0;
     const ignorados = [];
     for (const l of ls) {
-      const [cod, nome, un, cat] = l.length === 1 ? ['', l[0]] : l;
+      const [cod, nome, un, coluna] = l.length === 1 ? ['', l[0]] : l;
+      /* Com setor escolhido na tela, é ele que vale, não a 4ª coluna da lista. */
+      const cat = opc.local ? '' : coluna;
       if (!nome) { ignorados.push(l.join(' | ')); continue; }
-      let it = achar(setor, cod, nome);
-      if (!it && (opc.desligados || []).some(d => (cat ? d.cat === cat : d.setor === setor.nome) && igualCod(d, { cod, nome }))) {
+      let it = achar({ itens: setor.itens.filter(doLocal) }, cod, nome);
+      if (!it && (opc.desligados || []).some(d => (opc.local ? localItem(d) === opc.local : cat || opc.cat ? d.cat === (cat || opc.cat) : d.setor === setor.nome) && igualCod(d, { cod, nome }))) {
         ignorados.push(l.join(' | ') + ' (item desligado)'); continue;
       }
       /* Colar o item de novo desfaz a exclusão dele. */
       if (opc.excluidos) for (let k = opc.excluidos.length - 1; k >= 0; k--) {
         const d = opc.excluidos[k];
-        if ((cat && !d.tudo ? d.cat === cat : d.tudo || d.setor === setor.nome) && igualCod(d, { cod, nome })) opc.excluidos.splice(k, 1);
+        const onde = cat || opc.cat;
+        const aqui = d.tudo || (opc.local ? localItem(d) === opc.local : onde ? d.cat === onde : d.setor === setor.nome);
+        if (aqui && igualCod(d, { cod, nome })) opc.excluidos.splice(k, 1);
       }
       if (it && vistos.has(it.id)) { ignorados.push(l.join(' | ') + ' (repetido)'); continue; }
       if (it) atualizados++;
       else { it = { id: novoId(), cod: '', nome: '', un: '', cat: '' }; setor.itens.push(it); novos++; }
-      it.nome = nome; if (cod) it.cod = cod; if (un) it.un = un; if (cat) it.cat = cat;
+      it.nome = nome; if (cod) it.cod = cod; if (un) it.un = un; if (cat) it.cat = cat; else if (!it.cat && opc.cat) it.cat = opc.cat;
       vistos.add(it.id);
     }
     let removidos = 0;
     if (opc.removerAusentes && vistos.size) {
-      setor.itens = setor.itens.filter(i => { if (vistos.has(i.id)) return true; apagarDados(setor, i.id); removidos++; return false; });
+      setor.itens = setor.itens.filter(i => { if (vistos.has(i.id) || !doLocal(i)) return true; apagarDados(setor, i.id); removidos++; return false; });
     }
     return { novos, atualizados, removidos, ignorados };
   }
 
   /* Primeira coluna = código (ou nome); última coluna = saldo. Substitui o saldo anterior. */
-  function importarSaldo(setor, texto) {
+  function importarSaldo(setor, texto, local) {
+    const itens = setor.itens.filter(i => !local || localItem(i) === local);
     let ls = linhas(texto);
     if (ls.length && ehCabecalho(ls[0])) ls = ls.slice(1);
     const sys = {}, naoEncontrados = [], invalidos = [], somados = [];
     for (const l of ls) {
       const q = l.length > 1 ? numSistema(l[l.length - 1]) : null;
       if (q === null) { invalidos.push(l.join(' | ')); continue; }
-      const iguais = setor.itens.filter(x => x.cod && chaveCod(x.cod) === chaveCod(l[0]));
+      const iguais = itens.filter(x => x.cod && chaveCod(x.cod) === chaveCod(l[0]));
       if (iguais.length > 1) { naoEncontrados.push(l.join(' | ') + ' (código repetido no setor: use Importar Excel do sistema)'); continue; }
-      const it = achar(setor, l[0]) || setor.itens.find(x => norm(x.nome) === norm(l[0]));
+      const it = achar({ itens }, l[0]) || itens.find(x => norm(x.nome) === norm(l[0]));
       if (!it) { naoEncontrados.push(l.join(' | ')); continue; }
       if (it.id in sys) { somados.push(it.nome); sys[it.id] = arred(sys[it.id] + q); }
       else sys[it.id] = q;
     }
     const casados = Object.keys(sys).length;
-    if (casados) setor.sys = sys;
-    return { casados, semSaldo: setor.itens.filter(i => !(i.id in setor.sys)).length, naoEncontrados, invalidos, somados };
+    if (casados) {
+      /* Substitui o saldo só do que foi tratado agora. */
+      const meus = new Set(itens.map(i => i.id));
+      setor.sys = Object.assign(Object.fromEntries(Object.entries(setor.sys).filter(([id]) => !meus.has(id))), sys);
+    }
+    return { casados, semSaldo: itens.filter(i => !(i.id in setor.sys)).length, naoEncontrados, invalidos, somados };
   }
 
   /* Exportação "Posição de Estoque": setor = família; categoria = empresa e local.
@@ -434,7 +449,7 @@
 
   function relatorio(empresa, setor, soDivergencias) {
     const r = resumo(setor), out = [];
-    out.push('RELATÓRIO DE CONFERÊNCIA', 'Empresa: ' + empresa, 'Setor: ' + setor.nome, 'Data: ' + dataBR(setor.data), 'Responsável: ' + setor.resp, '',
+    out.push('RELATÓRIO DE CONFERÊNCIA', 'Empresa: ' + empresa, ...(setor.local ? ['Setor: ' + setor.local] : []), 'Grupo: ' + setor.nome, 'Data: ' + dataBR(setor.data), 'Responsável: ' + setor.resp, '',
       'Itens: ' + r.total + ' | Contados: ' + r.contados + ' | OK: ' + r.ok,
       'Faltas: ' + r.falta + ' | Sobras: ' + r.sobra + ' | Sem saldo: ' + r.sem_saldo, 'Não contados: ' + r.nao_contado, '');
     let n = 0;
@@ -461,10 +476,10 @@
     return '"' + v.replace(/"/g, '""') + '"';
   }
   function csv(empresa, setor) {
-    const cab = ['Empresa', 'Setor', 'Data', 'Responsável', 'Código', 'Item', 'Unidade', 'Categoria', 'Contagens', 'Contagem Física', 'Saldo Sistema', 'Diferença', 'Situação', 'Observação'];
+    const cab = ['Empresa', 'Grupo', 'Data', 'Responsável', 'Código', 'Item', 'Unidade', 'Setor', 'Contagens', 'Contagem Física', 'Saldo Sistema', 'Diferença', 'Situação', 'Observação'];
     const ls = setor.itens.map(it => {
       const s = situacao(setor, it);
-      return [empresa, setor.nome, dataBR(setor.data), setor.resp, it.cod, it.nome, it.un, it.cat, (setor.cont[it.id] || []).map(fmt).join(' + '),
+      return [empresa, setor.nome, dataBR(setor.data), setor.resp, it.cod, it.nome, it.un, localItem(it), (setor.cont[it.id] || []).map(fmt).join(' + '),
         s.fisico, s.saldo, s.dif, ROTULO[s.tipo], setor.obs[it.id] || ''].map(celula).join(';');
     });
     return [cab.join(';'), ...ls].join('\r\n');
@@ -535,7 +550,80 @@
   /* Família fora da tabela vira um grupo com o próprio nome. */
   const grupoDe = familia => Object.keys(GRUPOS).find(g => GRUPOS[g].includes(norm(familia))) || nomeArq(familia);
   const gruposDe = empresa => [...new Set(empresa.setores.filter(s => s.itens.length).map(s => grupoDe(s.nome)))].sort();
-  const localItem = it => (it.cat || '').replace(/^(Hotel|A&B) - /, '');
+  const localItem = it => (it.cat || '').replace(/^(Hotel|A&B) - /, '') || ALMOX;
+  function locaisDe(empresa) {
+    const todos = empresa.setores.flatMap(s => s.itens.map(localItem)).concat(empresa.locais || []);
+    return [ALMOX, ...[...new Set(todos)].filter(l => l !== ALMOX).sort((x, y) => x.localeCompare(y, 'pt-BR'))];
+  }
+  const temItens = (grupo, local) => grupo.itens.some(i => localItem(i) === local);
+  const vinculado = (empresa, local, grupo) => ((empresa.vinculos || {})[local] || []).includes(grupo);
+  const gruposNoLocal = (empresa, local) => empresa.setores.filter(s => temItens(s, local) || vinculado(empresa, local, s.nome));
+  function vincular(empresa, local, grupo, ligado) {
+    const v = empresa.vinculos = empresa.vinculos || {};
+    v[local] = (v[local] || []).filter(g => g !== grupo).concat(ligado ? [grupo] : []);
+    if (!v[local].length) delete v[local];
+  }
+  function nomeLivre(empresa, nome, fora) {
+    nome = String(nome || '').replace(/\s+/g, ' ').trim();
+    if (!nome) throw new Error('Informe o nome do setor.');
+    if (locaisDe(empresa).some(l => l !== fora && norm(l) === norm(nome))) throw new Error('Já existe o setor “' + nome + '”.');
+    return nome;
+  }
+  function criarLocal(empresa, nome) {
+    nome = nomeLivre(empresa, nome);
+    empresa.locais = (empresa.locais || []).concat(nome);
+    return nome;
+  }
+  /* Setor que veio dos produtos tem o nome do sistema: só muda quando estiver vazio. */
+  function conferirVazio(empresa, local) {
+    if (local === ALMOX) throw new Error('O Almoxarifado é o padrão de toda empresa.');
+    if (empresa.setores.some(s => temItens(s, local))) throw new Error('Este setor tem produtos. Desative, exclua ou mude os produtos de setor em Menu → Itens.');
+  }
+  function excluirLocal(empresa, local) {
+    conferirVazio(empresa, local);
+    empresa.locais = (empresa.locais || []).filter(l => l !== local);
+    if (empresa.vinculos) delete empresa.vinculos[local];
+  }
+  function renomearLocal(empresa, de, para) {
+    conferirVazio(empresa, de);
+    para = nomeLivre(empresa, para, de);
+    empresa.locais = (empresa.locais || []).filter(l => l !== de).concat(para);
+    if (empresa.vinculos && empresa.vinculos[de]) { empresa.vinculos[para] = empresa.vinculos[de]; delete empresa.vinculos[de]; }
+  }
+  function renomearGrupo(empresa, grupo, nome) {
+    for (const g of Object.values(empresa.vinculos || {})) g.forEach((x, i) => { if (x === grupo.nome) g[i] = nome; });
+    grupo.nome = nome;
+  }
+  /* Categoria gravada num item novo daquele setor: segue o formato já usado na empresa. */
+  function catPara(empresa, local) {
+    for (const s of empresa.setores) for (const i of s.itens) if (i.cat && localItem(i) === local) return i.cat;
+    const prefixo = { 'Portal Beach': 'Hotel - ', 'Portal A&B': 'A&B - ' }[empresa.nome];
+    return prefixo ? prefixo + local : local === ALMOX ? '' : local;
+  }
+  /* Cadastros antigos tinham "Almoxarifado" e "PDV" como grupos: viram setores. */
+  function ajustarSetores(estado) {
+    let mudou = false;
+    for (const e of estado.empresas) {
+      const velhos = e.setores.filter(s => s.nome === ALMOX || s.nome === 'PDV');
+      if (!velhos.length) continue;
+      mudou = true;
+      for (const s of velhos) {
+        if (s.nome === 'PDV' && !(e.locais || []).includes('PDV')) e.locais = (e.locais || []).concat('PDV');
+        if (s.itens.length) {
+          let g = e.setores.find(x => x.nome === 'Geral');
+          if (!g) { g = novoSetor('Geral'); e.setores.push(g); }
+          for (const it of s.itens) {
+            if (!it.cat && s.nome === 'PDV') it.cat = 'PDV';
+            g.itens.push(it);
+            for (const k of ['cont', 'sys', 'obs']) if (s[k][it.id] !== undefined) g[k][it.id] = s[k][it.id];
+          }
+        }
+        e.setores = e.setores.filter(x => x !== s);
+      }
+      if (!e.setores.length) e.setores = [novoSetor('Geral')];
+    }
+    return mudou;
+  }
 
   const CHAVES_PRIVADAS = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'usuario'];
   function backupSemPins(estado) {
@@ -566,6 +654,8 @@
   /* Lista de itens para os outros aparelhos: sem saldo, contagem, observação ou usuários. */
   const listaItens = estado => ({ empresas: estado.empresas.map(e => {
     const r = { nome: e.nome, setores: e.setores.map(s => ({ nome: s.nome, itens: s.itens.map(i => ({ cod: i.cod || '', nome: i.nome, un: i.un || '', cat: i.cat || '' })) })) };
+    if (e.locais) r.locais = e.locais.slice();
+    if (e.vinculos) r.vinculos = JSON.parse(JSON.stringify(e.vinculos));
     /* Motel: o kit por apartamento acompanha a lista; valores e Sismotel não. */
     const m = estado.motel && estado.motel[nomeArq(e.nome)];
     if (m) r.motel = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: i.cod, nome: i.nome, grupo: i.grupo, kit: i.kit })) };
@@ -612,6 +702,7 @@
       if (!setores.length) setores.push(novoSetor('Geral'));
       const nova = { id: velha ? velha.id : novoId(), nome: le.nome, setores };
       for (const k of ['desligados', 'ajustes', 'excluidos']) if (velha && velha[k]) nova[k] = velha[k];
+      for (const k of ['locais', 'vinculos']) if (le[k]) nova[k] = JSON.parse(JSON.stringify(le[k]));
       return nova;
     });
     /* Empresa que saiu da lista só fica se tiver contagem. */
@@ -643,6 +734,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { ALMOX, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

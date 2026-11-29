@@ -39,12 +39,20 @@
     estado.motel = estado.motel || {};
     const velho = estado.motel[chave(empresa)] || {};
     estado.motel[chave(empresa)] = { aptos: p.aptos, itens: p.itens, conf: velho.conf || novaConf(''), sismotel: velho.sismotel || {} };
-    let s = empresa.setores.find(x => C.norm(x.nome) === 'almoxarifado');
-    if (!s) { s = C.novoSetor('Almoxarifado'); empresa.setores.push(s); }
-    const tem = new Set(s.itens.map(i => C.chaveCod(i.cod)));
-    const desligado = i => (empresa.desligados || []).concat(empresa.excluidos || []).some(d => (d.tudo || d.setor === s.nome) && C.chaveCod(d.cod) === C.chaveCod(i.cod));
+    /* Os produtos entram no Almoxarifado, separados pelo grupo da planilha. */
+    const tem = new Set(empresa.setores.flatMap(s => s.itens).filter(i => C.localItem(i) === C.ALMOX).map(i => C.chaveCod(i.cod)));
+    const desligado = i => (empresa.desligados || []).concat(empresa.excluidos || []).some(d => (d.tudo || C.localItem(d) === C.ALMOX) && C.chaveCod(d.cod) === C.chaveCod(i.cod));
     const novos = p.itens.filter(i => !tem.has(C.chaveCod(i.cod)) && !desligado(i));
-    C.importarCadastro(s, novos.map(i => i.cod + '\t' + i.nome + '\tun').join('\n'), false);
+    for (const i of novos) {
+      const nome = i.grupo || 'Geral';
+      let s = empresa.setores.find(x => C.norm(x.nome) === C.norm(nome));
+      if (!s) { s = C.novoSetor(nome); empresa.setores.push(s); }
+      C.importarCadastro(s, i.cod + '\t' + i.nome + '\tun');
+    }
+    if (novos.length) {
+      empresa.setores = empresa.setores.filter(s => s.itens.length || s.nome !== 'Geral');
+      empresa.setores.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+    }
     return { empresa: empresa.nome, aptos: p.aptos, produtos: p.itens.length, noKit: p.itens.filter(i => i.kit).length, novos: novos.length };
   }
 

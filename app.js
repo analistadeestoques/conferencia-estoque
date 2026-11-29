@@ -22,8 +22,8 @@
   }
   function converter() {
     const antes = JSON.stringify(estado);
-    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado);
-    if (!familias && !empresas) return;
+    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado), setores = C.ajustarSetores(estado);
+    if (!familias && !empresas && !setores) return;
     /* Guarda uma cópia da organização anterior antes de gravar a nova. */
     try { localStorage.setItem(KEY + '-antes-familias', antes); } catch (e) { /* sem espaço: segue */ }
   }
@@ -31,24 +31,25 @@
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
   const emp = () => estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0];
-  const setor = () => emp().setores.find(s => s.id === estado.sel.set) || emp().setores[0];
+  /* Setor escolhido (o Almoxarifado é o padrão) e o grupo aberto nele. */
+  const loc = () => C.locaisDe(emp()).includes(estado.sel.loc) ? estado.sel.loc : C.ALMOX;
+  const grupos = () => C.gruposNoLocal(emp(), loc());
+  const setor = () => { const g = grupos(); return g.find(s => s.id === estado.sel.set) || g[0] || emp().setores[0]; };
+  /* O grupo aberto, só com os itens do setor escolhido. */
+  const noLocal = () => { const s = setor(); return Object.assign({}, s, { local: loc(), itens: s.itens.filter(i => C.localItem(i) === loc()) }); };
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
-  /* A categoria guarda "Hotel - Almoxarifado"; na tela, o filtro mostra só o local. */
-  const COM_EMPRESA = /^(Hotel|A&B) - /;
-  const localDe = c => (c || '').replace(COM_EMPRESA, '');
   function opcoes(sel, lista, valor) {
     sel.replaceChildren(...lista.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
     sel.value = valor;
   }
   function tudo() {
-    const e = emp(), s = setor();
-    estado.sel = { emp: e.id, set: s.id };
+    const e = emp(), l = loc(), s = setor(), g = grupos();
+    estado.sel = { emp: e.id, set: s.id, loc: l };
     s.data = hoje();
     opcoes($('emp'), estado.empresas.map(x => [x.id, x.nome]), e.id);
-    opcoes($('set'), e.setores.map(x => [x.id, x.nome]), s.id);
-    const cats = [...new Set(s.itens.map(i => localDe(i.cat)).filter(Boolean))].sort();
-    opcoes($('cat'), [['', 'Local de estoque'], ...cats.map(c => [c, c])], cats.includes($('cat').value) ? $('cat').value : '');
+    opcoes($('loc'), C.locaisDe(e).map(x => [x, x]), l);
+    opcoes($('set'), g.length ? g.map(x => [x.id, x.nome]) : [['', 'Nenhum grupo']], g.length ? s.id : '');
     $('cego').checked = s.cego;
     cabecalho();
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
@@ -58,7 +59,7 @@
   }
 
   function status() {
-    const r = C.resumo(setor());
+    const r = C.resumo(noLocal());
     $('stat').textContent = r.contados + ' de ' + r.total + ' contados' + (setor().cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
   }
   const visiveis = () => [...document.querySelectorAll('.it .valor')];
@@ -71,7 +72,7 @@
     if (it.un) titulo.append(el('span', 'un', it.un));
     nm.append(titulo);
     const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), add = el('button', 'p', '+'), chips = el('div', 'chips');
-    inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'next';
+    inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'next';
     add.title = 'Somar'; ent.append(inp, add); cont.append(ent, chips);
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
@@ -115,19 +116,16 @@
   }
 
   function lista() {
-    const s = setor(), q = C.norm($('q').value), cat = $('cat').value, f = $('filtro').value;
-    const itens = s.itens.filter(it => {
+    const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
+    const itens = aqui.filter(it => {
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
-      if (cat && localDe(it.cat) !== cat) return false;
       const t = C.situacao(s, it).tipo;
       if (f === 'recont') return pedidas().includes(K.chave(it));
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
-    const grupos = new Map();
-    itens.forEach(it => { const g = localDe(it.cat) || 'Sem categoria'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(it); });
-    const nos = [];
-    grupos.forEach((g, nome) => { nos.push(el('h2', '', nome)); g.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(it => nos.push(linha(it))); });
-    if (!nos.length) nos.push(el('div', 'vazio', s.itens.length ? 'Nenhum item com esses filtros.' : 'Este setor ainda não tem itens. Toque em Menu → Cadastrar itens e cole a sua lista.'));
+    const nos = itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(linha);
+    if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
+      : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
     $('lista').replaceChildren(...nos);
     status();
     avisos();
@@ -147,18 +145,19 @@
     $('filtro').querySelector('[value=recont]').hidden = !n;
     if (!n && $('filtro').value === 'recont') { $('filtro').value = ''; lista(); }
     $('bRecont').hidden = !n || !!info.origem;
-    const aqui = setor().itens.filter(i => pedidas().includes(K.chave(i))).length;
-    $('bRecont').textContent = '🔁 Recontagem pedida: ' + n + (n === 1 ? ' item' : ' itens') + ' (' + aqui + ' nesta família)';
+    const aqui = noLocal().itens.filter(i => pedidas().includes(K.chave(i))).length;
+    $('bRecont').textContent = '🔁 Recontagem pedida: ' + n + (n === 1 ? ' item' : ' itens') + ' (' + aqui + ' neste grupo e setor)';
   }
-  $('bRecont').onclick = () => { $('filtro').value = 'recont'; $('q').value = ''; $('cat').value = ''; lista(); };
+  $('bRecont').onclick = () => { $('filtro').value = 'recont'; $('q').value = ''; lista(); };
 
   document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('emp').onchange = () => { estado.sel = { emp: $('emp').value, set: '' }; salvar(); tudo(); salvar(); };
+  $('loc').onchange = () => { estado.sel = { emp: emp().id, set: estado.sel.set, loc: $('loc').value }; tudo(); salvar(); };
   $('set').onchange = () => { estado.sel.set = $('set').value; tudo(); salvar(); };
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 31;
+  const VERSAO = 32;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -494,27 +493,32 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { cabecalho(); if (!identificado()) pedirUsuario(); } });
 
   /* O relatório leva quem contou o setor; se ninguém contou ainda, quem está usando. */
-  const paraRelatorio = () => { const s = setor(); s.data = hoje(); return Object.assign({}, s, { resp: s.resp || estado.usuario || '' }); };
+  const paraRelatorio = () => { setor().data = hoje(); const s = noLocal(); return Object.assign(s, { resp: s.resp || estado.usuario || '' }); };
   $('cego').onchange = () => { setor().cego = $('cego').checked; salvar(); tudo(); };
-  $('q').oninput = $('cat').onchange = $('filtro').onchange = lista;
+  $('q').oninput = $('filtro').onchange = lista;
   $('bFiltros').onclick = () => { $('painelF').hidden = !$('painelF').hidden; $('bFiltros').setAttribute('aria-expanded', !$('painelF').hidden); };
   /* Botão destacado quando algum filtro está escondendo itens. */
   function marcarFiltros() {
-    const n = [$('cat').value, $('filtro').value, setor().cego].filter(Boolean).length;
+    const n = [$('filtro').value, setor().cego].filter(Boolean).length;
     $('bFiltros').textContent = n ? 'Filtros (' + n + ')' : 'Filtros';
     $('bFiltros').classList.toggle('ativo', !!n);
   }
 
-  /* Telas do menu escolhem empresa e grupo nelas mesmas; a tela de contagem acompanha. */
-  const irPara = (empresaId, setorId) => { estado.sel = { emp: empresaId, set: setorId || '' }; salvar(); tudo(); salvar(); };
-  function onde(selEmp, selSet, depois) {
-    const encher = () => {
+  /* Telas do menu escolhem empresa, setor e grupo nelas mesmas; a tela de contagem acompanha. */
+  const irPara = (empresaId, local, setorId) => { estado.sel = { emp: empresaId, set: setorId || '', loc: local }; salvar(); tudo(); salvar(); };
+  /* todos: lista todos os grupos (para cadastrar num grupo que o setor ainda não tem). */
+  function onde(selEmp, selLoc, selSet, depois, todos) {
+    const encher = (grupoId) => {
       opcoes($(selEmp), estado.empresas.map(x => [x.id, x.nome]), emp().id);
-      if (selSet) opcoes($(selSet), emp().setores.map(x => [x.id, x.nome]), setor().id);
+      if (selLoc) opcoes($(selLoc), C.locaisDe(emp()).map(x => [x, x]), loc());
+      if (!selSet) return;
+      const g = todos ? emp().setores : grupos();
+      opcoes($(selSet), g.length ? g.map(x => [x.id, x.nome]) : [['', 'Nenhum grupo']], g.some(x => x.id === grupoId) ? grupoId : g.length ? g[0].id : '');
     };
-    $(selEmp).onchange = () => { irPara($(selEmp).value); encher(); depois(); };
-    if (selSet) $(selSet).onchange = () => { irPara(emp().id, $(selSet).value); depois(); };
-    encher();
+    $(selEmp).onchange = () => { irPara($(selEmp).value); encher(setor().id); depois(); };
+    if (selLoc) $(selLoc).onchange = () => { const g = selSet && $(selSet).value; irPara(emp().id, $(selLoc).value, g); encher(g); depois(); };
+    if (selSet) $(selSet).onchange = () => { irPara(emp().id, loc(), $(selSet).value); depois(); };
+    encher(setor().id);
   }
 
   /* Importação */
@@ -522,9 +526,9 @@
   function abrirImp(m) {
     modo = m;
     $('impT').textContent = m === 'itens' ? 'Cadastrar itens' : 'Saldo do sistema';
-    onde('impEmp', 'impSet', () => { $('dres').textContent = ''; });
+    onde('impEmp', 'impLoc', 'impSet', () => { $('dres').textContent = ''; }, true);
     $('impA').textContent = m === 'itens'
-      ? 'Copie da planilha e cole, nesta ordem: Código, Item, Unidade, Categoria. Uma coluna só é lida como nome do item.'
+      ? 'Copie da planilha e cole, nesta ordem: Código, Item, Unidade. Uma coluna só é lida como nome do item. Os itens entram no setor e no grupo escolhidos acima.'
       : 'Cole duas colunas: Código (ou nome do item) e Quantidade. Havendo mais colunas, vale a primeira e a última. Substitui o saldo anterior.';
     $('impRl').style.display = m === 'itens' ? '' : 'none';
     $('impX').value = ''; $('impF').value = ''; $('impR').checked = false; $('dres').textContent = '';
@@ -543,18 +547,18 @@
   };
   const bloco = (titulo, l) => l.length ? '\n\n' + titulo + ' (' + l.length + '):\n' + l.slice(0, 30).join('\n') + (l.length > 30 ? '\n…' : '') : '';
   $('impOk').onclick = () => {
-    const s = setor(), t = $('impX').value;
+    const s = emp().setores.find(x => x.id === $('impSet').value), local = $('impLoc').value, t = $('impX').value;
     if (!t.trim()) { $('dres').textContent = 'Cole a lista ou escolha um arquivo.'; return; }
     if (modo === 'itens') {
       if ($('impR').checked && !confirm('Itens fora da lista serão removidos, junto com suas contagens. Continuar?')) return;
-      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados, excluidos: emp().excluidos });
+      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados, excluidos: emp().excluidos, local, cat: C.catPara(emp(), local) });
       $('dres').textContent = r.novos + ' novos, ' + r.atualizados + ' atualizados, ' + r.removidos + ' removidos.' + bloco('Linhas ignoradas', r.ignorados);
     } else {
-      const r = C.importarSaldo(s, t);
-      $('dres').textContent = (r.casados ? 'Saldo carregado para ' + r.casados + ' itens. Itens do setor sem saldo: ' + r.semSaldo + '.' : 'Nenhuma linha casou com os itens. O saldo anterior foi mantido.') +
+      const r = C.importarSaldo(s, t, local);
+      $('dres').textContent = (r.casados ? 'Saldo carregado para ' + r.casados + ' itens. Itens deste setor e grupo sem saldo: ' + r.semSaldo + '.' : 'Nenhuma linha casou com os itens. O saldo anterior foi mantido.') +
         bloco('NÃO encontrados no cadastro', r.naoEncontrados) + bloco('Sem quantidade válida', r.invalidos) + bloco('Repetidos e somados', r.somados);
     }
-    salvar(); tudo();
+    irPara(emp().id, local, s.id);
   };
 
   /* Excel "Posição de Estoque" */
@@ -587,7 +591,7 @@
 
   /* Relatório */
   const textoRel = () => { $('relX').value = C.relatorio(emp().nome, paraRelatorio(), $('relD').checked); };
-  $('bRel').onclick = () => { $('dMenu').close(); onde('relEmp', 'relSet', textoRel); textoRel(); $('dRel').showModal(); };
+  $('bRel').onclick = () => { $('dMenu').close(); onde('relEmp', 'relLoc', 'relSet', textoRel); textoRel(); $('dRel').showModal(); };
   $('relD').onchange = textoRel;
   $('relC').onclick = async () => {
     try { await navigator.clipboard.writeText($('relX').value); }
@@ -627,7 +631,7 @@
     return enviando;
   }
   const agora = () => new Date().toTimeString().slice(0, 8).replace(':', 'h').replace(':', '-');
-  const localAtual = () => $('cat').value;
+  const localAtual = () => loc();
   function montar() {
     const data = hoje(), hora = agora(), grupo = $('fGrupo').value;
     const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora);
@@ -643,7 +647,7 @@
     $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
       + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
     $('fOk').disabled = !r.contados;
-    if (!r.contados) $('fMsg').textContent = r.total ? 'Nenhum item contado neste grupo.' : 'Este grupo não tem itens no local escolhido.';
+    if (!r.contados) $('fMsg').textContent = r.total ? 'Nenhum item contado neste grupo.' : 'Este grupo não tem itens no setor escolhido.';
   }
   $('bFim').onclick = () => {
     if (!identificado()) return pedirUsuario();
@@ -652,7 +656,7 @@
     if (!servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return abrirServidor(); }
     const atual = C.grupoDe(setor().nome);
     opcoes($('fGrupo'), grupos.map(g => [g, g.replace(/_/g, ' ')]), grupos.includes(atual) ? atual : grupos[0]);
-    $('fOnde').textContent = emp().nome + ' · ' + (localAtual() || 'todos os locais') + ' · ' + estado.usuario;
+    $('fOnde').textContent = emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
     resumoFim();
     $('dFim').showModal();
   };
@@ -846,28 +850,31 @@
   const renomear = (alvo, msg) => { const n = pedir(msg, alvo.nome); if (n) alvo.nome = n; return !!n; };
   const TELAS = {
     setores: {
-      titulo: () => 'Setores', porEmpresa: true, novo: '+ Novo setor',
-      criar: () => { const n = pedir('Nome do novo setor'); if (!n) return false; const s = C.novoSetor(n); emp().setores.push(s); estado.sel.set = s.id; return true; },
+      titulo: () => 'Grupos', porEmpresa: true, novo: '+ Novo grupo',
+      criar: () => {
+        const n = pedir('Nome do novo grupo (ele aparece no setor ' + loc() + ')'); if (!n) return false;
+        if (emp().setores.some(s => C.norm(s.nome) === C.norm(n))) { alert('Esta empresa já tem o grupo “' + n + '”.'); return false; }
+        const s = C.novoSetor(n); emp().setores.push(s); C.vincular(emp(), loc(), n, true); estado.sel.set = s.id; return true; },
       linhas: () => emp().setores.map(s => [s.nome + ' · ' + itensDe(s.itens.length), [
-        ['Renomear', () => renomear(s, 'Novo nome do setor')],
-        ['Excluir itens', () => { if (!confirm('Excluir TODOS os ' + s.itens.length + ' itens de “' + emp().nome + ' / ' + s.nome + '”, com contagens e saldos?')) return false; s.itens = []; zerarSetor(s); return true; }, 'x'],
-        ['Excluir setor', () => {
-          if (emp().setores.length < 2) { alert('A empresa precisa de pelo menos um setor.'); return false; }
-          if (!confirm('Excluir o setor “' + s.nome + '” com itens e contagens?')) return false;
+        ['Renomear', () => { const n = pedir('Novo nome do grupo', s.nome); if (n) C.renomearGrupo(emp(), s, n); return !!n; }],
+        ['Excluir itens', () => { if (!confirm('Excluir TODOS os ' + s.itens.length + ' itens de “' + emp().nome + ' / ' + s.nome + '”, de todos os setores, com contagens e saldos?')) return false; s.itens = []; zerarSetor(s); return true; }, 'x'],
+        ['Excluir grupo', () => {
+          if (emp().setores.length < 2) { alert('A empresa precisa de pelo menos um grupo.'); return false; }
+          if (!confirm('Excluir o grupo “' + s.nome + '” com itens e contagens, em todos os setores?')) return false;
           emp().setores = emp().setores.filter(x => x !== s); return true; }, 'x']]])
     },
     empresas: {
       titulo: () => 'Empresas', novo: '+ Nova empresa',
-      criar: () => { const n = pedir('Nome da nova empresa'); if (!n) return false; const e = C.novaEmpresa(n, ['Geral']); estado.empresas.push(e); estado.sel = { emp: e.id, set: e.setores[0].id }; return true; },
+      criar: () => { const n = pedir('Nome da nova empresa'); if (!n) return false; const e = C.novaEmpresa(n, ['Geral']); C.vincular(e, C.ALMOX, 'Geral', true); estado.empresas.push(e); estado.sel = { emp: e.id, set: e.setores[0].id }; return true; },
       linhas: () => estado.empresas.map(e => [e.nome, [
         ['Renomear', () => renomear(e, 'Novo nome da empresa')],
         ['Excluir', () => {
           if (estado.empresas.length < 2) { alert('É preciso manter pelo menos uma empresa.'); return false; }
-          if (!confirm('Excluir a empresa “' + e.nome + '” com todos os setores?')) return false;
+          if (!confirm('Excluir a empresa “' + e.nome + '” com todos os grupos e setores?')) return false;
           estado.empresas = estado.empresas.filter(x => x !== e); return true; }, 'x']]])
     },
     nova: {
-      titulo: () => 'Nova conferência', porEmpresa: true, txt: 'Escolha o setor. Zera contagens, saldo e observações; os itens ficam.',
+      titulo: () => 'Nova conferência', porEmpresa: true, txt: 'Escolha o grupo. Zera contagens, saldo e observações dele em todos os setores; os itens ficam.',
       linhas: () => emp().setores.map(s => [s.nome, [['Zerar', () => { if (!confirm('Zerar contagens, saldo e observações de “' + s.nome + '”?')) return false; zerarSetor(s); return true; }, 'x']]])
     },
     zerar: {
@@ -884,7 +891,7 @@
     $('lTitulo').textContent = t.titulo();
     $('lTxt').textContent = t.txt || '';
     $('lOnde').hidden = !t.porEmpresa;
-    if (t.porEmpresa) onde('lEmp', null, mostrarLista);
+    if (t.porEmpresa) onde('lEmp', null, null, mostrarLista);
     $('lNovo').hidden = !t.novo; $('lNovo').textContent = t.novo || '';
     $('lItens').replaceChildren(...t.linhas().map(([nome, acoes]) => {
       const lin = el('div', 'lin');
@@ -901,19 +908,41 @@
   const abrirTela = nome => { fechar(); tela = nome; mostrarLista(); $('dLista').showModal(); };
   $('mSetores').onclick = () => abrirTela('setores');
 
+  /* Cadastros → Setores: os setores de cada empresa e os grupos que aparecem em cada um. */
+  function telaDeSetores() {
+    const e = emp(), l = loc(), padrao = l === C.ALMOX;
+    opcoes($('stLoc'), C.locaisDe(e).map(x => [x, x]), l);
+    $('stRen').disabled = $('stDel').disabled = padrao;
+    $('stGrupos').replaceChildren(...e.setores.map(g => {
+      const n = g.itens.filter(i => C.localItem(i) === l).length;
+      const lin = el('label'), cx = el('input'), ligado = C.gruposNoLocal(e, l).includes(g);
+      cx.type = 'checkbox'; cx.checked = ligado; cx.disabled = !!n;
+      cx.onchange = () => { C.vincular(e, l, g.nome, cx.checked); gravar(); telaDeSetores(); };
+      lin.append(cx, el('span', '', g.nome), el('small', '', n ? n + (n === 1 ? ' produto' : ' produtos') : ligado ? 'marcado por você' : 'sem produtos'));
+      return lin;
+    }));
+  }
+  const tentar = fazer => { try { fazer(); } catch (e) { alert(e.message); return; } gravar(); telaDeSetores(); };
+  $('mLocais').onclick = () => { fechar(); onde('stEmp', null, null, telaDeSetores); telaDeSetores(); $('dSetores').showModal(); };
+  $('stLoc').onchange = () => { irPara(emp().id, $('stLoc').value); telaDeSetores(); };
+  $('stNovo').onclick = () => { const n = pedir('Nome do novo setor (ex.: Cozinha, Bar da piscina, PDV)'); if (n) tentar(() => { estado.sel.loc = C.criarLocal(emp(), n); }); };
+  $('stRen').onclick = () => { const n = pedir('Novo nome do setor', loc()); if (n && n !== loc()) tentar(() => { C.renomearLocal(emp(), loc(), n); estado.sel.loc = n.replace(/\s+/g, ' ').trim(); }); };
+  $('stDel').onclick = () => { if (confirm('Excluir o setor “' + loc() + '” da empresa “' + emp().nome + '”?')) tentar(() => { C.excluirLocal(emp(), loc()); estado.sel.loc = C.ALMOX; }); };
+  $('sVoltar').onclick = () => { $('dSetores').close(); $('bMenu').onclick(); };
+
   /* Cadastros → Itens: editar, desligar e reativar. */
   let itemAberto = '';
   const semAcento = C.norm;
   function listaDeItens() {
     const e = emp(), q = semAcento($('iQ').value);
     const todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
-    const locais = [...new Set(todos.map(x => localDe(x.it.cat)).filter(Boolean))].sort();
+    const locais = C.locaisDe(e);
     opcoes($('iLocal'), [['', 'Todos'], ...locais.map(c => [c, c])], locais.includes($('iLocal').value) ? $('iLocal').value : '');
     const local = $('iLocal').value;
-    const grupos = e.setores.map(s => s.nome);
+    const grupos = (local ? C.gruposNoLocal(e, local) : e.setores).map(s => s.nome);
     opcoes($('iGrupo'), [['', 'Todos'], ...grupos.map(g => [g, g])], grupos.includes($('iGrupo').value) ? $('iGrupo').value : '');
     const grupo = $('iGrupo').value;
-    const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || localDe(i.cat) === local) && (!grupo || g === grupo);
+    const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || C.localItem(i) === local) && (!grupo || g === grupo);
     const achados = todos.filter(x => serve(x.it, x.s.nome)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
     const linha = (chave, nome, detalhe, rotulo, fazer) => {
       const lin = el('div', 'prod'), cx = el('input'), txt = el('span', '', nome), bt = el('button', '', rotulo);
@@ -923,7 +952,7 @@
       lin.append(cx, txt, bt);
       return lin;
     };
-    const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, localDe(i.cat), setorNome].filter(Boolean).join(' · ');
+    const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, C.localItem(i), setorNome].filter(Boolean).join(' · ');
     const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.id, it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
     $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
     const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
@@ -969,16 +998,15 @@
     const e = emp();
     itemAberto = it.id;
     $('iNome').value = it.nome; $('iCod').value = it.cod || ''; $('iUn').value = it.un || ''; $('iErro').textContent = '';
-    const cats = [...new Set(e.setores.flatMap(x => x.itens.map(i => i.cat || '')).filter(Boolean))].sort();
-    $('iCatL').hidden = !cats.length;
-    opcoes($('iCat'), [...(it.cat ? [] : [['', '—']]), ...cats.map(c => [c, c])], it.cat || '');
+    const meu = C.localItem(it);
+    opcoes($('iCat'), C.locaisDe(e).map(l => [l === meu ? it.cat || '' : C.catPara(e, l), l]), it.cat || '');
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
-    $('iDesligar').textContent = it.cat ? 'Desativar em ' + localDe(it.cat) : 'Desativar no grupo ' + s.nome;
+    $('iDesligar').textContent = 'Desativar em ' + meu;
     telaDeItens(true);
   }
   const fimDaEdicao = () => { telaDeItens(false); filtrar(); };
   const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
-  $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
+  $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
   /* Mudou o filtro: desmarca, para nada escondido ser apagado sem querer. */
   const filtrar = () => { marcados.clear(); listaDeItens(); };
   $('iQ').oninput = filtrar;
@@ -994,12 +1022,12 @@
   };
   $('iDesligar').onclick = () => {
     const nome = $('iNome').value;
-    if (!confirm('Desativar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros locais não mudam. Dá para ativar depois.')) return;
+    if (!confirm('Desativar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros setores não mudam. Dá para ativar depois.')) return;
     C.desligarItem(emp(), itemAberto); gravar(); fimDaEdicao();
   };
   $('iExcluirUm').onclick = () => {
     const e = emp(), locais = C.locaisDoProduto(e, itemAberto);
-    if (!confirm('EXCLUIR “' + $('iNome').value + '” da empresa “' + e.nome + '”?\n\nSai de: ' + locais.map(localDe).join(', ') + '. Apaga saldo e contagem e não volta na importação.')) return;
+    if (!confirm('EXCLUIR “' + $('iNome').value + '” da empresa “' + e.nome + '”?\n\nSai de: ' + locais.join(', ') + '. Apaga saldo e contagem e não volta na importação.')) return;
     C.excluirProduto(e, itemAberto); gravar(); fimDaEdicao();
   };
   $('mEmpresas').onclick = () => abrirTela('empresas');
@@ -1018,6 +1046,20 @@
     if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'usuario']) novo[k] = estado[k];
     estado = novo; bloqueado = false; aviso(''); converter(); mudou();
   };
+
+  /* Outra janela gravou: passa a usar os dados dela, senão esta apagaria o trabalho ao salvar. */
+  window.addEventListener('storage', ev => {
+    if (ev.key !== KEY || !ev.newValue || bloqueado) return;
+    let novo;
+    try { novo = C.lerBackup(ev.newValue); } catch (e) { return; }
+    novo.sel = estado.sel;
+    novo.usuario = estado.usuario;
+    estado = novo;
+    /* O que estava sendo digitado e ainda não foi somado volta para o campo. */
+    const soltos = visiveis().filter(i => i.value.trim()).map(i => [i.dataset.id, i.value]);
+    tudo();
+    for (const [id, v] of soltos) { const i = visiveis().find(x => x.dataset.id === id); if (i) i.value = v; }
+  });
 
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
