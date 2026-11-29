@@ -70,12 +70,6 @@
     titulo.append(el('span', 'desc', it.nome));
     if (it.un) titulo.append(el('span', 'un', it.un));
     nm.append(titulo);
-    const del = el('button', 'x del', 'Excluir item');
-    del.onclick = () => {
-      if (!confirm('Excluir “' + it.nome + '” deste setor, com contagem, saldo e observação?')) return;
-      s.itens = s.itens.filter(i => i.id !== it.id); C.apagarDados(s, it.id); salvar(); tudo();
-    };
-    nm.append(del);
     const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), add = el('button', 'p', '+'), chips = el('div', 'chips');
     inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'next';
     add.title = 'Somar'; ent.append(inp, add); cont.append(ent, chips);
@@ -163,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 28;
+  const VERSAO = 29;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -369,6 +363,8 @@
     $('mLista').hidden = !souAdmin() || !servidor();
     $('mComp').hidden = !souAdmin() || !servidor();
     $('mUsuarios').hidden = !souAdmin();
+    /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
+    $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
     $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
     /* Quem só conta vê apenas relatório e backup. */
     const restrito = !!estado.admin && !souAdmin();
@@ -528,7 +524,7 @@
     if (!t.trim()) { $('dres').textContent = 'Cole a lista ou escolha um arquivo.'; return; }
     if (modo === 'itens') {
       if ($('impR').checked && !confirm('Itens fora da lista serão removidos, junto com suas contagens. Continuar?')) return;
-      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked });
+      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados });
       $('dres').textContent = r.novos + ' novos, ' + r.atualizados + ' atualizados, ' + r.removidos + ' removidos.' + bloco('Linhas ignoradas', r.ignorados);
     } else {
       const r = C.importarSaldo(s, t);
@@ -552,7 +548,7 @@
       const copia = JSON.parse(JSON.stringify(estado));
       const r = C.importarExcel(copia, emp().id, plan);
       /* No atalho só pergunta se algum item ficaria de fora. */
-      if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)'
+      if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desligados por você (ignorados)' : '')
         + (r.naoIdentificados.length ? '\n\nNÃO importados, empresa não identificada (' + r.naoIdentificados.length + '):\n' + r.naoIdentificados.slice(0, 10).join('\n') : ''))) return;
       estado = copia;
       $('q').value = ''; $('filtro').value = '';
@@ -879,6 +875,60 @@
   }
   const abrirTela = nome => { fechar(); tela = nome; mostrarLista(); $('dLista').showModal(); };
   $('mSetores').onclick = () => abrirTela('setores');
+
+  /* Cadastros → Itens: editar, desligar e reativar. */
+  let itemAberto = '';
+  const semAcento = C.norm;
+  function listaDeItens() {
+    const e = emp(), q = semAcento($('iQ').value);
+    const todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
+    const locais = [...new Set(todos.map(x => localDe(x.it.cat)).filter(Boolean))].sort();
+    opcoes($('iLocal'), [['', 'Todos os locais'], ...locais.map(c => [c, c])], locais.includes($('iLocal').value) ? $('iLocal').value : '');
+    const local = $('iLocal').value;
+    const serve = i => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || localDe(i.cat) === local);
+    const achados = todos.filter(x => serve(x.it)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
+    const linha = (nome, detalhe, rotulo, fazer) => {
+      const lin = el('div', 'prod'), txt = el('span', '', nome), bt = el('button', '', rotulo);
+      txt.append(el('small', '', detalhe)); bt.type = 'button'; bt.onclick = fazer;
+      lin.append(txt, bt);
+      return lin;
+    };
+    const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, localDe(i.cat), setorNome].filter(Boolean).join(' · ');
+    const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
+    $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca ou o local.' : itensDe(achados.length);
+    const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d));
+    if (fora.length) nos.push(el('h4', '', 'Desligados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d.nome, detalhe(d, d.setor), 'Reativar', () => { C.reativarItem(e, k); gravar(); listaDeItens(); })));
+    $('iLista').replaceChildren(...nos);
+  }
+  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens — ' + emp().nome; };
+  function abrirItem(s, it) {
+    const e = emp();
+    itemAberto = it.id;
+    $('iNome').value = it.nome; $('iCod').value = it.cod || ''; $('iUn').value = it.un || ''; $('iErro').textContent = '';
+    const cats = [...new Set(e.setores.flatMap(x => x.itens.map(i => i.cat || '')).filter(Boolean))].sort();
+    $('iCatL').hidden = !cats.length;
+    opcoes($('iCat'), [...(it.cat ? [] : [['', '—']]), ...cats.map(c => [c, c])], it.cat || '');
+    opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
+    $('iDesligar').textContent = it.cat ? 'Não controlar em ' + localDe(it.cat) : 'Não controlar no setor ' + s.nome;
+    telaDeItens(true);
+  }
+  const fimDaEdicao = () => { telaDeItens(false); listaDeItens(); };
+  $('mItensEd').onclick = () => { fechar(); $('iQ').value = ''; $('iLocal').replaceChildren(); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
+  $('iQ').oninput = listaDeItens;
+  $('iLocal').onchange = listaDeItens;
+  $('iVoltar').onclick = () => { if (!$('iForm').hidden) return fimDaEdicao(); $('dItens').close(); $('bMenu').onclick(); };
+  $('iCancela').onclick = fimDaEdicao;
+  $('iForm').onsubmit = ev => {
+    ev.preventDefault();
+    try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, cat: $('iCat').value, setor: $('iSet').value }); }
+    catch (e) { $('iErro').textContent = e.message; return; }
+    gravar(); fimDaEdicao();
+  };
+  $('iDesligar').onclick = () => {
+    const nome = $('iNome').value;
+    if (!confirm('Desligar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros locais não mudam. Dá para reativar depois.')) return;
+    C.desligarItem(emp(), itemAberto); gravar(); fimDaEdicao();
+  };
   $('mEmpresas').onclick = () => abrirTela('empresas');
   $('mNova').onclick = () => abrirTela('nova');
   $('mZerar').onclick = () => abrirTela('zerar');

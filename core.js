@@ -69,7 +69,7 @@
     const doPortal = lerPosicao(linhasPlan).some(r => /^(Hotel|A&B) - /.test(r.cat));
     if (!pb || !ab || !(doPortal || atual === pb || atual === ab)) return Object.assign(importarPosicao(atual, linhasPlan), { destino: atual.nome });
 
-    const junta = { nome: 'Portal', setores: [] }, eraAB = new Set();
+    const junta = { nome: 'Portal', setores: [], desligados: [pb, ab].flatMap(e => e.desligados || []), ajustes: [pb, ab].flatMap(e => e.ajustes || []) }, eraAB = new Set();
     for (const e of [pb, ab]) for (const s of e.setores) for (const it of s.itens) { colocar(junta, s, it); if (e === ab) eraAB.add(it.id); }
     const r = importarPosicao(junta, linhasPlan);
     const novoPB = { setores: [] }, novoAB = { setores: [] };
@@ -132,6 +132,67 @@
   }
   const apagarDados = (setor, id) => { delete setor.cont[id]; delete setor.sys[id]; delete setor.obs[id]; };
 
+  /* Itens que o administrador desligou ou editou: valem também nas próximas importações. */
+  const igualCod = (a, b) => a.cod && b.cod ? chaveCod(a.cod) === chaveCod(b.cod) : norm(a.nome) === norm(b.nome);
+  /* Sem local de estoque, o mesmo produto em setores diferentes são cadastros diferentes. */
+  const mesmoItem = (a, b) => (a.cat || '') === (b.cat || '') && (!!a.cat || a.setor === b.setor) && igualCod(a, b);
+  const retrato = (s, i) => ({ cod: i.cod || '', nome: i.nome, un: i.un || '', cat: i.cat || '', setor: s.nome });
+  function procurar(empresa, id) {
+    for (const s of empresa.setores) { const it = s.itens.find(i => i.id === id); if (it) return { s, it }; }
+    throw new Error('Item não encontrado.');
+  }
+  const setorDe = (empresa, nome) => {
+    let s = empresa.setores.find(x => x.nome === nome);
+    if (!s) { s = novoSetor(nome); empresa.setores.push(s); }
+    return s;
+  };
+  function desligarItem(empresa, id) {
+    const { s, it } = procurar(empresa, id);
+    const d = retrato(s, it);
+    if (it.custo) d.custo = it.custo;
+    empresa.desligados = (empresa.desligados || []).concat(d);
+    s.itens = s.itens.filter(i => i !== it);
+    apagarDados(s, id);
+  }
+  function reativarItem(empresa, indice) {
+    const d = (empresa.desligados || [])[indice];
+    if (!d) return;
+    empresa.desligados.splice(indice, 1);
+    const s = setorDe(empresa, d.setor);
+    if (s.itens.some(i => mesmoItem(retrato(s, i), d))) return;
+    const it = { id: novoId(), cod: d.cod, nome: d.nome, un: d.un, cat: d.cat };
+    if (d.custo) it.custo = d.custo;
+    s.itens.push(it);
+  }
+  const CAMPOS = ['cod', 'nome', 'un', 'cat', 'setor'];
+  const iguais = (a, b) => CAMPOS.every(k => a[k] === b[k]);
+  function editarItem(empresa, id, dados) {
+    const { s, it } = procurar(empresa, id);
+    const antes = retrato(s, it), depois = {};
+    for (const k of CAMPOS) depois[k] = String(dados[k] === undefined ? antes[k] : dados[k]).trim();
+    if (!depois.nome) throw new Error('Informe o nome do item.');
+    if (!depois.setor) depois.setor = antes.setor;
+    for (const x of empresa.setores) for (const i of x.itens) if (i !== it && mesmoItem(retrato(x, i), depois)) {
+      throw new Error('Já existe “' + i.nome + '” com esse ' + (depois.cod ? 'código' : 'nome') + ' nesse local.');
+    }
+    if (iguais(antes, depois)) return;
+    /* Guarda o cadastro do sistema ("de") para a importação reconhecer o item editado. */
+    const ajustes = empresa.ajustes || [];
+    const k = ajustes.findIndex(a => iguais(a.para, antes));
+    const de = k < 0 ? antes : ajustes[k].de;
+    if (k >= 0) ajustes.splice(k, 1);
+    if (!iguais(de, depois)) ajustes.push({ de, para: depois });
+    empresa.ajustes = ajustes;
+    Object.assign(it, { cod: depois.cod, nome: depois.nome, un: depois.un, cat: depois.cat });
+    if (depois.setor !== s.nome) {
+      const d = setorDe(empresa, depois.setor);
+      for (const c of ['cont', 'sys', 'obs']) if (s[c][id] !== undefined) d[c][id] = s[c][id];
+      apagarDados(s, id);
+      s.itens = s.itens.filter(i => i !== it);
+      d.itens.push(it);
+    }
+  }
+
   /* Colunas: Código | Item | Unidade | Categoria. Uma coluna só = nome do item. */
   function importarCadastro(setor, texto, opc = {}) {
     let ls = linhas(texto);
@@ -143,6 +204,9 @@
       const [cod, nome, un, cat] = l.length === 1 ? ['', l[0]] : l;
       if (!nome) { ignorados.push(l.join(' | ')); continue; }
       let it = achar(setor, cod, nome);
+      if (!it && (opc.desligados || []).some(d => (cat ? d.cat === cat : d.setor === setor.nome) && igualCod(d, { cod, nome }))) {
+        ignorados.push(l.join(' | ') + ' (item desligado)'); continue;
+      }
       if (it && vistos.has(it.id)) { ignorados.push(l.join(' | ') + ' (repetido)'); continue; }
       if (it) atualizados++;
       else { it = { id: novoId(), cod: '', nome: '', un: '', cat: '' }; setor.itens.push(it); novos++; }
@@ -225,9 +289,17 @@
   }
 
   function importarPosicao(empresa, linhasPlan) {
-    const naoIdentificados = [];
+    const naoIdentificados = [], ajustes = empresa.ajustes || [], desligados = empresa.desligados || [];
+    let ignorados = 0;
     const regs = lerPosicao(linhasPlan).filter(r => {
-      if (!r.cat) r.cat = descobrirEmpresa(empresa, r);
+      if (!r.cat) {
+        /* Sem a empresa na planilha: um item desligado naquele local não é reclamado. */
+        r.cat = descobrirEmpresa(empresa, r);
+        if (!r.cat && desligados.some(d => d.cat.endsWith(' - ' + r.local) && igualCod(d, r))) { ignorados++; return false; }
+      }
+      const a = r.cat && ajustes.find(x => mesmoItem(x.de, r));
+      if (a) Object.assign(r, a.para, { un: a.para.un || r.un });
+      if (r.cat && desligados.some(d => mesmoItem(d, r))) { ignorados++; return false; }
       if (!r.cat) naoIdentificados.push(r.cod + ' ' + r.nome + ' (' + r.local + ')');
       return !!r.cat;
     });
@@ -283,7 +355,7 @@
     }
     for (const s of setores.values()) s.itens.sort((x, y) => (x.cat + '|' + x.nome).localeCompare(y.cat + '|' + y.nome, 'pt-BR'));
     empresa.setores = [...setores.values()].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
-    return { total: regs.length, novos, atualizados, fora, naoIdentificados, setores: empresa.setores.length };
+    return { total: regs.length, novos, atualizados, fora, naoIdentificados, desligados: ignorados, setores: empresa.setores.length };
   }
 
   /* Converte a organização antiga (setor = empresa e local) para setor = família. */
@@ -504,7 +576,9 @@
         s.itens.push(a.it); levar(a, s);
       }
       if (!setores.length) setores.push(novoSetor('Geral'));
-      return { id: velha ? velha.id : novoId(), nome: le.nome, setores };
+      const nova = { id: velha ? velha.id : novoId(), nome: le.nome, setores };
+      for (const k of ['desligados', 'ajustes']) if (velha && velha[k]) nova[k] = velha[k];
+      return nova;
     });
     /* Empresa que saiu da lista só fica se tiver contagem. */
     const nomes = new Set(lista.empresas.map(e => norm(e.nome)));
@@ -535,6 +609,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

@@ -42,7 +42,8 @@
     let s = empresa.setores.find(x => C.norm(x.nome) === 'almoxarifado');
     if (!s) { s = C.novoSetor('Almoxarifado'); empresa.setores.push(s); }
     const tem = new Set(s.itens.map(i => C.chaveCod(i.cod)));
-    const novos = p.itens.filter(i => !tem.has(C.chaveCod(i.cod)));
+    const desligado = i => (empresa.desligados || []).some(d => d.setor === s.nome && C.chaveCod(d.cod) === C.chaveCod(i.cod));
+    const novos = p.itens.filter(i => !tem.has(C.chaveCod(i.cod)) && !desligado(i));
     C.importarCadastro(s, novos.map(i => i.cod + '\t' + i.nome + '\tun').join('\n'), false);
     return { empresa: empresa.nome, aptos: p.aptos, produtos: p.itens.length, noKit: p.itens.filter(i => i.kit).length, novos: novos.length };
   }
