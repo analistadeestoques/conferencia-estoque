@@ -141,6 +141,7 @@
   const pedidas = () => (pedido() || { itens: [] }).itens;
   function avisos() {
     const info = infoLista(), n = pedidas().length;
+    if (soConfere()) $('bImpConf').hidden = true;
     const quando = info.quando ? new Date(info.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     $('listaInfo').textContent = quando ? (info.origem ? 'Lista enviada em ' : 'Lista atualizada em ') + quando : '';
     $('filtro').querySelector('[value=recont]').hidden = !n;
@@ -157,13 +158,13 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 29;
+  const VERSAO = 30;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
     setor().data = hoje();
     /* Atalho do dia a dia: só no aparelho do administrador conectado. */
-    $('bImpConf').hidden = !souAdmin() || !servidor();
+    $('bImpConf').hidden = !souAdmin() || !servidor() || soConfere();
     $('data').textContent = hoje().split('-').reverse().join('/');
     /* Antes de entrar, nenhum nome aparece. */
     $('resp').textContent = (identificado() && estado.usuario) || '—';
@@ -353,6 +354,9 @@
   }
   $('uForm').onsubmit = e => { e.preventDefault(); entrar().catch(() => { $('uErro').textContent = 'Não foi possível conferir a senha neste navegador.'; }); };
 
+  /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
+  const soConfere = () => !!servidor() && infoLista().origem === false && matchMedia('(pointer: coarse)').matches;
+
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function ajustarMenu() {
@@ -367,8 +371,14 @@
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
     $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
     /* Quem só conta vê apenas relatório e backup. */
-    const restrito = !!estado.admin && !souAdmin();
+    const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
     for (const id of ['gItens', 'gCad', 'gInv', 'gAp']) $(id).hidden = restrito;
+    $('mRs').hidden = conferencia;
+    if (conferencia) {
+      for (const id of ['gItens', 'gCad', 'gInv']) $(id).hidden = true;
+      for (const id of ['mSouAdm', 'mLink', 'mLista', 'mComp', 'mUsuarios']) $(id).hidden = true;
+      $('mAdmTxt').textContent = 'Aparelho só de conferência. Cadastros e importações são feitos no computador.';
+    }
   }
   async function novoCodigo() {
     const codigo = String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
@@ -495,11 +505,24 @@
     $('bFiltros').classList.toggle('ativo', !!n);
   }
 
+  /* Telas do menu escolhem empresa e grupo nelas mesmas; a tela de contagem acompanha. */
+  const irPara = (empresaId, setorId) => { estado.sel = { emp: empresaId, set: setorId || '' }; salvar(); tudo(); salvar(); };
+  function onde(selEmp, selSet, depois) {
+    const encher = () => {
+      opcoes($(selEmp), estado.empresas.map(x => [x.id, x.nome]), emp().id);
+      if (selSet) opcoes($(selSet), emp().setores.map(x => [x.id, x.nome]), setor().id);
+    };
+    $(selEmp).onchange = () => { irPara($(selEmp).value); encher(); depois(); };
+    if (selSet) $(selSet).onchange = () => { irPara(emp().id, $(selSet).value); depois(); };
+    encher();
+  }
+
   /* Importação */
   let modo = '';
   function abrirImp(m) {
     modo = m;
-    $('impT').textContent = (m === 'itens' ? 'Cadastrar itens — ' : 'Saldo do sistema — ') + emp().nome + ' / ' + setor().nome;
+    $('impT').textContent = m === 'itens' ? 'Cadastrar itens' : 'Saldo do sistema';
+    onde('impEmp', 'impSet', () => { $('dres').textContent = ''; });
     $('impA').textContent = m === 'itens'
       ? 'Copie da planilha e cole, nesta ordem: Código, Item, Unidade, Categoria. Uma coluna só é lida como nome do item.'
       : 'Cole duas colunas: Código (ou nome do item) e Quantidade. Havendo mais colunas, vale a primeira e a última. Substitui o saldo anterior.';
@@ -564,7 +587,7 @@
 
   /* Relatório */
   const textoRel = () => { $('relX').value = C.relatorio(emp().nome, paraRelatorio(), $('relD').checked); };
-  $('bRel').onclick = () => { $('dMenu').close(); textoRel(); $('dRel').showModal(); };
+  $('bRel').onclick = () => { $('dMenu').close(); onde('relEmp', 'relSet', textoRel); textoRel(); $('dRel').showModal(); };
   $('relD').onchange = textoRel;
   $('relC').onclick = async () => {
     try { await navigator.clipboard.writeText($('relX').value); }
@@ -823,7 +846,7 @@
   const renomear = (alvo, msg) => { const n = pedir(msg, alvo.nome); if (n) alvo.nome = n; return !!n; };
   const TELAS = {
     setores: {
-      titulo: () => 'Setores — ' + emp().nome, novo: '+ Novo setor',
+      titulo: () => 'Setores', porEmpresa: true, novo: '+ Novo setor',
       criar: () => { const n = pedir('Nome do novo setor'); if (!n) return false; const s = C.novoSetor(n); emp().setores.push(s); estado.sel.set = s.id; return true; },
       linhas: () => emp().setores.map(s => [s.nome + ' · ' + itensDe(s.itens.length), [
         ['Renomear', () => renomear(s, 'Novo nome do setor')],
@@ -844,7 +867,7 @@
           estado.empresas = estado.empresas.filter(x => x !== e); return true; }, 'x']]])
     },
     nova: {
-      titulo: () => 'Nova conferência — ' + emp().nome, txt: 'Escolha o setor. Zera contagens, saldo e observações; os itens ficam.',
+      titulo: () => 'Nova conferência', porEmpresa: true, txt: 'Escolha o setor. Zera contagens, saldo e observações; os itens ficam.',
       linhas: () => emp().setores.map(s => [s.nome, [['Zerar', () => { if (!confirm('Zerar contagens, saldo e observações de “' + s.nome + '”?')) return false; zerarSetor(s); return true; }, 'x']]])
     },
     zerar: {
@@ -860,6 +883,8 @@
     const t = TELAS[tela];
     $('lTitulo').textContent = t.titulo();
     $('lTxt').textContent = t.txt || '';
+    $('lOnde').hidden = !t.porEmpresa;
+    if (t.porEmpresa) onde('lEmp', null, mostrarLista);
     $('lNovo').hidden = !t.novo; $('lNovo').textContent = t.novo || '';
     $('lItens').replaceChildren(...t.linhas().map(([nome, acoes]) => {
       const lin = el('div', 'lin');
@@ -883,10 +908,13 @@
     const e = emp(), q = semAcento($('iQ').value);
     const todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     const locais = [...new Set(todos.map(x => localDe(x.it.cat)).filter(Boolean))].sort();
-    opcoes($('iLocal'), [['', 'Todos os locais'], ...locais.map(c => [c, c])], locais.includes($('iLocal').value) ? $('iLocal').value : '');
+    opcoes($('iLocal'), [['', 'Todos'], ...locais.map(c => [c, c])], locais.includes($('iLocal').value) ? $('iLocal').value : '');
     const local = $('iLocal').value;
-    const serve = i => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || localDe(i.cat) === local);
-    const achados = todos.filter(x => serve(x.it)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
+    const grupos = e.setores.map(s => s.nome);
+    opcoes($('iGrupo'), [['', 'Todos'], ...grupos.map(g => [g, g])], grupos.includes($('iGrupo').value) ? $('iGrupo').value : '');
+    const grupo = $('iGrupo').value;
+    const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || localDe(i.cat) === local) && (!grupo || g === grupo);
+    const achados = todos.filter(x => serve(x.it, x.s.nome)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
     const linha = (nome, detalhe, rotulo, fazer) => {
       const lin = el('div', 'prod'), txt = el('span', '', nome), bt = el('button', '', rotulo);
       txt.append(el('small', '', detalhe)); bt.type = 'button'; bt.onclick = fazer;
@@ -895,12 +923,12 @@
     };
     const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, localDe(i.cat), setorNome].filter(Boolean).join(' · ');
     const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
-    $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca ou o local.' : itensDe(achados.length);
-    const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d));
+    $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
+    const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
     if (fora.length) nos.push(el('h4', '', 'Desligados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d.nome, detalhe(d, d.setor), 'Reativar', () => { C.reativarItem(e, k); gravar(); listaDeItens(); })));
     $('iLista').replaceChildren(...nos);
   }
-  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens — ' + emp().nome; };
+  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens'; };
   function abrirItem(s, it) {
     const e = emp();
     itemAberto = it.id;
@@ -909,13 +937,15 @@
     $('iCatL').hidden = !cats.length;
     opcoes($('iCat'), [...(it.cat ? [] : [['', '—']]), ...cats.map(c => [c, c])], it.cat || '');
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
-    $('iDesligar').textContent = it.cat ? 'Não controlar em ' + localDe(it.cat) : 'Não controlar no setor ' + s.nome;
+    $('iDesligar').textContent = it.cat ? 'Não controlar em ' + localDe(it.cat) : 'Não controlar no grupo ' + s.nome;
     telaDeItens(true);
   }
   const fimDaEdicao = () => { telaDeItens(false); listaDeItens(); };
-  $('mItensEd').onclick = () => { fechar(); $('iQ').value = ''; $('iLocal').replaceChildren(); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
+  const limparFiltrosDeItens = () => { $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
+  $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
   $('iQ').oninput = listaDeItens;
   $('iLocal').onchange = listaDeItens;
+  $('iGrupo').onchange = listaDeItens;
   $('iVoltar').onclick = () => { if (!$('iForm').hidden) return fimDaEdicao(); $('dItens').close(); $('bMenu').onclick(); };
   $('iCancela').onclick = fimDaEdicao;
   $('iForm').onsubmit = ev => {

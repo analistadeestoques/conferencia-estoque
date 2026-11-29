@@ -46,7 +46,8 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .nm{font-weight:600;overflow-wrap:anywhere}.titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .titulo .cod,.titulo .un{font-weight:400;color:var(--mut);white-space:nowrap}
 .titulo .desc{min-width:0}
-#iBusca input{flex:2;min-width:180px}#iBusca select{flex:1;min-width:150px}
+#iBusca input{flex:1;min-width:180px}
+.onde label{flex:1;min-width:150px;font-size:13px;font-weight:600}.onde select{display:block;width:100%;font-weight:400}.onde[hidden]{display:none}
 #iForm [hidden]{display:none}#iForm label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#iForm input,#iForm select{display:block;width:100%;font-weight:400}
 #iErro{color:var(--falta);font-weight:600}
 #iBusca h4{margin:14px 12px 6px}
@@ -242,6 +243,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 
 <dialog id="dImp">
   <h3 id="impT"></h3>
+  <div class="row onde"><label>Empresa<select id="impEmp"></select></label><label>Grupo<select id="impSet"></select></label></div>
   <p id="impA"></p>
   <input type="file" id="impF" accept=".csv,.txt,.tsv">
   <textarea id="impX" spellcheck="false"></textarea>
@@ -252,6 +254,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 
 <dialog id="dRel">
   <h3>Relatório</h3>
+  <div class="row onde"><label>Empresa<select id="relEmp"></select></label><label>Grupo<select id="relSet"></select></label></div>
   <label><input type="checkbox" id="relD" checked> Listar só divergências</label>
   <textarea id="relX" readonly></textarea>
   <div class="row"><button class="p" id="relC">Copiar</button><button id="relS">Compartilhar</button><button id="relV">Baixar CSV</button><button data-fechar>Fechar</button></div>
@@ -286,6 +289,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 
 <dialog id="dLista">
   <div class="topo"><button id="lVoltar">‹ Voltar</button><h3 id="lTitulo"></h3><button data-fechar>Fechar</button></div>
+  <div class="row onde" id="lOnde"><label>Empresa<select id="lEmp"></select></label></div>
   <p id="lTxt"></p>
   <div class="row"><button class="p" id="lNovo"></button></div>
   <div class="cartao" id="lItens"></div>
@@ -293,7 +297,8 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 <dialog id="dItens">
   <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><button data-fechar>Fechar</button></div>
   <div id="iBusca">
-    <div class="row"><input type="search" id="iQ" placeholder="Buscar nome ou código"><select id="iLocal" aria-label="Local de estoque"></select></div>
+    <div class="row onde"><label>Empresa<select id="iEmp"></select></label><label>Setor (local)<select id="iLocal"></select></label><label>Grupo<select id="iGrupo"></select></label></div>
+    <div class="row"><input type="search" id="iQ" placeholder="Buscar nome ou código"></div>
     <p id="iStat" role="status"></p>
     <div class="cartao" id="iLista"></div>
   </div>
@@ -301,8 +306,8 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <label>Nome<input id="iNome" autocomplete="off"></label>
     <label>Código<input id="iCod" autocomplete="off"></label>
     <label>Unidade<input id="iUn" autocomplete="off"></label>
-    <label id="iCatL">Local de estoque<select id="iCat"></select></label>
-    <label>Setor<select id="iSet"></select></label>
+    <label id="iCatL">Setor (local de estoque)<select id="iCat"></select></label>
+    <label>Grupo<select id="iSet"></select></label>
     <div id="iErro" role="alert"></div>
     <div class="row"><button class="p" type="submit">Salvar</button><button type="button" id="iCancela">Cancelar</button></div>
     <div class="row"><button type="button" class="x" id="iDesligar"></button></div>
