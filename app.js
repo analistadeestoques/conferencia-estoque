@@ -158,7 +158,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 30;
+  const VERSAO = 31;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -547,7 +547,7 @@
     if (!t.trim()) { $('dres').textContent = 'Cole a lista ou escolha um arquivo.'; return; }
     if (modo === 'itens') {
       if ($('impR').checked && !confirm('Itens fora da lista serão removidos, junto com suas contagens. Continuar?')) return;
-      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados });
+      const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados, excluidos: emp().excluidos });
       $('dres').textContent = r.novos + ' novos, ' + r.atualizados + ' atualizados, ' + r.removidos + ' removidos.' + bloco('Linhas ignoradas', r.ignorados);
     } else {
       const r = C.importarSaldo(s, t);
@@ -571,7 +571,7 @@
       const copia = JSON.parse(JSON.stringify(estado));
       const r = C.importarExcel(copia, emp().id, plan);
       /* No atalho só pergunta se algum item ficaria de fora. */
-      if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desligados por você (ignorados)' : '')
+      if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
         + (r.naoIdentificados.length ? '\n\nNÃO importados, empresa não identificada (' + r.naoIdentificados.length + '):\n' + r.naoIdentificados.slice(0, 10).join('\n') : ''))) return;
       estado = copia;
       $('q').value = ''; $('filtro').value = '';
@@ -915,19 +915,55 @@
     const grupo = $('iGrupo').value;
     const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || localDe(i.cat) === local) && (!grupo || g === grupo);
     const achados = todos.filter(x => serve(x.it, x.s.nome)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
-    const linha = (nome, detalhe, rotulo, fazer) => {
-      const lin = el('div', 'prod'), txt = el('span', '', nome), bt = el('button', '', rotulo);
+    const linha = (chave, nome, detalhe, rotulo, fazer) => {
+      const lin = el('div', 'prod'), cx = el('input'), txt = el('span', '', nome), bt = el('button', '', rotulo);
+      cx.type = 'checkbox'; cx.checked = marcados.has(chave); cx.setAttribute('aria-label', 'Marcar ' + nome);
+      cx.onchange = () => { if (cx.checked) marcados.add(chave); else marcados.delete(chave); barra(); };
       txt.append(el('small', '', detalhe)); bt.type = 'button'; bt.onclick = fazer;
-      lin.append(txt, bt);
+      lin.append(cx, txt, bt);
       return lin;
     };
     const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, localDe(i.cat), setorNome].filter(Boolean).join(' · ');
-    const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
+    const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.id, it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
     $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
     const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
-    if (fora.length) nos.push(el('h4', '', 'Desligados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d.nome, detalhe(d, d.setor), 'Reativar', () => { C.reativarItem(e, k); gravar(); listaDeItens(); })));
+    if (fora.length) nos.push(el('h4', '', 'Desativados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d, d.nome, detalhe(d, d.setor), 'Ativar', () => { C.reativarItem(e, k); gravar(); marcados.clear(); listaDeItens(); })));
+    /* "Marcar todos" vale para tudo o que os filtros mostram, inclusive além dos 80 da tela. */
+    visiveisNaBusca = achados.map(x => x.it.id).concat(fora.map(x => x.d));
     $('iLista').replaceChildren(...nos);
+    barra();
   }
+  const marcados = new Set();
+  let visiveisNaBusca = [];
+  /* Chave de item ativo é o id (texto); de desativado, o próprio registro. */
+  const ativosMarcados = () => [...marcados].filter(k => typeof k === 'string');
+  const desativadosMarcados = () => [...marcados].filter(k => typeof k !== 'string');
+  function barra() {
+    const total = visiveisNaBusca.length, n = marcados.size;
+    $('iTodos').checked = !!total && n === total; $('iTodos').indeterminate = n > 0 && n < total; $('iTodos').disabled = !total;
+    $('iTodosT').textContent = n ? n + (n === 1 ? ' marcado' : ' marcados') : 'Marcar todos (' + total + ')';
+    $('iAtivar').disabled = !desativadosMarcados().length;
+    $('iDesativar').disabled = !ativosMarcados().length;
+    $('iExcluir').disabled = !n;
+  }
+  function emLote(fazer) { fazer(); marcados.clear(); gravar(); listaDeItens(); }
+  $('iTodos').onchange = () => { marcados.clear(); if ($('iTodos').checked) visiveisNaBusca.forEach(k => marcados.add(k)); listaDeItens(); };
+  $('iAtivar').onclick = () => {
+    const l = desativadosMarcados(), e = emp();
+    if (!confirm('Ativar ' + itensDe(l.length) + ' em “' + e.nome + '”?')) return;
+    emLote(() => l.forEach(d => C.reativarItem(e, e.desligados.indexOf(d))));
+  };
+  $('iDesativar').onclick = () => {
+    const l = ativosMarcados(), e = emp();
+    if (!confirm('Desativar ' + itensDe(l.length) + ' em “' + e.nome + '”?\n\nSaem da contagem, com saldo e contagem, e não voltam na importação. Dá para ativar depois.')) return;
+    emLote(() => l.forEach(id => C.desligarItem(e, id)));
+  };
+  $('iExcluir').onclick = () => {
+    const a = ativosMarcados(), d = desativadosMarcados(), e = emp(), n = a.length + d.length;
+    if (!confirm('EXCLUIR ' + itensDe(n) + ' de “' + e.nome + '”?\n\nSaem do app, com saldo e contagem, e não voltam na importação. Os registros não marcados ficam.' + (n > 1 ? ' Um backup é baixado antes.' : ''))) return;
+    if (n > 1) baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
+    emLote(() => { a.forEach(id => C.excluirItem(e, id)); d.forEach(x => C.excluirDesligado(e, x)); });
+  };
   const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens'; };
   function abrirItem(s, it) {
     const e = emp();
@@ -937,15 +973,17 @@
     $('iCatL').hidden = !cats.length;
     opcoes($('iCat'), [...(it.cat ? [] : [['', '—']]), ...cats.map(c => [c, c])], it.cat || '');
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
-    $('iDesligar').textContent = it.cat ? 'Não controlar em ' + localDe(it.cat) : 'Não controlar no grupo ' + s.nome;
+    $('iDesligar').textContent = it.cat ? 'Desativar em ' + localDe(it.cat) : 'Desativar no grupo ' + s.nome;
     telaDeItens(true);
   }
-  const fimDaEdicao = () => { telaDeItens(false); listaDeItens(); };
-  const limparFiltrosDeItens = () => { $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
+  const fimDaEdicao = () => { telaDeItens(false); filtrar(); };
+  const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
   $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
-  $('iQ').oninput = listaDeItens;
-  $('iLocal').onchange = listaDeItens;
-  $('iGrupo').onchange = listaDeItens;
+  /* Mudou o filtro: desmarca, para nada escondido ser apagado sem querer. */
+  const filtrar = () => { marcados.clear(); listaDeItens(); };
+  $('iQ').oninput = filtrar;
+  $('iLocal').onchange = filtrar;
+  $('iGrupo').onchange = filtrar;
   $('iVoltar').onclick = () => { if (!$('iForm').hidden) return fimDaEdicao(); $('dItens').close(); $('bMenu').onclick(); };
   $('iCancela').onclick = fimDaEdicao;
   $('iForm').onsubmit = ev => {
@@ -956,8 +994,13 @@
   };
   $('iDesligar').onclick = () => {
     const nome = $('iNome').value;
-    if (!confirm('Desligar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros locais não mudam. Dá para reativar depois.')) return;
+    if (!confirm('Desativar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros locais não mudam. Dá para ativar depois.')) return;
     C.desligarItem(emp(), itemAberto); gravar(); fimDaEdicao();
+  };
+  $('iExcluirUm').onclick = () => {
+    const e = emp(), locais = C.locaisDoProduto(e, itemAberto);
+    if (!confirm('EXCLUIR “' + $('iNome').value + '” da empresa “' + e.nome + '”?\n\nSai de: ' + locais.map(localDe).join(', ') + '. Apaga saldo e contagem e não volta na importação.')) return;
+    C.excluirProduto(e, itemAberto); gravar(); fimDaEdicao();
   };
   $('mEmpresas').onclick = () => abrirTela('empresas');
   $('mNova').onclick = () => abrirTela('nova');

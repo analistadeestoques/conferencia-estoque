@@ -69,7 +69,7 @@
     const doPortal = lerPosicao(linhasPlan).some(r => /^(Hotel|A&B) - /.test(r.cat));
     if (!pb || !ab || !(doPortal || atual === pb || atual === ab)) return Object.assign(importarPosicao(atual, linhasPlan), { destino: atual.nome });
 
-    const junta = { nome: 'Portal', setores: [], desligados: [pb, ab].flatMap(e => e.desligados || []), ajustes: [pb, ab].flatMap(e => e.ajustes || []) }, eraAB = new Set();
+    const junta = { nome: 'Portal', setores: [], desligados: [pb, ab].flatMap(e => e.desligados || []), ajustes: [pb, ab].flatMap(e => e.ajustes || []), excluidos: [pb, ab].flatMap(e => e.excluidos || []) }, eraAB = new Set();
     for (const e of [pb, ab]) for (const s of e.setores) for (const it of s.itens) { colocar(junta, s, it); if (e === ab) eraAB.add(it.id); }
     const r = importarPosicao(junta, linhasPlan);
     const novoPB = { setores: [] }, novoAB = { setores: [] };
@@ -164,6 +164,35 @@
     if (d.custo) it.custo = d.custo;
     s.itens.push(it);
   }
+  /* Excluídos não voltam na importação. "tudo" = o produto saiu da empresa, em qualquer local. */
+  const dono = cat => (cat || '').split(' - ')[0];
+  const mesmoProduto = (a, b) => igualCod(a, b) && norm(a.nome) === norm(b.nome);
+  const bloqueia = (d, r) => d.tudo ? mesmoProduto(d, r) && (!d.cat || !r.cat || dono(d.cat) === dono(r.cat)) : mesmoItem(d, r);
+  function excluirItem(empresa, id) {
+    const { s, it } = procurar(empresa, id);
+    empresa.excluidos = (empresa.excluidos || []).concat(retrato(s, it));
+    s.itens = s.itens.filter(i => i !== it);
+    apagarDados(s, id);
+  }
+  function excluirDesligado(empresa, d) {
+    if (!(empresa.desligados || []).includes(d)) return;
+    empresa.desligados = empresa.desligados.filter(x => x !== d);
+    empresa.excluidos = (empresa.excluidos || []).concat(d);
+  }
+  /* Locais em que o produto aparece na empresa, contando os desativados. */
+  function locaisDoProduto(empresa, id) {
+    const { s, it } = procurar(empresa, id), p = retrato(s, it);
+    const todos = empresa.setores.flatMap(x => x.itens.map(i => retrato(x, i))).concat(empresa.desligados || []);
+    return [...new Set(todos.filter(x => mesmoProduto(x, p)).map(x => x.cat || x.setor))];
+  }
+  function excluirProduto(empresa, id) {
+    const { s, it } = procurar(empresa, id), p = retrato(s, it);
+    for (const x of empresa.setores) for (const i of x.itens.filter(i => mesmoProduto(retrato(x, i), p))) excluirItem(empresa, i.id);
+    for (const d of (empresa.desligados || []).filter(d => mesmoProduto(d, p))) excluirDesligado(empresa, d);
+    /* Um registro só, para a empresa toda. */
+    empresa.excluidos = empresa.excluidos.filter(d => !mesmoProduto(d, p)).concat(Object.assign({}, p, { tudo: true }));
+  }
+
   const CAMPOS = ['cod', 'nome', 'un', 'cat', 'setor'];
   const iguais = (a, b) => CAMPOS.every(k => a[k] === b[k]);
   function editarItem(empresa, id, dados) {
@@ -206,6 +235,11 @@
       let it = achar(setor, cod, nome);
       if (!it && (opc.desligados || []).some(d => (cat ? d.cat === cat : d.setor === setor.nome) && igualCod(d, { cod, nome }))) {
         ignorados.push(l.join(' | ') + ' (item desligado)'); continue;
+      }
+      /* Colar o item de novo desfaz a exclusão dele. */
+      if (opc.excluidos) for (let k = opc.excluidos.length - 1; k >= 0; k--) {
+        const d = opc.excluidos[k];
+        if ((cat && !d.tudo ? d.cat === cat : d.tudo || d.setor === setor.nome) && igualCod(d, { cod, nome })) opc.excluidos.splice(k, 1);
       }
       if (it && vistos.has(it.id)) { ignorados.push(l.join(' | ') + ' (repetido)'); continue; }
       if (it) atualizados++;
@@ -289,17 +323,17 @@
   }
 
   function importarPosicao(empresa, linhasPlan) {
-    const naoIdentificados = [], ajustes = empresa.ajustes || [], desligados = empresa.desligados || [];
+    const naoIdentificados = [], ajustes = empresa.ajustes || [], bloqueados = (empresa.desligados || []).concat(empresa.excluidos || []);
     let ignorados = 0;
     const regs = lerPosicao(linhasPlan).filter(r => {
       if (!r.cat) {
         /* Sem a empresa na planilha: um item desligado naquele local não é reclamado. */
         r.cat = descobrirEmpresa(empresa, r);
-        if (!r.cat && desligados.some(d => d.cat.endsWith(' - ' + r.local) && igualCod(d, r))) { ignorados++; return false; }
+        if (!r.cat && bloqueados.some(d => d.cat.endsWith(' - ' + r.local) && igualCod(d, r))) { ignorados++; return false; }
       }
       const a = r.cat && ajustes.find(x => mesmoItem(x.de, r));
       if (a) Object.assign(r, a.para, { un: a.para.un || r.un });
-      if (r.cat && desligados.some(d => mesmoItem(d, r))) { ignorados++; return false; }
+      if (r.cat && bloqueados.some(d => bloqueia(d, r))) { ignorados++; return false; }
       if (!r.cat) naoIdentificados.push(r.cod + ' ' + r.nome + ' (' + r.local + ')');
       return !!r.cat;
     });
@@ -577,7 +611,7 @@
       }
       if (!setores.length) setores.push(novoSetor('Geral'));
       const nova = { id: velha ? velha.id : novoId(), nome: le.nome, setores };
-      for (const k of ['desligados', 'ajustes']) if (velha && velha[k]) nova[k] = velha[k];
+      for (const k of ['desligados', 'ajustes', 'excluidos']) if (velha && velha[k]) nova[k] = velha[k];
       return nova;
     });
     /* Empresa que saiu da lista só fica se tiver contagem. */
@@ -609,6 +643,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
