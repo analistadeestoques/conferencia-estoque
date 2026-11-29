@@ -302,8 +302,17 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   <div class="topo"><button type="button" id="sVoltar">‹ Voltar</button><h3>Setores</h3><button data-fechar>Fechar</button></div>
   <div class="row onde"><label>Empresa<select id="stEmp"></select></label><label>Setor<select id="stLoc"></select></label></div>
   <div class="row"><button type="button" class="p" id="stNovo">+ Novo setor</button><button type="button" id="stRen">Renomear</button><button type="button" class="x" id="stDel">Excluir</button></div>
-  <p>Grupos que aparecem neste setor. Os que têm produtos ficam sempre marcados.</p>
+  <p>Grupos que aparecem neste setor. Para tirar um grupo, desmarque a caixa.</p>
   <div class="cartao" id="stGrupos"></div>
+</dialog>
+<dialog id="dTirar">
+  <h3 id="tiT"></h3>
+  <p id="tiTxt"></p>
+  <div id="tiMoverBox"><label>Mover para o setor<select id="tiDest"></select></label>
+    <p>Contagem e saldo vão junto.</p>
+    <div class="row"><button type="button" class="p" id="tiMover">Mover produtos</button></div></div>
+  <p>Ou desative: eles saem deste setor, perdem contagem e saldo, e podem ser ativados depois em Menu → Itens.</p>
+  <div class="row"><button type="button" class="x" id="tiDes">Desativar neste setor</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
 <dialog id="dItens">
   <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><button data-fechar>Fechar</button></div>

@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 32;
+  const VERSAO = 33;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -916,12 +916,39 @@
     $('stGrupos').replaceChildren(...e.setores.map(g => {
       const n = g.itens.filter(i => C.localItem(i) === l).length;
       const lin = el('label'), cx = el('input'), ligado = C.gruposNoLocal(e, l).includes(g);
-      cx.type = 'checkbox'; cx.checked = ligado; cx.disabled = !!n;
-      cx.onchange = () => { C.vincular(e, l, g.nome, cx.checked); gravar(); telaDeSetores(); };
+      cx.type = 'checkbox'; cx.checked = ligado;
+      cx.onchange = () => {
+        /* Com produtos, só desmarca depois de decidir o que fazer com eles. */
+        if (n && !cx.checked) { cx.checked = true; return tirarGrupo(g, l, n); }
+        C.vincular(e, l, g.nome, cx.checked); gravar(); telaDeSetores();
+      };
       lin.append(cx, el('span', '', g.nome), el('small', '', n ? n + (n === 1 ? ' produto' : ' produtos') : ligado ? 'marcado por você' : 'sem produtos'));
       return lin;
     }));
   }
+  let tirando = null;
+  function tirarGrupo(g, l, n) {
+    const outros = C.locaisDe(emp()).filter(x => x !== l);
+    tirando = { g, l, n };
+    $('tiT').textContent = 'Tirar “' + g.nome + '” de ' + l;
+    $('tiTxt').textContent = n === 1 ? 'Há 1 produto deste grupo no setor. O que fazer com ele?' : 'Há ' + n + ' produtos deste grupo no setor. O que fazer com eles?';
+    $('tiMoverBox').hidden = !outros.length;
+    opcoes($('tiDest'), outros.map(x => [x, x]), outros[0] || '');
+    $('dTirar').showModal();
+  }
+  const produtos = n => n + (n === 1 ? ' produto' : ' produtos');
+  $('tiMover').onclick = () => {
+    const { g, l } = tirando, para = $('tiDest').value, r = C.moverGrupoDeSetor(emp(), g, l, para);
+    $('dTirar').close(); gravar(); telaDeSetores();
+    alert(produtos(r.movidos) + (r.movidos === 1 ? ' movido' : ' movidos') + ' para ' + para + '.' +
+      bloco('Já existem em ' + para + ' e continuaram em ' + l, r.conflitos));
+  };
+  $('tiDes').onclick = () => {
+    const { g, l, n } = tirando;
+    if (!confirm('Desativar ' + produtos(n) + ' de “' + g.nome + '” em ' + l + '?')) return;
+    C.desativarGrupoNoLocal(emp(), g, l);
+    $('dTirar').close(); gravar(); telaDeSetores();
+  };
   const tentar = fazer => { try { fazer(); } catch (e) { alert(e.message); return; } gravar(); telaDeSetores(); };
   $('mLocais').onclick = () => { fechar(); onde('stEmp', null, null, telaDeSetores); telaDeSetores(); $('dSetores').showModal(); };
   $('stLoc').onchange = () => { irPara(emp().id, $('stLoc').value); telaDeSetores(); };

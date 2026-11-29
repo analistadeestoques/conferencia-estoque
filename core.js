@@ -574,6 +574,32 @@
     empresa.locais = (empresa.locais || []).concat(nome);
     return nome;
   }
+  /* O setor continua existindo mesmo que fique sem nenhum produto. */
+  function manterLocal(empresa, local) {
+    if (local !== ALMOX && !(empresa.locais || []).includes(local)) empresa.locais = (empresa.locais || []).concat(local);
+  }
+  const doGrupoNoLocal = (grupo, local) => grupo.itens.filter(i => localItem(i) === local);
+  /* Leva os produtos do grupo para outro setor, com contagem e saldo. Quem já existe lá fica onde está. */
+  function moverGrupoDeSetor(empresa, grupo, de, para) {
+    if (de === para) throw new Error('Escolha um setor diferente.');
+    const cat = catPara(empresa, para), conflitos = [];
+    let movidos = 0;
+    manterLocal(empresa, de);
+    for (const it of doGrupoNoLocal(grupo, de)) {
+      if (empresa.setores.some(s => s.itens.some(i => localItem(i) === para && igualCod(i, it)))) { conflitos.push(it.nome); continue; }
+      editarItem(empresa, it.id, { cat });
+      movidos++;
+    }
+    if (!conflitos.length) vincular(empresa, de, grupo.nome, false);
+    return { movidos, conflitos };
+  }
+  function desativarGrupoNoLocal(empresa, grupo, local) {
+    const lista = doGrupoNoLocal(grupo, local);
+    manterLocal(empresa, local);
+    lista.forEach(it => desligarItem(empresa, it.id));
+    vincular(empresa, local, grupo.nome, false);
+    return lista.length;
+  }
   /* Setor que veio dos produtos tem o nome do sistema: só muda quando estiver vazio. */
   function conferirVazio(empresa, local) {
     if (local === ALMOX) throw new Error('O Almoxarifado é o padrão de toda empresa.');
@@ -734,6 +760,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { ALMOX, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
