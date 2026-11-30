@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [53, '30/11/2026', 'Bar da piscina: cada ponto soma o que for digitado, com a conta para apagar um erro; a diferença aparece já no primeiro número. Saiu o aviso de contagem enviada por outro aparelho.'],
   [52, '30/11/2026', 'Bar da piscina: três campos por item (Restaurante, Bar piscina e Bar molhado). O OK do teclado passa ao próximo; a diferença aparece com os três preenchidos.'],
   [51, '30/11/2026', 'Topo do celular compacto: local, lupa e filtro numa linha, barra de andamento com o horário do saldo e topo que se recolhe.'],
   [50, '30/11/2026', 'Tela Novidades no Menu, com o que mudou em cada versão; saiu o Relatório do grupo.'],

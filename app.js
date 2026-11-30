@@ -65,18 +65,21 @@
      estado.pontos só guarda de qual ponto veio cada uma. */
   const PONTOS = ['Restaurante', 'Bar piscina', 'Bar molhado'];
   const temPontos = it => C.norm(C.localItem(it)).includes('piscina');
-  /* null = contagem feita sem os pontos (anterior à versão 52): aparece como antes, para nada sumir. */
+  /* Um lançamento por número digitado, em cada ponto. null = contagem feita sem os pontos (anterior à versão 52):
+     aparece como antes, para nada sumir. */
+  const somaDe = l => C.arred(l.reduce((a, b) => a + b, 0));
   function pontosDe(s, it) {
     if (!temPontos(it)) return null;
-    const cont = s.cont[it.id] || [], p = (estado.pontos || {})[it.id];
-    if (p && JSON.stringify(p.filter(v => v !== null)) === JSON.stringify(cont)) return p.slice();
-    return cont.length ? null : [null, null, null];
+    const cont = s.cont[it.id] || [];
+    /* A versão 52 guardava um número (ou vazio) por ponto. */
+    const p = ((estado.pontos || {})[it.id] || []).map(v => Array.isArray(v) ? v.slice() : v === null ? [] : [v]);
+    if (p.length === 3 && JSON.stringify(p.flat()) === JSON.stringify(cont)) return p;
+    return cont.length ? null : [[], [], []];
   }
-  const emBranco = (s, it) => { const p = pontosDe(s, it); return !!p && p.some(v => v !== null) && p.includes(null); };
+  const emBranco = (s, it) => { const p = pontosDe(s, it); return !!p && p.some(l => l.length) && p.some(l => !l.length); };
 
   function situacao(s, it) {
     const x = C.situacao(s, it);
-    if (emBranco(s, it)) return { tipo: 'nao_contado', fisico: x.fisico, saldo: x.saldo, dif: null };
     if (x.fisico !== null || aRecontar(it) || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
     const r = recebidas.mapa.get(K.chave(it));
     if (!r) return x;
@@ -249,6 +252,8 @@
     bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
     menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
+    let aberto = -1; /* ponto com os lançamentos à mostra */
+    const lancados = el('div', 'lancados');
     const campos = pontosDe(s, it) ? PONTOS.map((nome, k) => {
       const rot = el('label'), c = el('input', 'valor ponto');
       c.dataset.id = it.id; c.inputMode = 'decimal'; c.autocomplete = 'off'; c.enterKeyHint = 'next'; c.setAttribute('aria-label', nome + ' — ' + it.nome);
@@ -262,14 +267,18 @@
         prox.focus(); prox.select(); prox.closest('.it').scrollIntoView({ block: 'center' });
       });
       c.addEventListener('change', () => gravarPonto(k));
+      const conta = el('button', 'conta'); conta.type = 'button';
+      conta.onclick = () => { aberto = aberto === k ? -1 : k; pintar(); };
+      const caixa = el('div', 'ponto-cx');
       rot.append(el('span', '', nome), c);
-      return { rot, c };
+      caixa.append(rot, conta);
+      return { rot: caixa, c, conta };
     }) : null;
     if (campos) {
       /* Três campos no lugar do "quantidade +"; o ícone de ações vai para o lado do nome. */
       const pts = el('div', 'pts');
       pts.append(...campos.map(x => x.rot));
-      cont.replaceChildren(pts);
+      cont.replaceChildren(pts, lancados);
       nm.classList.add('compontos'); nm.append(bIco, menu);
       fis.classList.add('soma');
     }
@@ -279,29 +288,61 @@
       const nomes = s.resp ? s.resp.split(', ') : [];
       if (estado.usuario && !nomes.includes(estado.usuario)) s.resp = nomes.concat(estado.usuario).join(', ');
     }
+    function guardar(p) {
+      const todos = p.flat();
+      if (todos.length) { s.cont[it.id] = todos; (estado.pontos || (estado.pontos = {}))[it.id] = p; }
+      else { delete s.cont[it.id]; if (estado.pontos) delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
+    }
+    /* O que for digitado soma ao que o ponto já tem. */
     function gravarPonto(k) {
       const c = campos[k].c, p = pontosDe(s, it);
       if (!p) return false;
-      const texto = c.value.trim(), v = texto ? C.numsContagem(texto) : null;
-      if (texto && !v) { c.setCustomValidity('Use só números'); c.reportValidity(); c.select(); return false; }
-      const novo = v ? C.arred(v.reduce((a, b) => a + b, 0)) : null;
-      if (novo === p[k]) { c.value = novo === null ? '' : C.fmt(novo); return true; }
-      /* Apagar uma quantidade pede confirmação, como no X dos outros setores. */
-      if (novo === null && !confirm('Deseja realmente remover a quantidade ' + C.fmt(p[k]) + ' (' + PONTOS[k] + ') de ' + it.nome + '?')) { c.value = C.fmt(p[k]); return false; }
-      p[k] = novo;
-      const cheios = p.filter(x => x !== null);
-      (estado.pontos || (estado.pontos = {}))[it.id] = p;
-      if (cheios.length) { s.cont[it.id] = cheios; nomeado(); }
-      else { delete s.cont[it.id]; delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
-      c.value = novo === null ? '' : C.fmt(novo);
-      salvar(); pintar(); status(); return true;
+      if (!c.value.trim()) return true;
+      const v = C.numsContagem(c.value);
+      if (!v) { c.setCustomValidity('Use só números'); c.reportValidity(); c.select(); return false; }
+      p[k] = p[k].concat(v); c.value = '';
+      guardar(p); nomeado(); salvar(); pintar(); status(); return true;
+    }
+    function apagarLancamento(k, j) {
+      const p = pontosDe(s, it), v = p[k][j];
+      if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' (' + PONTOS[k] + ') de ' + it.nome + '?')) return;
+      const antes = pontosDe(s, it), motivos = (estado.motivos || {})[it.id];
+      p[k].splice(j, 1);
+      guardar(p); salvar(); pintar(); status();
+      oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
+        guardar(antes); if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+        salvar(); lista();
+      });
+    }
+    /* Total dentro de cada campo; a conta (5+10) embaixo abre os lançamentos para apagar o errado. */
+    function pintarPontos() {
+      const p = pontosDe(s, it) || [[], [], []], algum = p.some(l => l.length);
+      if (aberto >= 0 && !p[aberto].length) aberto = -1;
+      campos.forEach(({ c, conta }, k) => {
+        const l = p[k];
+        c.placeholder = l.length ? C.fmt(somaDe(l)) : '';
+        c.setAttribute('aria-label', PONTOS[k] + ' — ' + it.nome + (l.length ? ' — total ' + C.fmt(somaDe(l)) : ''));
+        conta.hidden = !algum;
+        conta.style.visibility = l.length ? '' : 'hidden';
+        conta.textContent = l.map(C.fmt).join('+') + (aberto === k ? ' ▴' : ' ▾');
+        conta.setAttribute('aria-expanded', String(aberto === k));
+        conta.setAttribute('aria-label', 'Ver e apagar lançamentos: ' + PONTOS[k] + ' — ' + it.nome);
+      });
+      lancados.replaceChildren(...(aberto < 0 ? [] : p[aberto].map((v, j) => {
+        const b = el('button', '', C.fmt(v) + ' ✕');
+        b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v) + ' de ' + PONTOS[aberto]);
+        const k = aberto;
+        b.onclick = () => apagarLancamento(k, j);
+        return b;
+      })));
     }
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
     function pintar() {
       const x = situacao(s, it), r = x.recebida;
-      de.hidden = !r;
-      if (r) de.textContent = (r.tipo === 'conflito' ? 'Contagens diferentes: ' : 'Enviado por outro aparelho. ') + r.quem + (r.obs ? ' · ' + r.obs : '');
+      /* Só o que pede decisão ocupa espaço no cartão: contagens diferentes entre aparelhos. */
+      de.hidden = !(r && r.tipo === 'conflito');
+      if (!de.hidden) de.textContent = 'Contagens diferentes: ' + r.quem + (r.obs ? ' · ' + r.obs : '');
       const contado = !!(s.cont[it.id] || []).length;
       d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
       const semVer = s.cego;
@@ -322,8 +363,7 @@
       bIco.title = estadoIco || 'Ações do item';
       bIco.setAttribute('aria-label', 'Ações de ' + it.nome + (estadoIco ? ' — ' + estadoIco : ''));
       if (campos) {
-        const p = pontosDe(s, it);
-        campos.forEach(({ c }, k) => { if (c !== document.activeElement) c.value = p && p[k] !== null ? C.fmt(p[k]) : ''; });
+        pintarPontos();
         num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
         return;
       }
@@ -435,7 +475,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 52;
+  const VERSAO = 53;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {

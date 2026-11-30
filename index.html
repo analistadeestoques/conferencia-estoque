@@ -135,6 +135,8 @@ dialog .row{margin:8px 0 0}
 #dres{white-space:pre-wrap;font-size:14px}
 @media (max-height:900px){header{position:static}}
 .pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pts label{display:block;min-width:0;margin:0;font-size:11px;font-weight:600;color:var(--mut);text-align:center}.pts span{display:block;white-space:nowrap;overflow:hidden}.pts input{display:block;width:100%;min-width:0;box-sizing:border-box;text-align:center;font-size:18px;margin-top:2px}
+.pts input::placeholder{color:var(--tx);opacity:1}.ponto-cx{min-width:0}.conta{display:block;width:100%;min-height:28px;margin-top:3px;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.conta[hidden]{display:none}
+.lancados{display:flex;flex-wrap:wrap;gap:6px}.lancados:not(:empty){margin-top:6px}.lancados button{min-height:40px;padding:2px 14px;border-radius:99px;font-weight:700}
 .nm.compontos{display:flex;gap:6px;align-items:center;position:relative}.nm.compontos .titulo{flex:1;min-width:0}.nm.compontos .icone{width:40px;min-width:40px;min-height:34px}
 @media (max-width:720px){.it .fisico.soma{justify-self:stretch}}
 @media (max-width:720px){.it{grid-template-columns:repeat(3,minmax(0,1fr))}.nm,.cont{grid-column:1/-1}.it .num{align-self:start}.it .fisico{justify-self:start;text-align:center}.chips{align-items:center}.it:has(.chips) .saldo,.it:has(.chips) .dif{line-height:44px}.it:has(.chips) .num small{line-height:normal}}
