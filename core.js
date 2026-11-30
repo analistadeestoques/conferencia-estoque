@@ -791,6 +791,18 @@
     } catch (e) { return null; }
   }
 
-  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  /* Motivos da diferença. Quem conta informa; o administrador pode corrigir na tela de tratamento. */
+  const MOTIVOS = [['perda', 'Perda ou quebra'], ['vencido', 'Vencido'], ['consumo', 'Consumo não lançado'],
+    ['transf', 'Transferência não lançada'], ['lanc', 'Erro de lançamento'], ['nid', 'Não identificado']];
+  const nomeMotivo = id => (MOTIVOS.find(m => m[0] === id) || ['', id])[1];
+  /* Sobra não tem perda, vencido nem consumo. */
+  const motivosPara = dif => !dif ? [] : dif < 0 ? MOTIVOS : MOTIVOS.filter(m => ['transf', 'lanc', 'nid'].includes(m[0]));
+  /* Quanto da diferença ainda não tem motivo; negativo = motivos somam mais que a diferença. */
+  const semMotivo = (lista, dif) => arred(Math.abs(dif || 0) - (lista || []).reduce((t, x) => t + x.q, 0));
+  const textoMotivos = lista => (lista || []).map(x => nomeMotivo(x.m) + ': ' + fmt(x.q)).join('; ');
+  /* O motivo vale só no dia em que foi informado. */
+  const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
+
+  const api = { MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

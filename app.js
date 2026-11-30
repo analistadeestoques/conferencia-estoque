@@ -62,7 +62,7 @@
   let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [];
   function situacao(s, it) {
     const x = C.situacao(s, it);
-    if (x.fisico !== null || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
+    if (x.fisico !== null || escondido(it) || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
     const r = recebidas.mapa.get(K.chave(it));
     if (!r) return x;
     if (r.tipo === 'conflito') return Object.assign(x, { recebida: r });
@@ -92,10 +92,83 @@
   setInterval(() => { if (document.visibilityState === 'visible') receber(); }, 3000);
   function status() {
     const itens = noLocal().itens, r = { total: itens.length, contados: 0, falta: 0, sobra: 0 };
-    for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (x.tipo === 'falta' || x.tipo === 'sobra') r[x.tipo]++; }
+    for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (!escondido(it) && (x.tipo === 'falta' || x.tipo === 'sobra')) r[x.tipo]++; }
     $('stat').textContent = r.contados + ' de ' + r.total + ' contados' + (setor().cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    marcarAbas();
   }
   const visiveis = () => [...document.querySelectorAll('.it .valor')];
+
+  /* Recontagem sem mostrar o saldo, para não induzir o número. Aparece só depois de "Ver diferença". */
+  const revelados = new Set();
+  const escondido = it => !infoLista().origem && pedidas().includes(K.chave(it)) && !revelados.has(it.id);
+
+  let tempoDesfazer = 0;
+  function oferecerDesfazer(texto, voltar) {
+    clearTimeout(tempoDesfazer);
+    $('desfTxt').textContent = texto;
+    $('desfazer').hidden = false;
+    $('desfBt').onclick = () => { $('desfazer').hidden = true; voltar(); };
+    tempoDesfazer = setTimeout(() => { $('desfazer').hidden = true; }, 8000);
+  }
+
+  function gravarMotivos(id, l) {
+    if (l.length) (estado.motivos || (estado.motivos = {}))[id] = { data: hoje(), l };
+    else if (estado.motivos) delete estado.motivos[id];
+    salvar();
+  }
+  function abrirMotivos(it, dif, depois) {
+    const atuais = new Map(C.motivosDe(estado, it.id, hoje()).map(x => [x.m, x.q])), campos = [];
+    const ler = () => campos.map(([m, i]) => ({ m, q: C.numsContagem(i.value) })).filter(x => x.q).map(x => ({ m: x.m, q: C.arred(x.q.reduce((a, b) => a + b, 0)) })).filter(x => x.q > 0);
+    const conta = () => {
+      const r = C.semMotivo(ler(), dif);
+      $('motResto').textContent = r > 0 ? 'Sem motivo: ' + C.fmt(r) : r < 0 ? 'Passou ' + C.fmt(-r) + ' da diferença' : 'Diferença toda explicada';
+      $('motResto').className = r < 0 ? 'erro' : '';
+      $('motOk').disabled = r < 0;
+    };
+    $('motItem').textContent = (it.cod ? it.cod + ' · ' : '') + it.nome;
+    $('motDif').textContent = (dif < 0 ? 'Falta de ' : 'Sobra de ') + C.fmt(Math.abs(dif)) + (it.un ? ' ' + it.un : '');
+    $('motLista').replaceChildren(...C.motivosPara(dif).map(([m, nome]) => {
+      const lin = el('div', 'mot'), b = el('button', '', nome), i = el('input');
+      b.type = 'button'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.placeholder = 'qtd.'; i.setAttribute('aria-label', 'Quantidade: ' + nome);
+      if (atuais.has(m)) i.value = C.fmt(atuais.get(m));
+      /* Um toque no motivo: leva o que ainda está sem explicação. */
+      b.onclick = () => { const r = C.semMotivo(ler(), dif); if (r > 0) i.value = C.fmt(C.arred((ler().find(x => x.m === m) || { q: 0 }).q + r)); conta(); };
+      i.oninput = conta;
+      lin.append(b, i); campos.push([m, i]);
+      return lin;
+    }));
+    $('motOk').onclick = () => { gravarMotivos(it.id, ler()); $('dMot').close(); depois(); };
+    conta();
+    $('dMot').showModal();
+  }
+
+  async function pedirRecontagemItem(it) {
+    if (!servidor()) return alert('Conecte este aparelho ao Google para pedir recontagem. Você pode apagar a quantidade e contar de novo.');
+    if (!confirm('Pedir recontagem de “' + it.nome + '”?\n\nA contagem atual deste item é apagada nos aparelhos de contagem. Para o primeiro número ficar registrado, finalize a contagem antes.')) return;
+    try {
+      const quando = hoje() + ' ' + agora();
+      const r = await chamar('recontagem', { auth: estado.pins[estado.usuario], empresa: C.nomeArq(emp().nome), data: hoje(), quando, itens: [K.chave(it)] });
+      const todas = Object.assign({}, infoLista().recontagens);
+      if (r.pedido) todas[C.nomeArq(emp().nome)] = r.pedido;
+      revelados.delete(it.id);
+      if (infoLista().origem) { gravarInfo({ recontagens: todas }); avisos(); lista(); }
+      else await sincronizarLista();
+    } catch (e) { alert(e.semRede ? 'Sem internet. Peça a recontagem quando a conexão voltar.' : e.message); }
+  }
+
+  /* Abas do dia a dia: usam o mesmo filtro de situação. */
+  function marcarAbas() {
+    const f = $('filtro').value, itens = noLocal().itens, s = setor();
+    const n = { '': itens.length, div: itens.filter(it => !escondido(it) && ['falta', 'sobra'].includes(situacao(s, it).tipo)).length,
+      recont: itens.filter(i => pedidas().includes(K.chave(i))).length };
+    for (const b of $('abas').children) {
+      const v = b.dataset.f, ativa = v === f || (v === '' && f === 'nao_contado');
+      b.classList.toggle('p', ativa); b.setAttribute('aria-pressed', ativa);
+      b.textContent = b.dataset.nome + (v === '' || (v === 'div' && s.cego) ? '' : ' ' + n[v]);
+      if (v === 'div') b.disabled = s.cego;
+    }
+    $('onde').textContent = emp().nome + ' · ' + loc() + ' · ' + (grupos().length ? s.nome : 'Nenhum grupo') + ' ▾';
+  }
 
   function linha(it) {
     const s = setor();
@@ -111,20 +184,51 @@
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
     const de = el('small', 'de');
-    d.append(nm, cont, fis, sal, dif, obs, de);
+    /* Ações do item: o campo de observação só aparece quando usado. */
+    const acoes = el('div', 'acoes'), bObs = el('button', '', '+ Observação'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem'), bVer = el('button', 'p', 'Ver diferença'), aviso2 = el('small', 'recaviso', 'Recontagem: conte sem ver o saldo.');
+    for (const b of [bObs, bMot, bRec, bVer]) b.type = 'button';
+    obs.hidden = !obs.value; bObs.hidden = !!obs.value;
+    bObs.onclick = () => { obs.hidden = false; bObs.hidden = true; obs.focus(); };
+    obs.addEventListener('blur', () => { if (!obs.value) { obs.hidden = true; bObs.hidden = false; } });
+    bMot.onclick = () => abrirMotivos(it, situacao(s, it).dif, () => pintar());
+    bRec.onclick = () => pedirRecontagemItem(it);
+    bVer.onclick = () => { revelados.add(it.id); pintar(); status(); };
+    acoes.append(aviso2, bVer, bMot, bRec, bObs);
+    d.append(nm, cont, fis, sal, dif, acoes, obs, de);
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
     function pintar() {
       const x = situacao(s, it), r = x.recebida;
       de.hidden = !r;
       if (r) de.textContent = (r.tipo === 'conflito' ? 'Contagens diferentes: ' : 'Enviado por outro aparelho. ') + r.quem + (r.obs ? ' · ' + r.obs : '');
-      d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
+      const oculto = escondido(it), contado = !!(s.cont[it.id] || []).length;
+      d.className = 'it' + (s.cego ? ' cego' : oculto ? ' recontar' : ' ' + x.tipo);
       num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
-      num(sal, 'Sistema', x.saldo === null || s.cego ? '–' : C.fmt(x.saldo));
-      num(dif, x.dif === null || s.cego ? 'Diferença' : C.ROTULO[x.tipo], x.dif === null || s.cego ? '–' : C.sinal(x.dif));
+      const semVer = s.cego || oculto;
+      num(sal, 'Sistema', x.saldo === null || semVer ? '–' : C.fmt(x.saldo));
+      num(dif, x.dif === null || semVer ? 'Diferença' : C.ROTULO[x.tipo], x.dif === null || semVer ? '–' : C.sinal(x.dif));
+      aviso2.hidden = !oculto; bVer.hidden = !oculto || !contado || s.cego;
+      /* Motivo e recontagem: só para diferença contada neste aparelho. */
+      const difere = !semVer && contado && (x.tipo === 'falta' || x.tipo === 'sobra');
+      bMot.hidden = bRec.hidden = !difere;
+      if (difere) {
+        const m = C.motivosDe(estado, it.id, hoje()), resto = C.semMotivo(m, x.dif);
+        bMot.textContent = !m.length ? 'Informar motivo' : (resto < 0 ? 'Revisar motivo' : C.textoMotivos(m) + (resto > 0 ? ' · sem motivo: ' + C.fmt(resto) : ''));
+        bMot.classList.toggle('falta-motivo', !m.length || resto !== 0);
+      }
       chips.replaceChildren(...(s.cont[it.id] || []).map((v, k) => {
         const b = el('button', '', C.fmt(v) + ' ✕');
-        b.onclick = () => { s.cont[it.id].splice(k, 1); if (!s.cont[it.id].length) delete s.cont[it.id]; salvar(); pintar(); status(); };
+        b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
+        b.onclick = () => {
+          const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
+          s.cont[it.id].splice(k, 1);
+          if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
+          salvar(); pintar(); status();
+          oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
+            s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+            salvar(); lista();
+          });
+        };
         return b;
       }));
     }
@@ -158,6 +262,7 @@
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
       const t = situacao(s, it).tipo;
       if (f === 'recont') return pedidas().includes(K.chave(it));
+      if (f === 'div' && escondido(it)) return false;
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
     pintores = [];
@@ -180,8 +285,8 @@
     if (soConfere()) $('bImpConf').hidden = true;
     const quando = info.quando ? new Date(info.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     $('listaInfo').textContent = quando ? (info.origem ? 'Lista enviada em ' : 'Lista atualizada em ') + quando : '';
-    $('filtro').querySelector('[value=recont]').hidden = !n;
-    if (!n && $('filtro').value === 'recont') { $('filtro').value = ''; lista(); }
+    $('filtro').querySelector('[value=recont]').hidden = false;
+    marcarAbas();
     $('bRecont').hidden = !n || !!info.origem;
     const aqui = noLocal().itens.filter(i => pedidas().includes(K.chave(i))).length;
     $('bRecont').textContent = '🔁 Recontagem pedida: ' + n + (n === 1 ? ' item' : ' itens') + ' (' + aqui + ' neste grupo e setor)';
@@ -205,7 +310,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 42;
+  const VERSAO = 43;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -416,6 +521,7 @@
     $('mLink').hidden = !souAdmin();
     $('mLista').hidden = !souAdmin() || !servidor();
     $('mComp').hidden = !identificado() || !servidor();
+    $('mTrat').hidden = !identificado() || !servidor() || matchMedia('(pointer: coarse)').matches;
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
@@ -552,7 +658,7 @@
   $('bFiltros').onclick = () => { $('painelF').hidden = !$('painelF').hidden; $('bFiltros').setAttribute('aria-expanded', !$('painelF').hidden); };
   /* Botão destacado quando algum filtro está escondendo itens. */
   function marcarFiltros() {
-    const n = [$('filtro').value, setor().cego].filter(Boolean).length;
+    const n = [$('filtro').value === 'nao_contado', setor().cego].filter(Boolean).length;
     $('bFiltros').textContent = n ? 'Filtros (' + n + ')' : 'Filtros';
     $('bFiltros').classList.toggle('ativo', !!n);
   }
@@ -903,7 +1009,7 @@
   $('bMenu').onclick = () => { ajustarMenu(); $('dMenu').showModal(); };
 
   /* Listas: a pessoa escolhe em qual setor ou empresa mexer, sem precisar abri-lo antes. */
-  const zerarSetor = s => { s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
+  const zerarSetor = s => { if (estado.motivos) for (const i of s.itens) delete estado.motivos[i.id]; s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
   const itensDe = n => n + (n === 1 ? ' item' : ' itens');
   const renomear = (alvo, msg) => { const n = pedir(msg, alvo.nome); if (n) alvo.nome = n; return !!n; };
   const TELAS = {
@@ -1146,6 +1252,9 @@
     for (const [id, v] of soltos) { const i = visiveis().find(x => x.dataset.id === id); if (i) i.value = v; }
   });
 
+  for (const b of $('abas').children) b.onclick = () => { $('filtro').value = b.dataset.f; $('q').value = ''; lista(); };
+  $('onde').onclick = () => { const a = document.querySelector('header').classList.toggle('aberto'); $('onde').setAttribute('aria-expanded', a); };
+  $('mTrat').onclick = () => { location.href = 'tratamento.html'; };
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
   mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();

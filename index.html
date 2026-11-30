@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#f2f4f7;--card:#fff;--tx:#17202b;--mut:#5d6877;--bd:#d6dce4;--ac:#0072B2;--falta:#D55E00;--ok:#009E73;--sobra:#B8860B}
+:root{--bg:#f2f4f7;--card:#fff;--tx:#17202b;--mut:#5d6877;--bd:#d6dce4;--ac:#0072B2;--falta:#D55E00;--ok:#009E73;--sobra:#B8860B;--tx-falta:#B34F00;--tx-ok:#007A59;--tx-sobra:#8A6508}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Roboto,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--ac);color:#fff;padding:10px 12px}
@@ -56,11 +56,28 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 #iBusca h4{margin:14px 12px 6px}
 .ent{display:flex;gap:6px}.ent input{flex:1;min-width:0;width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.chips button{min-height:34px;padding:2px 12px;border-radius:99px;font-weight:500}
+.chips button{min-height:44px;min-width:56px;padding:2px 14px;border-radius:99px;font-weight:500}
 .num{text-align:right;font-size:20px;font-weight:700;overflow-wrap:anywhere}
 .num small{display:block;font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase}
-.falta .dif{color:var(--falta)}.sobra .dif{color:var(--sobra)}.ok .dif{color:var(--ok)}
-.obs{grid-column:1/-1;min-height:38px;padding:6px 10px;font-size:14px}
+.falta .dif{color:var(--tx-falta)}.sobra .dif{color:var(--tx-sobra)}.ok .dif{color:var(--tx-ok)}
+.obs{grid-column:1/-1;min-height:44px;padding:6px 10px;font-size:14px}.obs[hidden]{display:none}
+.ent button{min-width:48px}
+.acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.acoes button{min-height:44px;font-size:14px;padding:6px 12px}.acoes [hidden]{display:none}
+.acoes .falta-motivo{border:2px solid var(--falta);color:var(--tx-falta)}
+.recaviso{flex-basis:100%;color:var(--mut);font-weight:600}
+.it.recontar{border-left-color:var(--ac)}
+#abas button{flex:1;min-width:0;padding:8px 4px}#abas button.p{background:#fff;color:#005a8c;border-color:#fff}#abas button:not(.p){background:transparent;color:#fff;border-color:#fff8}#abas button:disabled{opacity:.5}
+#onde{display:none}
+#desfazer{position:fixed;left:8px;right:8px;bottom:84px;z-index:20;max-width:600px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#17202b;color:#fff;padding:10px 12px;border-radius:12px}
+#desfazer[hidden]{display:none}
+.mot{display:flex;gap:8px;margin-bottom:8px}.mot button{flex:1;text-align:left}.mot input{width:6.5em}
+#motResto{font-weight:700}#motResto.erro{color:var(--tx-falta)}
+@media (max-width:720px){
+#onde{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+header:not(.aberto) .escolha{display:none}
+header .row:first-child{flex-wrap:nowrap}header .row:first-child>div{flex:1;min-width:0;font-size:12px}header .row:first-child button{padding:8px 10px;min-height:44px}
+}
 .cego .saldo,.cego .dif{visibility:hidden}
 .it .de{grid-column:1/-1;color:var(--mut)}.it .de[hidden],.cego .de{display:none}
 .vazio{background:var(--card);border:1px dashed var(--bd);border-radius:12px;padding:24px;text-align:center}
@@ -186,11 +203,13 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <button id="bTrocar">Trocar</button>
     <button id="bMenu" class="fim">☰ Menu</button>
   </div>
-  <div class="row">
+  <div class="row"><button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"></button></div>
+  <div class="row escolha">
     <select id="emp" aria-label="Empresa"></select>
     <select id="loc" aria-label="Setor"></select>
     <select id="set" aria-label="Grupo"></select>
   </div>
+  <div class="row" id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
   <div class="row">
     <input id="q" type="search" placeholder="Buscar item ou código…">
     <button id="bFiltros" aria-expanded="false" aria-controls="painelF">Filtros</button>
@@ -209,6 +228,15 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   </div>
 </header>
 <main id="lista"></main>
+<div id="desfazer" role="status" hidden><span id="desfTxt"></span><button type="button" id="desfBt">Desfazer</button></div>
+<dialog id="dMot">
+  <h3>Motivo da diferença</h3>
+  <p id="motItem"></p><p><b id="motDif"></b></p>
+  <p>Toque no motivo para lançar o que falta explicar, ou digite a quantidade de cada um.</p>
+  <div id="motLista"></div>
+  <p id="motResto" role="status"></p>
+  <div class="row"><button type="button" class="p" id="motOk">Salvar motivo</button><button type="button" data-fechar>Cancelar</button></div>
+</dialog>
 <footer><div class="row"><button id="bImpConf" hidden>⇪ Importar e conferir</button><button class="p" id="bFim">✔ Finalizar contagem</button><button id="bPend" hidden></button></div></footer>
 <input type="file" id="xFile" accept=".xlsx" hidden>
 <input type="file" id="oFile" accept=".xlsx" hidden>
@@ -322,7 +350,8 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 <button type="button" class="opc" id="bItens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><b>Cadastrar itens</b><small>Colar uma lista de itens no setor e grupo abertos</small></button>
 <button type="button" class="opc" id="bSaldo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12h6M9 16h6"/></svg><b>Saldo do sistema</b><small>Colar código e quantidade no setor e grupo abertos</small></button>
 <button type="button" class="opc" id="mMotel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6M3 12h18v6M21 12a4 4 0 0 0-4-4h-7v4"/></svg><b>Importar planilha do motel</b><small>Produtos e kit por apartamento</small></button></div></section>
-<section class="grupo" id="gRel"><h4>Relatórios</h4><div class="cartao"><button type="button" class="opc" id="mComp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 20h8"/></svg><b>Conferir contagens</b><small>Faltas, sobras, recontagem e Excel</small></button>
+<section class="grupo" id="gRel"><h4>Relatórios</h4><div class="cartao"><button type="button" class="opc" id="mTrat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg><b>Tratamento (computador)</b><small>Pendências, ajustes, fechamento e indicadores</small></button>
+<button type="button" class="opc" id="mComp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 7h14M5 7l-3 7h6zM19 7l-3 7h6zM8 20h8"/></svg><b>Conferir contagens</b><small>Faltas, sobras, recontagem e Excel</small></button>
 <button type="button" class="opc" id="bRel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><b>Relatório do grupo</b><small>Copiar, compartilhar ou baixar</small></button></div></section>
 <section class="grupo" id="gCad"><h4>Cadastros</h4><div class="cartao"><button type="button" class="opc" id="mItensEd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16zM13 7l4 4"/></svg><b>Itens</b><small>Editar, desligar ou reativar produtos</small></button>
 <button type="button" class="opc" id="mLocais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M9 21v-7h6v7"/></svg><b>Setores</b><small>Setores de cada empresa e seus grupos</small></button>

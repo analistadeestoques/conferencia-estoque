@@ -16,7 +16,10 @@
       for (const it of s.itens) {
         const q = s.cont[it.id];
         if ((local && C.localItem(it) !== local) || !q || !q.length) continue;
-        itens.push({ familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', cat: it.cat || '', q, obs: s.obs[it.id] || '' });
+        const x = { familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', cat: it.cat || '', q, obs: s.obs[it.id] || '' };
+        const mot = C.motivosDe(estado, it.id, meta.data);
+        if (mot.length) x.mot = mot;
+        itens.push(x);
       }
     }
     return Object.assign({ empresa: C.nomeArq(empresa.nome), grupo, local: local || '', itens }, meta);
@@ -40,7 +43,8 @@
       if (!x) { fora.set(chave(i), { cod: i.cod, nome: i.nome, local: C.localItem(i), quantidade: soma(i.q), quem: c.usuario }); continue; }
       if (!lidas.has(x.it.id)) lidas.set(x.it.id, []);
       const l = lidas.get(x.it.id).filter(o => o.aparelho !== c.aparelho);
-      l.push({ aparelho: c.aparelho, usuario: c.usuario, quando: momento(c), total: soma(i.q), obs: i.obs || '' });
+      l.push({ aparelho: c.aparelho, usuario: c.usuario, quando: momento(c), total: soma(i.q), obs: i.obs || '',
+        mot: Array.isArray(i.mot) ? i.mot.filter(m => m && typeof m.m === 'string' && m.q > 0) : [] });
       lidas.set(x.it.id, l);
     }
     /* "Não contado" só vale dentro dos grupos e locais que alguém enviou. */
@@ -60,7 +64,10 @@
       const saldo = s.sys[it.id] === undefined ? null : s.sys[it.id];
       const r = { chave: chave(it), familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', local: C.localItem(it),
         saldo, fisico: null, dif: null, tipo: 'nao_contado', pedidoEm, recontado, ultima,
-        quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | ') };
+        quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | '),
+        motivos: l.slice().sort((a, b) => b.quando.localeCompare(a.quando)).map(o => o.mot || []).find(m => m.length) || [], motPor: '' };
+      const comMotivo = l.slice().reverse().find(o => (o.mot || []).length);
+      if (comMotivo) r.motPor = comMotivo.usuario;
       if (l.length && new Set(l.map(o => o.total)).size > 1) r.tipo = 'conflito';
       else if (l.length) {
         r.fisico = l[0].total;
@@ -95,11 +102,29 @@
         Object.assign(x, { corrigido: true, corPor: m.corPor || '', corMotivo: m.corMotivo || '', fisico: m.corrigido, tipo: tipoDe(l.saldo, m.corrigido), dif: l.saldo === null ? null : C.arred(m.corrigido - l.saldo) });
       }
       x.resolvido = !!m.resolvido && vale(m.resQuando);
+      if (Array.isArray(m.motivos) && vale(m.motQuando)) Object.assign(x, { motivos: m.motivos, motPor: m.motPor || '' });
+      x.ajustado = !!m.ajustado && vale(m.ajQuando);
+      x.ajPor = x.ajustado ? m.ajPor || '' : '';
       resumo.total++; resumo[x.tipo]++;
       return x;
     });
     return Object.assign({}, r, { linhas, resumo });
   }
+
+  const divergente = l => l.tipo === 'falta' || l.tipo === 'sobra';
+  /* Etapa do tratamento de cada item. */
+  const ETAPAS = { divergente: 'Divergente', recontagem: 'Em recontagem', justificado: 'Justificado', ajustado: 'Ajustado no sistema', ok: 'OK', nao: 'Não contado' };
+  function etapa(l) {
+    if (l.pedidoEm && !l.recontado) return 'recontagem';
+    if (l.tipo === 'conflito') return 'divergente';
+    if (l.tipo === 'nao_contado') return 'nao';
+    if (l.ajustado) return 'ajustado';
+    if (!divergente(l)) return 'ok';
+    if (l.resolvido || ((l.motivos || []).length && C.semMotivo(l.motivos, l.dif) === 0)) return 'justificado';
+    return 'divergente';
+  }
+  /* O que falta lançar no sistema. Fora: conflito, recontagem pendente e o que já foi ajustado. */
+  const ajustes = r => r.linhas.filter(l => divergente(l) && ['divergente', 'justificado'].includes(etapa(l)));
 
   const paraRecontar = r => r.linhas.filter(l => ['falta', 'sobra', 'conflito'].includes(l.tipo)).map(l => l.chave);
 
@@ -109,7 +134,7 @@
     let n = 0;
     for (const e of estado.empresas) {
       if (C.nomeArq(e.nome) !== C.nomeArq(nomeEmpresa)) continue;
-      for (const s of e.setores) for (const it of s.itens) if (pedidas.has(chave(it)) && s.cont[it.id]) { delete s.cont[it.id]; delete s.obs[it.id]; n++; }
+      for (const s of e.setores) for (const it of s.itens) if (pedidas.has(chave(it)) && s.cont[it.id]) { delete s.cont[it.id]; delete s.obs[it.id]; if (estado.motivos) delete estado.motivos[it.id]; n++; }
     }
     return n;
   }
@@ -117,6 +142,7 @@
   /* O que vai para o histórico: só faltas e sobras. */
   const historico = r => ({ data: r.data, itens: r.linhas.filter(l => l.tipo === 'falta' || l.tipo === 'sobra')
     .map(l => Object.assign({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif },
+      (l.motivos || []).length ? { mot: l.motivos } : {}, l.ajustado ? { aj: true } : {},
       l.corMotivo || l.obsConf ? { obs: [...new Set([l.corMotivo, l.obsConf].filter(Boolean))].join(' | ') } : {})) });
 
   /* Faltas do mês ('AAAA-MM'), das que mais se repetem para as que menos. */
@@ -143,9 +169,10 @@
   function planilha(nomeEmpresa, r) {
     const dataBR = r.data.split('-').reverse().join('/');
     const v = x => x === null ? '' : x;
-    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por', 'Observação', 'Contagem original', 'Corrigido por', 'Motivo da correção', 'Observação da conferência', 'Marcação'];
+    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por', 'Observação', 'Contagem original', 'Corrigido por', 'Motivo da correção', 'Observação da conferência', 'Marcação', 'Motivos', 'Sem motivo', 'Etapa'];
     const lin = l => [l.familia, l.local, l.cod, l.nome, l.un, v(l.saldo), v(l.fisico), v(l.dif), ROTULO[l.tipo], l.quem, l.obs,
-      l.corrigido ? v(l.contado) : '', l.corPor || '', l.corMotivo || '', l.obsConf || '', marcacao(l)];
+      l.corrigido ? v(l.contado) : '', l.corPor || '', l.corMotivo || '', l.obsConf || '', marcacao(l),
+      C.textoMotivos(l.motivos), divergente(l) ? Math.max(0, C.semMotivo(l.motivos, l.dif)) : '', ETAPAS[etapa(l)]];
     const familias = [...new Set(r.linhas.map(l => l.familia))].map(f => {
       const ls = r.linhas.filter(l => l.familia === f), n = t => ls.filter(l => l.tipo === t).length;
       return [f, ls.length, n('ok'), n('falta'), n('sobra'), n('conflito'), n('nao_contado')];
@@ -160,7 +187,7 @@
       { nome: 'Divergências', linhas: [cab, ...r.linhas.filter(l => ['falta', 'sobra', 'conflito'].includes(l.tipo)).map(lin)], titulos: [0] },
       { nome: 'Todos os itens', linhas: [cab, ...r.linhas.map(lin)], titulos: [0] }
     ];
-    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 28, 28, 16, 20, 28, 28, 22];
+    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 28, 28, 16, 20, 28, 28, 22, 40, 12, 20];
     if (r.fora.length) abas.push({ nome: 'Fora do cadastro', titulos: [0], larguras: [10, 36, 18, 12, 20],
       linhas: [['Código', 'Item', 'Local', 'Quantidade', 'Contado por'], ...r.fora.map(f => [f.cod, f.nome, f.local, f.quantidade, f.quem])] });
     return abas;
@@ -205,6 +232,6 @@
         ['Código', 'Produto', 'Sistema', 'Contado', 'Diferença', 'Sistema', 'Contado', 'Diferença', 'Observação'], ...corpo] }];
   }
 
-  const api = { setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
+  const api = { ETAPAS, etapa, ajustes, setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Comparar = api;
 })(this);
