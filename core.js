@@ -236,7 +236,9 @@
     let novos = 0, atualizados = 0;
     const ignorados = [];
     for (const l of ls) {
-      const [cod, nome, un, coluna] = l.length === 1 ? ['', l[0]] : l;
+      const [cod, nome, terceira, coluna] = l.length === 1 ? ['', l[0]] : l;
+      /* Linha copiada do Omie traz a quantidade nesta posição: número não é unidade. */
+      const un = numSistema(terceira) === null ? terceira : '';
       /* Com setor escolhido na tela, é ele que vale, não a 4ª coluna da lista. */
       const cat = opc.local ? '' : coluna;
       if (!nome) { ignorados.push(l.join(' | ')); continue; }
@@ -254,7 +256,7 @@
       if (it && vistos.has(it.id)) { ignorados.push(l.join(' | ') + ' (repetido)'); continue; }
       if (it) atualizados++;
       else { it = { id: novoId(), cod: '', nome: '', un: '', cat: '' }; setor.itens.push(it); novos++; }
-      it.nome = nome; if (cod) it.cod = cod; if (un) it.un = un; if (cat) it.cat = cat; else if (!it.cat && opc.cat) it.cat = opc.cat;
+      it.nome = nome; if (cod) it.cod = cod; if (un) it.un = un; else if (numSistema(it.un) !== null) it.un = ''; if (cat) it.cat = cat; else if (!it.cat && opc.cat) it.cat = opc.cat;
       vistos.add(it.id);
     }
     let removidos = 0;
@@ -638,6 +640,13 @@
     const prefixo = { 'Portal Beach': 'Hotel - ', 'Portal A&B': 'A&B - ' }[empresa.nome];
     return prefixo ? prefixo + local : local === ALMOX ? '' : local;
   }
+  /* Versões anteriores gravavam a quantidade como unidade ao colar linhas do Omie. */
+  function limparUnidades(estado) {
+    let mudou = false;
+    for (const e of estado.empresas) for (const s of e.setores) for (const it of s.itens)
+      if (numSistema(it.un) !== null) { it.un = ''; mudou = true; }
+    return mudou;
+  }
   /* Cadastros antigos tinham "Almoxarifado" e "PDV" como grupos: viram setores. */
   function ajustarSetores(estado) {
     let mudou = false;
@@ -778,6 +787,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
