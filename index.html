@@ -62,8 +62,6 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .falta .dif{color:var(--tx-falta)}.sobra .dif{color:var(--tx-sobra)}.ok .dif{color:var(--tx-ok)}
 .obs{grid-column:1/-1;min-height:44px;padding:6px 10px;font-size:14px}.obs[hidden]{display:none}
 .ent button{min-width:48px}
-.acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.acoes button{min-height:44px;font-size:14px;padding:6px 12px}.acoes[hidden],.acoes [hidden]{display:none}
 .ent{position:relative}.nm{min-width:0}
 .icone{position:relative;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
 .icone svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
@@ -73,14 +71,11 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .menuit[hidden],.menuit [hidden]{display:none}
 .menuit button{display:block;width:100%;min-height:44px;border:0;background:none;text-align:left;font-weight:500;font-size:14px;padding:8px 12px;overflow-wrap:anywhere}
 .menuit .falta-motivo{color:var(--tx-falta);font-weight:700}
-.recaviso{flex-basis:100%;color:var(--mut);font-weight:600}
-.it.recontar{border-left-color:var(--ac)}
 .funil{position:relative;display:flex}.funil .icone{width:48px;min-width:48px;min-height:46px}
 .funil .icone.ativo{background:#ffe9c7;border-color:#ffe9c7;color:#17202b}.funil .icone.pendente::after{background:#e8760c;border:2px solid #fff}
 #menuF{min-width:240px;max-width:90vw;color:var(--tx)}#menuF button{color:var(--tx);background:none}
 #menuF #abas button.p{background:#e3f0f8;color:#005a8c;font-weight:700}#menuF #abas button.p::after{content:' ✓'}#menuF button:disabled{opacity:.5}
-#menuF #bMaisF{border-top:1px solid var(--bd);border-radius:0}
-#menuF #bFim{margin-top:4px;min-height:52px;text-align:center;font-weight:700;font-size:16px;background:var(--ac);color:#fff}
+#menuF #abas{border-bottom:1px solid var(--bd);padding-bottom:4px}#menuF #bFim{margin-top:4px;min-height:52px;text-align:center;font-weight:700;font-size:16px;background:var(--ac);color:#fff}
 footer:not(:has(button:not([hidden]))){display:none}
 #onde{display:none}
 #desfazer{position:fixed;left:8px;right:8px;bottom:84px;z-index:20;max-width:600px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#17202b;color:#fff;padding:10px 12px;border-radius:12px}
@@ -226,8 +221,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <span class="funil">
       <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
       <div class="menuit" id="menuF" hidden>
-        <div id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
-        <button type="button" id="bMaisF" aria-controls="painelF">Mais filtros</button>
+        <div id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="nao_contado" data-nome="Não contados">Não contados</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
         <button type="button" class="p" id="bFim">✔ Finalizar contagem</button>
       </div>
     </span>
@@ -236,7 +230,6 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <select id="filtro" aria-label="Situação">
       <option value="">Todos</option><option value="nao_contado">Não contados</option><option value="div">Divergências</option><option value="recont" hidden>Recontagem pedida</option>
     </select>
-    <label><input type="checkbox" id="cego"> Contagem cega</label>
   </div>
   <div class="row">
     <span id="stat"></span>

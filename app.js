@@ -50,7 +50,8 @@
     opcoes($('emp'), estado.empresas.map(x => [x.id, x.nome]), e.id);
     opcoes($('loc'), C.locaisDe(e).map(x => [x, x]), l);
     opcoes($('set'), g.length ? g.map(x => [x.id, x.nome]) : [['', 'Nenhum grupo']], g.length ? s.id : '');
-    $('cego').checked = s.cego;
+    /* A contagem cega saiu do app: desliga onde tinha ficado marcada (inclusive vinda de backup). */
+    for (const e of estado.empresas) for (const x of e.setores) x.cego = false;
     cabecalho();
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
     $('filtro').querySelector('[value=div]').disabled = s.cego;
@@ -62,7 +63,7 @@
   let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [];
   function situacao(s, it) {
     const x = C.situacao(s, it);
-    if (x.fisico !== null || escondido(it) || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
+    if (x.fisico !== null || aRecontar(it) || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
     const r = recebidas.mapa.get(K.chave(it));
     if (!r) return x;
     if (r.tipo === 'conflito') return Object.assign(x, { recebida: r });
@@ -92,15 +93,17 @@
   setInterval(() => { if (document.visibilityState === 'visible') receber(); }, 3000);
   function status() {
     const itens = noLocal().itens, r = { total: itens.length, contados: 0, falta: 0, sobra: 0 };
-    for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (!escondido(it) && (x.tipo === 'falta' || x.tipo === 'sobra')) r[x.tipo]++; }
+    for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (x.tipo === 'falta' || x.tipo === 'sobra') r[x.tipo]++; }
     $('stat').textContent = r.contados + ' de ' + r.total + ' contados' + (setor().cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    /* Com o funil fechado, a linha de resumo diz o que está na tela. Fica aqui para não repetir o texto. */
+    const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
+    if (visao) $('stat').textContent += ' · mostrando: ' + visao;
     marcarAbas();
   }
   const visiveis = () => [...document.querySelectorAll('.it .valor')];
 
-  /* Recontagem sem mostrar o saldo, para não induzir o número. Aparece só depois de "Ver diferença". */
-  const revelados = new Set();
-  const escondido = it => !infoLista().origem && pedidas().includes(K.chave(it)) && !revelados.has(it.id);
+  /* Item aguardando recontagem não recebe de volta a contagem antiga de outro aparelho. */
+  const aRecontar = it => !infoLista().origem && pedidas().includes(K.chave(it));
 
   let tempoDesfazer = 0;
   function oferecerDesfazer(texto, voltar) {
@@ -157,26 +160,24 @@
       const r = await chamar('recontagem', { auth: estado.pins[estado.usuario], empresa: C.nomeArq(emp().nome), data: hoje(), quando, itens: [K.chave(it)] });
       const todas = Object.assign({}, infoLista().recontagens);
       if (r.pedido) todas[C.nomeArq(emp().nome)] = r.pedido;
-      revelados.delete(it.id);
       if (infoLista().origem) { gravarInfo({ recontagens: todas }); avisos(); lista(); }
       else await sincronizarLista();
     } catch (e) { alert(e.semRede ? 'Sem internet. Peça a recontagem quando a conexão voltar.' : e.message); }
   }
 
-  /* Contar, Divergências e Recontagem (no funil do topo): usam o mesmo filtro de situação. */
+  /* Contar, Não contados, Divergências e Recontagem (no funil do topo): usam o mesmo filtro de situação. */
   function marcarAbas() {
     const f = $('filtro').value, itens = noLocal().itens, s = setor();
-    const n = { '': itens.length, div: itens.filter(it => !escondido(it) && ['falta', 'sobra'].includes(situacao(s, it).tipo)).length,
+    const n = { '': itens.length, nao_contado: itens.filter(it => situacao(s, it).tipo === 'nao_contado').length, div: itens.filter(it => ['falta', 'sobra'].includes(situacao(s, it).tipo)).length,
       recont: itens.filter(i => pedidas().includes(K.chave(i))).length };
     for (const b of $('abas').children) {
-      const v = b.dataset.f, ativa = v === f || (v === '' && f === 'nao_contado');
+      const v = b.dataset.f, ativa = v === f;
       b.classList.toggle('p', ativa); b.setAttribute('aria-pressed', ativa);
       b.textContent = b.dataset.nome + (v === '' || (v === 'div' && s.cego) ? '' : ' ' + n[v]);
       if (v === 'div') b.disabled = s.cego;
     }
-    /* Com o menu fechado: o funil avisa recontagem pendente (bolinha) e filtro ligado (cor), e a linha de resumo diz o que está na tela. */
+    /* Com o menu fechado: o funil avisa recontagem pendente (bolinha) e filtro ligado (cor). */
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[f];
-    if (visao) $('stat').textContent += ' · mostrando: ' + visao;
     $('bFiltros').classList.toggle('ativo', !!visao || !!s.cego);
     $('bFiltros').classList.toggle('pendente', n.recont > 0);
     $('bFiltros').setAttribute('aria-label', 'Filtros e finalizar contagem' + (n.recont ? ' — ' + n.recont + ' para recontar' : ''));
@@ -198,12 +199,12 @@
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
     const de = el('small', 'de');
     /* O campo de observação só aparece enquanto é escrito. */
-    const acoes = el('div', 'acoes'), bObs = el('button'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem'), bVer = el('button', 'p', 'Ver diferença'), aviso2 = el('small', 'recaviso', 'Recontagem: conte sem ver o saldo.');
+    const bObs = el('button'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem');
     /* Motivo, recontagem e observação ficam num ícone, como o filtro das planilhas, para o item ocupar pouco espaço. */
     const bIco = el('button', 'icone'), menu = el('div', 'menuit');
     bIco.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
     bIco.setAttribute('aria-haspopup', 'true'); bIco.setAttribute('aria-expanded', 'false'); menu.hidden = true;
-    for (const b of [bIco, bObs, bMot, bRec, bVer]) b.type = 'button';
+    for (const b of [bIco, bObs, bMot, bRec]) b.type = 'button';
     obs.hidden = true;
     bIco.onclick = () => { const abrir = menu.hidden; fecharMenus(); menu.hidden = !abrir; bIco.setAttribute('aria-expanded', String(abrir)); if (abrir) menu.scrollIntoView({ block: 'nearest' }); };
     bObs.onclick = () => { fecharMenus(); obs.hidden = false; obs.focus(); };
@@ -211,23 +212,20 @@
     obs.addEventListener('blur', () => { obs.hidden = true; pintar(); });
     bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
-    bVer.onclick = () => { revelados.add(it.id); pintar(); status(); };
-    acoes.append(aviso2, bVer);
     menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
-    d.append(nm, cont, fis, sal, dif, acoes, obs, de);
+    d.append(nm, cont, fis, sal, dif, obs, de);
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
     function pintar() {
       const x = situacao(s, it), r = x.recebida;
       de.hidden = !r;
       if (r) de.textContent = (r.tipo === 'conflito' ? 'Contagens diferentes: ' : 'Enviado por outro aparelho. ') + r.quem + (r.obs ? ' · ' + r.obs : '');
-      const oculto = escondido(it), contado = !!(s.cont[it.id] || []).length;
-      d.className = 'it' + (s.cego ? ' cego' : oculto ? ' recontar' : ' ' + x.tipo);
+      const contado = !!(s.cont[it.id] || []).length;
+      d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
       num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
-      const semVer = s.cego || oculto;
+      const semVer = s.cego;
       num(sal, 'Sistema', x.saldo === null || semVer ? '–' : C.fmt(x.saldo));
       num(dif, x.dif === null || semVer ? 'Diferença' : C.ROTULO[x.tipo], x.dif === null || semVer ? '–' : C.sinal(x.dif));
-      aviso2.hidden = !oculto; bVer.hidden = !oculto || !contado || s.cego;
       /* Motivo e recontagem: só para diferença contada neste aparelho. */
       const difere = !semVer && contado && (x.tipo === 'falta' || x.tipo === 'sobra');
       bMot.hidden = bRec.hidden = !difere;
@@ -236,7 +234,6 @@
         bMot.textContent = !m.length ? 'Informar motivo' : (resto < 0 ? 'Revisar motivo' : C.textoMotivos(m) + (resto > 0 ? ' · sem motivo: ' + C.fmt(resto) : ''));
         bMot.classList.toggle('falta-motivo', !m.length || resto !== 0);
       }
-      acoes.hidden = !oculto;
       bObs.textContent = obs.value ? 'Observação: ' + obs.value : 'Observação';
       const pendente = difere && bMot.classList.contains('falta-motivo');
       const estadoIco = pendente ? 'Falta informar o motivo' : difere ? 'Motivo informado' : obs.value ? 'Com observação' : '';
@@ -304,7 +301,6 @@
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
       const t = situacao(s, it).tipo;
       if (f === 'recont') return pedidas().includes(K.chave(it));
-      if (f === 'div' && escondido(it)) return false;
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
     pintores = [];
@@ -352,7 +348,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 45;
+  const VERSAO = 46;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -695,10 +691,8 @@
 
   /* O relatório leva quem contou o setor; se ninguém contou ainda, quem está usando. */
   const paraRelatorio = () => { setor().data = hoje(); const s = noLocal(); return Object.assign(s, { resp: s.resp || estado.usuario || '' }); };
-  $('cego').onchange = () => { setor().cego = $('cego').checked; salvar(); tudo(); };
   $('q').oninput = $('filtro').onchange = lista;
   $('bFiltros').onclick = () => { const abrir = $('menuF').hidden; fecharMenus(); $('menuF').hidden = !abrir; $('bFiltros').setAttribute('aria-expanded', abrir); };
-  $('bMaisF').onclick = () => { $('painelF').hidden = !$('painelF').hidden; };
   $('menuF').addEventListener('click', e => { if (e.target.closest('button')) fecharMenus(); });
 
   /* Telas do menu escolhem empresa, setor e grupo nelas mesmas; a tela de contagem acompanha. */
