@@ -50,13 +50,16 @@
     for (const { s, it } of todos) {
       let l = lidas.get(it.id) || [];
       if (!l.length && !noEscopo(s, it)) continue;
+      let pedidoEm = '', recontado = false;
       if (pedido && pedido.itens.includes(chave(it))) {
-        const depois = l.filter(o => o.quando > pedido.quando);
-        if (depois.length) l = depois;
+        pedidoEm = pedidoDe(pedido, chave(it));
+        const depois = l.filter(o => o.quando > pedidoEm);
+        if (depois.length) { l = depois; recontado = true; }
       }
+      const ultima = l.reduce((m, o) => o.quando > m ? o.quando : m, '');
       const saldo = s.sys[it.id] === undefined ? null : s.sys[it.id];
       const r = { chave: chave(it), familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', local: C.localItem(it),
-        saldo, fisico: null, dif: null, tipo: 'nao_contado',
+        saldo, fisico: null, dif: null, tipo: 'nao_contado', pedidoEm, recontado, ultima,
         quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | ') };
       if (l.length && new Set(l.map(o => o.total)).size > 1) r.tipo = 'conflito';
       else if (l.length) {
@@ -75,6 +78,29 @@
       responsaveis: [...new Set(usadas.map(c => c.usuario))] };
   }
 
+  /* Cada item guarda quando a recontagem dele foi pedida. */
+  const pedidoDe = (pedido, k) => (pedido.desde || {})[k] || pedido.quando;
+  /* Itens que o aparelho ainda não tinha recebido para recontar. */
+  const novosPedidos = (antes, depois) => depois.itens.filter(k => !antes || antes.id !== depois.id || !antes.itens.includes(k) || pedidoDe(antes, k) !== pedidoDe(depois, k));
+
+  const tipoDe = (saldo, fisico) => saldo === null ? 'sem_saldo' : C.arred(fisico - saldo) === 0 ? 'ok' : fisico > saldo ? 'sobra' : 'falta';
+  /* Observação, correção e "resolvido" feitos na conferência. A contagem original é preservada;
+     contagem mais nova que a correção (ou que o "resolvido") passa a valer. */
+  function aplicarMarcas(r, marcas) {
+    const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
+    const linhas = r.linhas.map(l => {
+      const m = (marcas || {})[l.chave] || {}, vale = quando => !!quando && !(l.ultima > quando);
+      const x = Object.assign({}, l, { obsConf: m.obs || '', obsPor: m.obsPor || '', contado: l.fisico, corrigido: false, corPor: '', corMotivo: '', resolvido: false });
+      if (typeof m.corrigido === 'number' && vale(m.corQuando)) {
+        Object.assign(x, { corrigido: true, corPor: m.corPor || '', corMotivo: m.corMotivo || '', fisico: m.corrigido, tipo: tipoDe(l.saldo, m.corrigido), dif: l.saldo === null ? null : C.arred(m.corrigido - l.saldo) });
+      }
+      x.resolvido = !!m.resolvido && vale(m.resQuando);
+      resumo.total++; resumo[x.tipo]++;
+      return x;
+    });
+    return Object.assign({}, r, { linhas, resumo });
+  }
+
   const paraRecontar = r => r.linhas.filter(l => ['falta', 'sobra', 'conflito'].includes(l.tipo)).map(l => l.chave);
 
   /* No aparelho que vai recontar: apaga só a contagem anterior dos itens pedidos. */
@@ -90,7 +116,8 @@
 
   /* O que vai para o histórico: só faltas e sobras. */
   const historico = r => ({ data: r.data, itens: r.linhas.filter(l => l.tipo === 'falta' || l.tipo === 'sobra')
-    .map(l => ({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif })) });
+    .map(l => Object.assign({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif },
+      l.corMotivo || l.obsConf ? { obs: [...new Set([l.corMotivo, l.obsConf].filter(Boolean))].join(' | ') } : {})) });
 
   /* Faltas do mês ('AAAA-MM'), das que mais se repetem para as que menos. */
   function ranking(resultados, mes) {
@@ -110,12 +137,15 @@
 
   const ROTULO = { ok: 'OK', falta: 'Falta', sobra: 'Sobra', conflito: 'Conflito', nao_contado: 'Não contado', sem_saldo: 'Sem saldo' };
 
+  const marcacao = l => [l.corrigido && 'Corrigido', l.resolvido && 'Resolvido', l.pedidoEm && (l.recontado ? 'Recontado' : 'Recontagem pedida')].filter(Boolean).join(', ');
+
   /* Abas do Excel para a Controladoria. */
   function planilha(nomeEmpresa, r) {
     const dataBR = r.data.split('-').reverse().join('/');
     const v = x => x === null ? '' : x;
-    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por', 'Observação'];
-    const lin = l => [l.familia, l.local, l.cod, l.nome, l.un, v(l.saldo), v(l.fisico), v(l.dif), ROTULO[l.tipo], l.quem, l.obs];
+    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por', 'Observação', 'Contagem original', 'Corrigido por', 'Motivo da correção', 'Observação da conferência', 'Marcação'];
+    const lin = l => [l.familia, l.local, l.cod, l.nome, l.un, v(l.saldo), v(l.fisico), v(l.dif), ROTULO[l.tipo], l.quem, l.obs,
+      l.corrigido ? v(l.contado) : '', l.corPor || '', l.corMotivo || '', l.obsConf || '', marcacao(l)];
     const familias = [...new Set(r.linhas.map(l => l.familia))].map(f => {
       const ls = r.linhas.filter(l => l.familia === f), n = t => ls.filter(l => l.tipo === t).length;
       return [f, ls.length, n('ok'), n('falta'), n('sobra'), n('conflito'), n('nao_contado')];
@@ -130,12 +160,12 @@
       { nome: 'Divergências', linhas: [cab, ...r.linhas.filter(l => ['falta', 'sobra', 'conflito'].includes(l.tipo)).map(lin)], titulos: [0] },
       { nome: 'Todos os itens', linhas: [cab, ...r.linhas.map(lin)], titulos: [0] }
     ];
-    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 28, 28];
+    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 28, 28, 16, 20, 28, 28, 22];
     if (r.fora.length) abas.push({ nome: 'Fora do cadastro', titulos: [0], larguras: [10, 36, 18, 12, 20],
       linhas: [['Código', 'Item', 'Local', 'Quantidade', 'Contado por'], ...r.fora.map(f => [f.cod, f.nome, f.local, f.quantidade, f.quem])] });
     return abas;
   }
 
-  const api = { chave, contagemDe, comparar, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
+  const api = { chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Comparar = api;
 })(this);

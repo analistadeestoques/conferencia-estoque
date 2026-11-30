@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const num = n => n === null ? '' : C.fmt(n);
-  let atual = null, empresaNome = '', pedido = 0;
+  let atual = null, base = null, marcas = {}, filtro = 'div', aberto = '', empresaNome = '', pedido = 0;
   const empresa = () => A.empresas().find(e => e.nome === empresaNome) || A.emp();
   const msg = t => { $('cMsg').textContent = t; };
   const pasta = () => C.nomeArq(empresaNome);
@@ -25,36 +25,124 @@
   }
   const n = x => ({ n: x });
 
+  /* ---------- lista da conferência ---------- */
+  const FILTROS = [['div', 'Divergências', l => ['falta', 'sobra', 'conflito'].includes(l.tipo)], ['falta', 'Faltas', l => l.tipo === 'falta'],
+    ['sobra', 'Sobras', l => l.tipo === 'sobra'], ['nao', 'Não contados', l => l.tipo === 'nao_contado'], ['todos', 'Todos', () => true]];
+  const selecionados = new Set();
+  const visiveis = () => {
+    const f = FILTROS.find(x => x[0] === filtro)[2], q = C.norm($('cBusca').value);
+    return atual.linhas.filter(l => f(l) && (!q || C.norm(l.nome + ' ' + l.cod + ' ' + l.familia + ' ' + l.local).includes(q)));
+  };
+  function contarSelecao() {
+    $('cRecontar').textContent = 'Recontar selecionados (' + selecionados.size + ')';
+    const v = atual ? visiveis() : [];
+    $('cMarcarTodos').checked = !!v.length && v.every(l => selecionados.has(l.chave));
+  }
+  const botao = (texto, acao, classe) => { const b = el('button', classe || '', texto); b.type = 'button'; b.onclick = acao; return b; };
+
+  function detalhe(l) {
+    const caixa = el('div', 'det'), obs = el('input', 'obs'), linha = el('div', 'row'), admin = A.souAdmin();
+    obs.type = 'text'; obs.maxLength = 500; obs.value = l.obsConf; obs.placeholder = 'Observação da conferência';
+    obs.setAttribute('aria-label', 'Observação de ' + l.nome);
+    const salvarObs = () => marcar(l, { obs: obs.value }, 'Observação salva.');
+    obs.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); salvarObs(); } };
+    linha.append(botao('Salvar observação', salvarObs), botao('Recontar este item', () => pedirRecontagem([l.chave])));
+    caixa.append(obs, linha);
+    if (admin) {
+      const adm = el('div', 'row'), q = el('input', 'qtd');
+      q.type = 'text'; q.inputMode = 'decimal'; q.placeholder = 'Nova quantidade'; q.setAttribute('aria-label', 'Quantidade corrigida de ' + l.nome);
+      if (l.corrigido) q.value = C.fmt(l.fisico);
+      adm.append(q, botao('Corrigir quantidade', () => {
+        const v = C.numsContagem(q.value);
+        if (!v || v.length !== 1) return msg('Digite só a nova quantidade.');
+        if (!obs.value.trim()) return msg('Escreva na observação o motivo da correção.');
+        marcar(l, { obs: obs.value, corrigido: v[0] }, 'Quantidade corrigida. A contagem original foi mantida.');
+      }));
+      if (l.corrigido) adm.append(botao('Voltar à contagem original', () => marcar(l, { corrigido: null }, 'Voltou à contagem original.')));
+      adm.append(botao(l.resolvido ? 'Desfazer resolvido' : 'Marcar como resolvido', () => marcar(l, l.resolvido ? { resolvido: false } : { obs: obs.value, resolvido: true }, l.resolvido ? 'Marcação desfeita.' : 'Marcado como resolvido.')));
+      caixa.append(adm);
+    }
+    return caixa;
+  }
+
   function mostrar() {
     if (!atual) return;
-    const ls = atual.linhas.filter(l => $('cTodos').checked || ['falta', 'sobra', 'conflito'].includes(l.tipo));
-    if (!ls.length) return $('cTabela').replaceChildren(el('p', '', 'Nenhuma divergência nos itens contados.'));
-    tabela(['Item', 'Família / local', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por'], ls.map(l => ({ classe: l.tipo,
-      celulas: [l.nome + (l.obs ? ' — ' + l.obs : ''), l.familia + ' / ' + l.local, n(num(l.saldo)), n(num(l.fisico)), n(l.dif === null ? '' : C.sinal(l.dif)), K.ROTULO[l.tipo], l.quem] })));
+    for (const b of $('cFiltros').children) {
+      b.classList.toggle('p', b.dataset.f === filtro);
+      b.textContent = b.dataset.nome + ' ' + atual.linhas.filter(FILTROS.find(x => x[0] === b.dataset.f)[2]).length;
+    }
+    const ls = visiveis();
+    contarSelecao();
+    if (!ls.length) return $('cTabela').replaceChildren(el('p', '', filtro === 'div' && !$('cBusca').value ? 'Nenhuma divergência nos itens contados.' : 'Nenhum item neste filtro.'));
+    const t = el('table', 'conf'), h = el('tr');
+    ['', 'Item', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por'].forEach(c => h.append(el('th', '', c)));
+    t.append(h);
+    for (const l of ls) {
+      const tr = el('tr', 'cl ' + l.tipo + (l.resolvido ? ' resolvido' : ''));
+      const sel = el('td', 'sel'), caixa = el('input');
+      caixa.type = 'checkbox'; caixa.checked = selecionados.has(l.chave); caixa.setAttribute('aria-label', 'Selecionar ' + l.nome);
+      caixa.onchange = () => { if (caixa.checked) selecionados.add(l.chave); else selecionados.delete(l.chave); contarSelecao(); };
+      sel.onclick = e => e.stopPropagation();
+      sel.append(caixa);
+      const item = el('td', 'item'), nome = el('button', 'nome', l.nome);
+      nome.type = 'button'; nome.setAttribute('aria-expanded', aberto === l.chave);
+      item.append(nome, el('small', '', l.familia + ' / ' + l.local));
+      if (l.obs) item.append(el('small', '', 'Obs. da contagem: ' + l.obs));
+      if (l.obsConf) item.append(el('small', '', 'Obs. da conferência (' + l.obsPor + '): ' + l.obsConf));
+      if (l.corrigido) item.append(el('small', '', 'Corrigido por ' + l.corPor + '. Contagem original: ' + (l.contado === null ? 'sem valor' : C.fmt(l.contado)) + '. Motivo: ' + l.corMotivo));
+      const cel = (rotulo, texto, classe) => { const td = el('td', classe || 'n', texto); td.dataset.r = rotulo; return td; };
+      const marca = K.marcacao(l);
+      tr.append(sel, item, cel('Sistema', num(l.saldo)), cel('Físico', num(l.fisico)), cel('Diferença', l.dif === null ? '' : C.sinal(l.dif)),
+        cel('Situação', K.ROTULO[l.tipo] + (marca ? ' · ' + marca : ''), 'sit'), cel('Contado por', l.quem, 'quemc'));
+      tr.onclick = () => { aberto = aberto === l.chave ? '' : l.chave; mostrar(); };
+      t.append(tr);
+      if (aberto === l.chave) {
+        const d = el('tr', 'abre'), td = el('td');
+        td.colSpan = 7; td.append(detalhe(l)); d.append(td); t.append(d);
+      }
+    }
+    $('cTabela').replaceChildren(t);
+  }
+
+  function resumir() {
+    const s = atual.resumo;
+    $('cResumo').textContent = 'Contado por ' + atual.responsaveis.join(', ') + ' · ' + s.total + ' itens · OK ' + s.ok + ' · faltas ' + s.falta + ' · sobras ' + s.sobra
+      + ' · conflitos ' + s.conflito + ' · não contados ' + s.nao_contado + (s.sem_saldo ? ' · sem saldo ' + s.sem_saldo : '') + (atual.fora.length ? ' · fora do cadastro ' + atual.fora.length : '');
+  }
+  function recalcular() { atual = K.aplicarMarcas(base, marcas); resumir(); mostrar(); }
+
+  async function marcar(l, campos, aviso) {
+    const vez = pedido;
+    msg('Salvando…');
+    try {
+      const r = await pedir('marcar', { data: base.data, item: l.chave, campos, quando: A.hoje() + ' ' + A.agora() });
+      if (vez !== pedido) return;
+      marcas = r.marcas; recalcular(); msg(aviso);
+    } catch (e) { if (vez === pedido) falhou(e); }
   }
 
   async function buscar() {
     const data = $('cData').value;
     if (!data) return msg('Escolha a data.');
     const vez = ++pedido;
-    msg('Buscando…'); atual = null; $('cAcoes').hidden = true; $('cResumo').textContent = ''; $('cTabela').replaceChildren();
+    msg('Buscando…'); atual = base = null; $('cAcoes').hidden = true; $('cResumo').textContent = ''; $('cTabela').replaceChildren();
     try {
       const resposta = await pedir('contagens', { data });
       const contagens = resposta.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
       const lista = await A.chamar('lista', { versao: A.infoLista().versao || '' });
+      /* Script antigo ainda não guarda observações: a conferência funciona sem elas. */
+      const guardadas = await pedir('marcacoes', { data }).catch(e => { if (e.semRede) throw e; return null; });
       if (vez !== pedido) return; /* a pessoa já trocou de empresa ou de data */
       const r = K.comparar(empresa(), contagens, { data, pedido: (lista.recontagens || {})[pasta()] });
       if (!r.enviadas) return msg('Nenhuma contagem enviada nesta data para ' + empresaNome + '. Confira se o aparelho usou “Finalizar contagem” e não ficou pendente.');
-      atual = r; msg('');
-      const s = r.resumo;
-      $('cResumo').textContent = 'Contado por ' + r.responsaveis.join(', ') + ' · ' + s.total + ' itens · OK ' + s.ok + ' · faltas ' + s.falta + ' · sobras ' + s.sobra
-        + ' · conflitos ' + s.conflito + ' · não contados ' + s.nao_contado + (s.sem_saldo ? ' · sem saldo ' + s.sem_saldo : '') + (r.fora.length ? ' · fora do cadastro ' + r.fora.length : '');
+      base = r; marcas = (guardadas && guardadas.marcas) || {};
+      msg(guardadas ? '' : 'Observações e correções ainda não estão disponíveis: falta atualizar o script do Google.');
       $('cAcoes').hidden = false;
-      mostrar();
+      recalcular();
     } catch (e) { if (vez === pedido) falhou(e); }
   }
 
-  function limpar() { pedido++; atual = null; msg(''); $('cResumo').textContent = ''; $('cAcoes').hidden = true; $('cTabela').replaceChildren(); }
+  function limpar() { pedido++; atual = base = null; aberto = ''; selecionados.clear(); msg(''); $('cResumo').textContent = ''; $('cAcoes').hidden = true; $('cTabela').replaceChildren(); }
   function escolherEmpresa(nome) {
     empresaNome = nome; $('cEmp').value = nome;
     $('cTitulo').textContent = 'Conferir contagens — ' + nome;
@@ -63,6 +151,7 @@
   function abrir(aviso) {
     $('cEmp').replaceChildren(...A.empresas().map(e => el('option', '', e.nome)));
     escolherEmpresa(A.emp().nome);
+    filtro = 'div'; $('cBusca').value = '';
     $('cImp').textContent = aviso || '';
     $('cData').value = A.hoje(); $('cMes').value = A.hoje().slice(0, 7);
     $('dComp').showModal();
@@ -76,30 +165,47 @@
   $('cBuscar').onclick = buscar;
   $('cEmp').onchange = () => { escolherEmpresa($('cEmp').value); $('cImp').textContent = ''; buscar(); };
   $('cData').onchange = limpar;
-  $('cTodos').onchange = mostrar;
+  $('cFiltros').replaceChildren(...FILTROS.map(([id, nome]) => { const b = botao(nome, () => { filtro = id; aberto = ''; mostrar(); }); b.dataset.f = id; b.dataset.nome = nome; return b; }));
+  $('cBusca').oninput = mostrar;
+  $('cMarcarTodos').onchange = () => {
+    if (!atual) return;
+    for (const l of visiveis()) if ($('cMarcarTodos').checked) selecionados.add(l.chave); else selecionados.delete(l.chave);
+    mostrar();
+  };
 
   $('cExcel').onclick = () => atual && A.baixar('conferencia_' + pasta() + '_' + atual.data + '.xlsx', window.gerarXlsx(K.planilha(empresaNome, atual)),
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
   async function recontagem(itens) {
     try {
-      const r = await pedir('recontagem', { data: atual.data, quando: A.hoje() + ' ' + A.agora(), itens });
+      const quando = A.hoje() + ' ' + A.agora();
+      const r = await pedir('recontagem', { data: base.data, quando, itens });
       const todas = Object.assign({}, A.infoLista().recontagens);
       if (r.pedido) todas[pasta()] = r.pedido; else delete todas[pasta()];
       /* No computador, só anota. Nos outros aparelhos a sincronização apaga a contagem antiga, inclusive neste. */
       if (A.infoLista().origem || !r.pedido) { A.gravarInfo({ recontagens: todas }); A.avisos(); }
       else await A.sincronizar();
+      for (const l of base.linhas) {
+        if (!r.pedido) Object.assign(l, { pedidoEm: '', recontado: false });
+        else if (itens.includes(l.chave)) Object.assign(l, { pedidoEm: quando, recontado: false });
+      }
       return true;
     } catch (e) { falhou(e); return false; }
   }
-  $('cRecontar').onclick = async () => {
-    const itens = atual ? K.paraRecontar(atual) : [];
-    if (!itens.length) return msg('Não há divergências para recontar.');
+  async function pedirRecontagem(itens) {
+    if (!atual) return;
+    if (!itens.length) return msg('Marque os itens que quer recontar.');
     if (!A.infoLista().origem && !A.infoLista().versao) return msg('Antes, envie a lista de itens do computador (Menu → Enviar lista de itens).');
-    if (!confirm('Pedir recontagem de ' + itens.length + ' itens? Nos aparelhos de contagem, a contagem anterior desses itens é apagada.')) return;
-    if (await recontagem(itens)) msg('Recontagem pedida. Os aparelhos recebem ao abrir o app com internet. Depois, busque as contagens de novo.');
+    if (!confirm('Pedir recontagem de ' + itens.length + (itens.length === 1 ? ' item' : ' itens') + '? Nos aparelhos de contagem, a contagem anterior só ' + (itens.length === 1 ? 'dele' : 'deles') + ' é apagada.')) return;
+    if (!await recontagem(itens)) return;
+    itens.forEach(k => selecionados.delete(k));
+    recalcular();
+    msg('Recontagem pedida. Os aparelhos recebem ao abrir o app com internet. Depois, busque as contagens de novo.');
+  }
+  $('cRecontar').onclick = () => pedirRecontagem([...selecionados]);
+  $('cEncerrar').onclick = async () => {
+    if (atual && confirm('Encerrar todas as recontagens pedidas desta empresa?') && await recontagem([])) { recalcular(); msg('Recontagem encerrada.'); }
   };
-  $('cEncerrar').onclick = async () => { if (atual && await recontagem([])) msg('Recontagem encerrada.'); };
 
   $('cGuardar').onclick = async () => {
     if (!atual) return;
@@ -115,7 +221,7 @@
     try {
       const r = await pedir('comparacoes', { ano: mes.slice(0, 4) });
       const itens = K.ranking(r.resultados, mes);
-      atual = null; $('cAcoes').hidden = true;
+      atual = base = null; $('cAcoes').hidden = true;
       $('cResumo').textContent = 'Faltas guardadas em ' + mes.split('-').reverse().join('/') + ' · ' + itens.length + ' itens';
       msg('');
       if (!itens.length) return $('cTabela').replaceChildren(el('p', '', 'Nada guardado neste mês. Use “Guardar no histórico” depois de conferir.'));

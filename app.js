@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 39;
+  const VERSAO = 40;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -730,8 +730,8 @@
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || {};
       for (const nome in agoraPedidos) {
-        if (antes[nome] && antes[nome].id === agoraPedidos[nome].id) continue;
-        if (K.limparParaRecontar(estado, nome, agoraPedidos[nome].itens)) mudou = true;
+        const novos = K.novosPedidos(antes[nome], agoraPedidos[nome]);
+        if (novos.length && K.limparParaRecontar(estado, nome, novos)) mudou = true;
       }
       gravarInfo({ recontagens: agoraPedidos });
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
