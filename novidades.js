@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [54, '30/11/2026', 'O OK do teclado grava e continua no mesmo campo, em todos os setores. No Bar da piscina, cada grupo mostra só os pontos que usa e Porções saiu.'],
   [53, '30/11/2026', 'Bar da piscina: cada ponto soma o que for digitado, com a conta para apagar um erro; a diferença aparece já no primeiro número. Saiu o aviso de contagem enviada por outro aparelho.'],
   [52, '30/11/2026', 'Bar da piscina: três campos por item (Restaurante, Bar piscina e Bar molhado). O OK do teclado passa ao próximo; a diferença aparece com os três preenchidos.'],
   [51, '30/11/2026', 'Topo do celular compacto: local, lupa e filtro numa linha, barra de andamento com o horário do saldo e topo que se recolhe.'],

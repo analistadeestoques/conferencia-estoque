@@ -48,7 +48,7 @@
       lidas.set(x.it.id, l);
     }
     /* "Não contado" só vale dentro dos grupos e locais que alguém enviou. */
-    const noEscopo = (s, it) => usadas.some(c => c.grupo === C.grupoDe(s.nome) && (!c.local || c.local === C.localItem(it)));
+    const noEscopo = (s, it) => !C.semGrupo(s.nome, C.localItem(it)) && usadas.some(c => c.grupo === C.grupoDe(s.nome) && (!c.local || c.local === C.localItem(it)));
     const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
     const linhas = [];
     for (const { s, it } of todos) {

@@ -76,7 +76,19 @@
     if (p.length === 3 && JSON.stringify(p.flat()) === JSON.stringify(cont)) return p;
     return cont.length ? null : [[], [], []];
   }
-  const emBranco = (s, it) => { const p = pontosDe(s, it); return !!p && p.some(l => l.length) && p.some(l => !l.length); };
+  /* Pontos que cada grupo usa (0 Restaurante, 1 Bar piscina, 2 Bar molhado). Grupo fora da tabela usa os três. */
+  function pontosDoGrupo(nome) {
+    const g = C.norm(nome);
+    if (/^cervejas?$|^doses?$/.test(g)) return [1, 2];
+    if (/^paletitas?$|^sobremesas?$|^vinhos? e espumantes?$/.test(g)) return [1];
+    return [0, 1, 2];
+  }
+  /* Um ponto fora da tabela só aparece se já tiver quantidade, para nada ser somado sem estar à vista. */
+  const pontosVisiveis = (s, p) => [0, 1, 2].filter(k => pontosDoGrupo(s.nome).includes(k) || p[k].length);
+  const emBranco = (s, it) => {
+    const p = pontosDe(s, it);
+    return !!p && p.some(l => l.length) && pontosDoGrupo(s.nome).some(k => !p[k].length);
+  };
 
   function situacao(s, it) {
     const x = C.situacao(s, it);
@@ -230,7 +242,7 @@
     if (it.un) titulo.append(el('span', 'un', it.un));
     nm.append(titulo);
     const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), add = el('button', 'p', '+'), chips = el('div', 'chips');
-    inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'next';
+    inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'enter';
     add.title = 'Somar'; ent.append(inp, add); cont.append(ent);
     let abertas = false; /* parcelas à mostra */
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
@@ -254,17 +266,16 @@
     menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
     let aberto = -1; /* ponto com os lançamentos à mostra */
     const lancados = el('div', 'lancados');
-    const campos = pontosDe(s, it) ? PONTOS.map((nome, k) => {
+    const pIni = pontosDe(s, it);
+    const campos = pIni ? pontosVisiveis(s, pIni).map(k => {
+      const nome = PONTOS[k];
       const rot = el('label'), c = el('input', 'valor ponto');
-      c.dataset.id = it.id; c.inputMode = 'decimal'; c.autocomplete = 'off'; c.enterKeyHint = 'next'; c.setAttribute('aria-label', nome + ' — ' + it.nome);
+      c.dataset.id = it.id; c.inputMode = 'decimal'; c.autocomplete = 'off'; c.enterKeyHint = 'enter'; c.setAttribute('aria-label', nome + ' — ' + it.nome);
       c.addEventListener('input', () => c.setCustomValidity(''));
       c.addEventListener('keydown', e => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        if (!gravarPonto(k)) return;
-        const todos = visiveis(), prox = todos[todos.indexOf(c) + 1];
-        if (!prox) return c.blur();
-        prox.focus(); prox.select(); prox.closest('.it').scrollIntoView({ block: 'center' });
+        gravarPonto(k); /* o cursor continua no mesmo campo, esperando outra quantidade */
       });
       c.addEventListener('change', () => gravarPonto(k));
       const conta = el('button', 'conta'); conta.type = 'button';
@@ -272,12 +283,13 @@
       const caixa = el('div', 'ponto-cx');
       rot.append(el('span', '', nome), c);
       caixa.append(rot, conta);
-      return { rot: caixa, c, conta };
+      return { k, rot: caixa, c, conta };
     }) : null;
     if (campos) {
       /* Três campos no lugar do "quantidade +"; o ícone de ações vai para o lado do nome. */
       const pts = el('div', 'pts');
       pts.append(...campos.map(x => x.rot));
+      pts.style.gridTemplateColumns = 'repeat(' + campos.length + ',minmax(0,1fr))';
       cont.replaceChildren(pts, lancados);
       nm.classList.add('compontos'); nm.append(bIco, menu);
       fis.classList.add('soma');
@@ -295,7 +307,7 @@
     }
     /* O que for digitado soma ao que o ponto já tem. */
     function gravarPonto(k) {
-      const c = campos[k].c, p = pontosDe(s, it);
+      const c = campos.find(x => x.k === k).c, p = pontosDe(s, it);
       if (!p) return false;
       if (!c.value.trim()) return true;
       const v = C.numsContagem(c.value);
@@ -318,7 +330,7 @@
     function pintarPontos() {
       const p = pontosDe(s, it) || [[], [], []], algum = p.some(l => l.length);
       if (aberto >= 0 && !p[aberto].length) aberto = -1;
-      campos.forEach(({ c, conta }, k) => {
+      campos.forEach(({ k, c, conta }) => {
         const l = p[k];
         c.placeholder = l.length ? C.fmt(somaDe(l)) : '';
         c.setAttribute('aria-label', PONTOS[k] + ' — ' + it.nome + (l.length ? ' — total ' + C.fmt(somaDe(l)) : ''));
@@ -410,9 +422,7 @@
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      if (!somar()) return;
-      const todos = visiveis(), prox = todos[todos.indexOf(inp) + 1];
-      if (prox) { prox.focus(); prox.scrollIntoView({ block: 'center' }); }
+      somar(); /* o cursor continua no mesmo campo, esperando outra quantidade */
     });
     /* Valor digitado e não confirmado também conta ao sair do campo. */
     inp.addEventListener('change', somar);
@@ -475,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 53;
+  const VERSAO = 54;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1011,7 +1021,7 @@
   }
   /* Digitação ainda não somada: não mexe na tela agora. */
   const digitando = () => [...document.querySelectorAll('.it .valor:not(.ponto)')].some(i => i.value.trim()) ||
-    !!(document.activeElement && document.activeElement.classList.contains('ponto'));
+    !!(document.activeElement && document.activeElement.classList.contains('valor'));
   let sincLista = null;
   function sincronizarLista() {
     if (!sincLista) sincLista = (async () => {
