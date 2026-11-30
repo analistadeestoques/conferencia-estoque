@@ -244,6 +244,8 @@
         const b = el('button', '', C.fmt(v) + ' ✕');
         b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
         b.onclick = () => {
+          /* Toque sem querer no X não pode apagar a contagem. */
+          if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' de ' + it.nome + '?')) return;
           const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
           s.cont[it.id].splice(k, 1);
           if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
@@ -347,7 +349,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 48;
+  const VERSAO = 49;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {

@@ -256,7 +256,7 @@
   function limpar() { pedido++; atual = base = null; aberto = ''; selecionados.clear(); msg(''); $('cResumo').textContent = ''; $('cAcoes').hidden = true; $('cTabela').replaceChildren(); preencherSetores(); mostrarSetores(); }
   function escolherEmpresa(nome) {
     empresaNome = nome; $('cEmp').value = nome;
-    $('cTitulo').textContent = 'Conferir contagens — ' + nome;
+    $('cTitulo').textContent = 'Conferir contagens' + (noCelular() ? '' : ' — ' + nome);
     limpar();
     preencherLocais();
     preencherSituacoes();
@@ -280,6 +280,7 @@
   };
   $('cBuscar').onclick = buscar;
   $('cAtualizar').onclick = buscar;
+  $('cFechar').onclick = () => $('dComp').close();
   $('cLoc').onchange = () => { preencherGrupos(); aberto = ''; mostrar(); };
   $('cGru').onchange = () => { aberto = ''; mostrar(); };
   $('cSit').onchange = () => { aberto = ''; mostrar(); };

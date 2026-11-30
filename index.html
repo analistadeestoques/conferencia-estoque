@@ -136,7 +136,7 @@ dialog .row{margin:8px 0 0}
 #cAcoes label{display:flex;gap:8px;align-items:center;margin-top:8px}
 #cAcoes input{min-height:0;width:20px;height:20px}
 .fim{margin-left:auto}
-.soCel{display:none}#dComp.cel .soCel{display:flex}#dComp.cel button.soCel{display:block}
+.soCel{display:none}#dComp.cel .soCel{display:flex}
 #dComp.cel .soWeb,#dComp.cel #cResumo,#dComp.cel #cAcoes,#dComp.cel .barra,#dComp.cel #cImp:empty{display:none}
 .tab table.simples{font-size:12px;table-layout:fixed}
 .simples th:nth-child(1){width:11%}.simples th:nth-child(2){width:40%}.simples th:nth-child(3),.simples th:nth-child(4){width:11%}.simples th:nth-child(5){width:11%}.simples th:nth-child(6){width:16%}
@@ -145,6 +145,21 @@ dialog .row{margin:8px 0 0}
 .simples .nome{display:block;width:100%;border:0;background:none;padding:0;min-height:0;color:inherit;text-align:left;font-weight:600;font-size:12px}
 .simples .prodc small{display:block;color:var(--mut)}
 .tab .simples tr.abre td{background:var(--bg);color:var(--tx)}
+/* Celular: ícones no título e filtros compactos; só a Situação mostra o nome. */
+#dComp.cel #cTopo{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#dComp.cel #cTopo h3{flex:1;margin:0;font-size:18px}
+#dComp.cel .ico{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-height:0;padding:0;border-radius:50%}
+#dComp.cel #cAtualizar{color:var(--ac)}
+#dComp.cel #cEscolhas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dComp.cel #cEscolhas .row{display:block;margin:0;min-width:0}
+#dComp.cel #cEscolhas .row:first-child{grid-column:1/-1}
+#dComp.cel #cEscolhas .row.onde{display:contents}
+#dComp.cel #cEscolhas .row.sit{display:block;grid-column:1/-1}
+#dComp.cel #cEscolhas .sit label{display:flex;align-items:center;font-size:14px;color:var(--mut);background:var(--bg);border-radius:10px;padding-left:12px}
+#dComp.cel #cEscolhas .sit select{flex:1;width:auto;background:transparent;text-align:right;text-align-last:right}
+#dComp.cel #cEscolhas label{display:block;font-size:0}
+#dComp.cel #cEscolhas select{display:block;width:100%;min-height:44px;padding:8px 10px;font-size:14px;font-weight:600;color:var(--tx);background:var(--bg);border-color:transparent}
+#dComp.cel .simples{margin-top:4px}
 #dComp.vset #cResumo,#dComp.vset #cAcoes,#dComp.vset #cTabela,#dComp.vset .barra,#dComp.vset .soConf{display:none}
 #vSet[hidden],#sCorpo[hidden]{display:none}
 #sBusca{flex:1;height:46px;-webkit-appearance:none;appearance:none}
@@ -317,12 +332,14 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 </dialog>
 
 <dialog id="dComp">
-  <h3 id="cTitulo">Conferir contagens</h3>
+  <div id="cTopo"><h3 id="cTitulo">Conferir contagens</h3><button type="button" class="soCel ico" id="cAtualizar" aria-label="Atualizar" title="Atualizar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button><button type="button" class="soCel ico" id="cFechar" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <p id="cImp" role="status"></p>
   <p class="soWeb">A comparação usa o último saldo deste aparelho.</p>
+  <div id="cEscolhas">
   <div class="row"><label>Empresa <select id="cEmp"></select></label></div>
   <div class="row soCel onde"><label>Setor<select id="cLoc"></select></label><label>Grupo<select id="cGru"></select></label></div>
-  <div class="row soCel onde"><label>Situação<select id="cSit"></select></label></div>
+  <div class="row soCel onde sit"><label>Situação<select id="cSit"></select></label></div>
+  </div>
   <div class="row soWeb"><label>Data da contagem <input type="date" id="cData"></label><button class="p" id="cBuscar">Buscar contagens</button></div>
   <div class="row abas soWeb" role="group" aria-label="Visão"><button type="button" class="p" id="cAbaConf" aria-pressed="true">Conferência</button><button type="button" id="cAbaSet" aria-pressed="false">Comparação de setores</button></div>
   <div id="cMsg" role="alert"></div>
@@ -343,7 +360,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   </div>
   <div class="tab" id="cTabela"></div>
   <div class="row barra"><button type="button" class="p" id="cRecontar">Recontar selecionados (0)</button><button type="button" id="cEncerrar">Encerrar recontagem</button><button type="button" id="cExcel">Baixar Excel</button><button type="button" id="cGuardar">Guardar no histórico</button></div>
-  <div class="row"><label class="soConf soWeb">Mês <input type="month" id="cMes"></label><button class="soConf soWeb" id="cRanking">Faltas do mês</button><button type="button" class="soCel" id="cAtualizar">Atualizar</button><button data-fechar>Fechar</button></div>
+  <div class="row soWeb"><label class="soConf soWeb">Mês <input type="month" id="cMes"></label><button class="soConf soWeb" id="cRanking">Faltas do mês</button><button data-fechar>Fechar</button></div>
 </dialog>
 
 <dialog id="dImp">
