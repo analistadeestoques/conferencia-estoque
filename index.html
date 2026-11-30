@@ -63,8 +63,16 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .obs{grid-column:1/-1;min-height:44px;padding:6px 10px;font-size:14px}.obs[hidden]{display:none}
 .ent button{min-width:48px}
 .acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.acoes button{min-height:44px;font-size:14px;padding:6px 12px}.acoes [hidden]{display:none}
-.acoes .falta-motivo{border:2px solid var(--falta);color:var(--tx-falta)}
+.acoes button{min-height:44px;font-size:14px;padding:6px 12px}.acoes[hidden],.acoes [hidden]{display:none}
+.nm{display:flex;align-items:center;gap:6px;position:relative}.nm .titulo{flex:1;min-width:0}
+.icone{position:relative;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
+.icone svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.icone.pendente{border:2px solid var(--falta);color:var(--tx-falta)}.icone.pendente::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--falta)}
+.icone.feito{color:var(--tx-ok)}.icone.feito svg,.icone.nota svg{fill:currentColor}.icone.nota{color:var(--ac)}
+.menuit{position:absolute;top:calc(100% + 4px);right:0;z-index:15;width:max-content;min-width:220px;max-width:100%;scroll-margin:200px 0 96px;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px #0003;padding:4px}
+.menuit[hidden],.menuit [hidden]{display:none}
+.menuit button{display:block;width:100%;min-height:44px;border:0;background:none;text-align:left;font-weight:500;font-size:14px;padding:8px 12px;overflow-wrap:anywhere}
+.menuit .falta-motivo{color:var(--tx-falta);font-weight:700}
 .recaviso{flex-basis:100%;color:var(--mut);font-weight:600}
 .it.recontar{border-left-color:var(--ac)}
 #abas button{flex:1;min-width:0;padding:8px 4px}#abas button.p{background:#fff;color:#005a8c;border-color:#fff}#abas button:not(.p){background:transparent;color:#fff;border-color:#fff8}#abas button:disabled{opacity:.5}

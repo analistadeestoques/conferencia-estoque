@@ -142,6 +142,13 @@
     $('dMot').showModal();
   }
 
+  function fecharMenus() {
+    for (const m of document.querySelectorAll('.menuit')) m.hidden = true;
+    for (const b of document.querySelectorAll('.icone')) b.setAttribute('aria-expanded', 'false');
+  }
+  document.addEventListener('click', e => { if (!e.target.closest('.menuit, .icone')) fecharMenus(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharMenus(); });
+
   async function pedirRecontagemItem(it) {
     if (!servidor()) return alert('Conecte este aparelho ao Google para pedir recontagem. Você pode apagar a quantidade e contar de novo.');
     if (!confirm('Pedir recontagem de “' + it.nome + '”?\n\nA contagem atual deste item é apagada nos aparelhos de contagem. Para o primeiro número ficar registrado, finalize a contagem antes.')) return;
@@ -184,16 +191,23 @@
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
     const de = el('small', 'de');
-    /* Ações do item: o campo de observação só aparece quando usado. */
-    const acoes = el('div', 'acoes'), bObs = el('button', '', '+ Observação'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem'), bVer = el('button', 'p', 'Ver diferença'), aviso2 = el('small', 'recaviso', 'Recontagem: conte sem ver o saldo.');
-    for (const b of [bObs, bMot, bRec, bVer]) b.type = 'button';
-    obs.hidden = !obs.value; bObs.hidden = !!obs.value;
-    bObs.onclick = () => { obs.hidden = false; bObs.hidden = true; obs.focus(); };
-    obs.addEventListener('blur', () => { if (!obs.value) { obs.hidden = true; bObs.hidden = false; } });
-    bMot.onclick = () => abrirMotivos(it, situacao(s, it).dif, () => pintar());
-    bRec.onclick = () => pedirRecontagemItem(it);
+    /* O campo de observação só aparece enquanto é escrito. */
+    const acoes = el('div', 'acoes'), bObs = el('button'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem'), bVer = el('button', 'p', 'Ver diferença'), aviso2 = el('small', 'recaviso', 'Recontagem: conte sem ver o saldo.');
+    /* Motivo, recontagem e observação ficam num ícone, como o filtro das planilhas, para o item ocupar pouco espaço. */
+    const bIco = el('button', 'icone'), menu = el('div', 'menuit');
+    bIco.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+    bIco.setAttribute('aria-haspopup', 'true'); bIco.setAttribute('aria-expanded', 'false'); menu.hidden = true;
+    for (const b of [bIco, bObs, bMot, bRec, bVer]) b.type = 'button';
+    obs.hidden = true;
+    bIco.onclick = () => { const abrir = menu.hidden; fecharMenus(); menu.hidden = !abrir; bIco.setAttribute('aria-expanded', String(abrir)); if (abrir) menu.scrollIntoView({ block: 'nearest' }); };
+    bObs.onclick = () => { fecharMenus(); obs.hidden = false; obs.focus(); };
+    obs.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); obs.blur(); } });
+    obs.addEventListener('blur', () => { obs.hidden = true; pintar(); });
+    bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
+    bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
     bVer.onclick = () => { revelados.add(it.id); pintar(); status(); };
-    acoes.append(aviso2, bVer, bMot, bRec, bObs);
+    acoes.append(aviso2, bVer);
+    menu.append(bMot, bRec, bObs); nm.append(bIco, menu);
     d.append(nm, cont, fis, sal, dif, acoes, obs, de);
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
@@ -216,6 +230,13 @@
         bMot.textContent = !m.length ? 'Informar motivo' : (resto < 0 ? 'Revisar motivo' : C.textoMotivos(m) + (resto > 0 ? ' · sem motivo: ' + C.fmt(resto) : ''));
         bMot.classList.toggle('falta-motivo', !m.length || resto !== 0);
       }
+      acoes.hidden = !oculto;
+      bObs.textContent = obs.value ? 'Observação: ' + obs.value : 'Observação';
+      const pendente = difere && bMot.classList.contains('falta-motivo');
+      const estadoIco = pendente ? 'Falta informar o motivo' : difere ? 'Motivo informado' : obs.value ? 'Com observação' : '';
+      bIco.className = 'icone' + (pendente ? ' pendente' : difere ? ' feito' : obs.value ? ' nota' : '');
+      bIco.title = estadoIco || 'Ações do item';
+      bIco.setAttribute('aria-label', 'Ações de ' + it.nome + (estadoIco ? ' — ' + estadoIco : ''));
       chips.replaceChildren(...(s.cont[it.id] || []).map((v, k) => {
         const b = el('button', '', C.fmt(v) + ' ✕');
         b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
@@ -310,7 +331,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 43;
+  const VERSAO = 44;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
