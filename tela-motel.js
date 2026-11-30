@@ -135,7 +135,6 @@
 
   /* ---------- resultado (administrador) ---------- */
   let resultado = null, juntada = null, vez = 0;
-  const reais = n => n === null ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   function tabela(cab, linhas) {
     const t = el('table'), h = el('tr');
     cab.forEach(c => h.append(el('th', '', c)));
@@ -149,15 +148,15 @@
   }
   function mostrarResultado() {
     const m = motel(), r = resultado = M.totais(m, juntada, m.sismotel);
-    $('rResumo').textContent = r.marcados + ' de ' + m.aptos + ' apartamentos · ' + r.incompletos + (r.incompletos === 1 ? ' incompleto' : ' incompletos') + ' · faltas nos apartamentos ' + reais(r.faltaAptos)
-      + (Object.keys(m.sismotel).length ? ' · contra o Sismotel: faltas ' + reais(r.faltas) + ', sobras ' + reais(r.sobras) : ' · cole o Sismotel para comparar');
+    $('rResumo').textContent = r.marcados + ' de ' + m.aptos + ' apartamentos · ' + r.incompletos + (r.incompletos === 1 ? ' incompleto' : ' incompletos') + ' · unidades faltando nos apartamentos: ' + C.fmt(r.faltaAptos)
+      + (Object.keys(m.sismotel).length ? ' · contra o Sismotel: ' + r.faltas + ' com falta, ' + r.sobras + ' com sobra' : ' · cole o Sismotel para comparar');
     $('rTabelas').replaceChildren(
       el('h4', '', 'Por apartamento'),
-      r.porApto.length ? tabela(['Apto', 'Produto', 'Diferença', 'Valor', 'Conferido por'], r.porApto.map(p => ({ classe: p.dif < 0 ? 'falta' : 'sobra', c: [dois(p.apto), p.nome, p.dif, reais(p.valor), p.quem] })))
+      r.porApto.length ? tabela(['Apto', 'Produto', 'Diferença', 'Conferido por'], r.porApto.map(p => ({ classe: p.dif < 0 ? 'falta' : 'sobra', c: [dois(p.apto), p.nome, p.dif, p.quem] })))
         : el('p', '', 'Nenhum apartamento com diferença.'),
       el('h4', '', 'Por produto'),
-      tabela(['Produto', 'Apartamentos', 'Cozinha', 'PDV', 'Sismotel', 'Diferença', 'Valor'], r.linhas.map(l => ({ classe: l.dif < 0 ? 'falta' : l.dif > 0 ? 'sobra' : '',
-        c: [l.nome, l.aptos, l.coz, l.pdv, l.sismotel, l.dif, reais(l.valor)] }))));
+      tabela(['Produto', 'Apartamentos', 'Cozinha', 'PDV', 'Sismotel', 'Diferença'], r.linhas.map(l => ({ classe: l.dif < 0 ? 'falta' : l.dif > 0 ? 'sobra' : '',
+        c: [l.nome, l.aptos, l.coz, l.pdv, l.sismotel, l.dif] }))));
   }
   async function buscar() {
     const data = $('rData').value, m = motel(), agoraVez = ++vez, envios = [];

@@ -5,10 +5,9 @@
 
   const chave = it => [C.norm(it.cat), C.chaveCod(it.cod), C.norm(it.nome)].join('|');
   const soma = q => C.arred(q.reduce((a, b) => a + b, 0));
-  const dinheiro = n => Math.round(n * 100) / 100;
   const momento = c => c.data + ' ' + c.hora;
 
-  /* O que um aparelho contou em um grupo: sem saldo e sem custo. */
+  /* O que um aparelho contou em um grupo: sem saldo. */
   function contagemDe(estado, empresaId, grupo, local, meta) {
     const empresa = estado.empresas.find(e => e.id === empresaId);
     const itens = [];
@@ -46,7 +45,7 @@
     }
     /* "Não contado" só vale dentro dos grupos e locais que alguém enviou. */
     const noEscopo = (s, it) => usadas.some(c => c.grupo === C.grupoDe(s.nome) && (!c.local || c.local === C.localItem(it)));
-    const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0, valorFalta: 0, valorSobra: 0 };
+    const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
     const linhas = [];
     for (const { s, it } of todos) {
       let l = lidas.get(it.id) || [];
@@ -57,7 +56,7 @@
       }
       const saldo = s.sys[it.id] === undefined ? null : s.sys[it.id];
       const r = { chave: chave(it), familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', local: C.localItem(it),
-        custo: it.custo || null, saldo, fisico: null, dif: null, valor: null, tipo: 'nao_contado',
+        saldo, fisico: null, dif: null, tipo: 'nao_contado',
         quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | ') };
       if (l.length && new Set(l.map(o => o.total)).size > 1) r.tipo = 'conflito';
       else if (l.length) {
@@ -66,12 +65,9 @@
         else {
           r.dif = C.arred(r.fisico - saldo);
           r.tipo = r.dif === 0 ? 'ok' : r.dif > 0 ? 'sobra' : 'falta';
-          if (r.custo) r.valor = dinheiro(r.dif * r.custo);
         }
       }
       resumo.total++; resumo[r.tipo]++;
-      if (r.valor < 0) resumo.valorFalta = dinheiro(resumo.valorFalta + r.valor);
-      if (r.valor > 0) resumo.valorSobra = dinheiro(resumo.valorSobra + r.valor);
       linhas.push(r);
     }
     linhas.sort((a, b) => (a.familia + '|' + a.local + '|' + a.nome).localeCompare(b.familia + '|' + b.local + '|' + b.nome, 'pt-BR'));
@@ -94,7 +90,7 @@
 
   /* O que vai para o histórico: só faltas e sobras. */
   const historico = r => ({ data: r.data, itens: r.linhas.filter(l => l.tipo === 'falta' || l.tipo === 'sobra')
-    .map(l => ({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif, valor: l.valor })) });
+    .map(l => ({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif })) });
 
   /* Faltas do mês ('AAAA-MM'), das que mais se repetem para as que menos. */
   function ranking(resultados, mes) {
@@ -104,12 +100,12 @@
       for (const i of r.itens) {
         if (!(i.dif < 0)) continue;
         const k = [i.local, i.cod, C.norm(i.nome)].join('|');
-        const x = mapa.get(k) || { cod: i.cod, nome: i.nome, local: i.local, familia: i.familia, vezes: 0, quantidade: 0, valor: 0 };
-        x.vezes++; x.quantidade = C.arred(x.quantidade + i.dif); x.valor = dinheiro(x.valor + (i.valor || 0));
+        const x = mapa.get(k) || { cod: i.cod, nome: i.nome, local: i.local, familia: i.familia, vezes: 0, quantidade: 0 };
+        x.vezes++; x.quantidade = C.arred(x.quantidade + i.dif);
         mapa.set(k, x);
       }
     }
-    return [...mapa.values()].sort((a, b) => b.vezes - a.vezes || a.valor - b.valor);
+    return [...mapa.values()].sort((a, b) => b.vezes - a.vezes || a.quantidade - b.quantidade);
   }
 
   const ROTULO = { ok: 'OK', falta: 'Falta', sobra: 'Sobra', conflito: 'Conflito', nao_contado: 'Não contado', sem_saldo: 'Sem saldo' };
@@ -118,24 +114,23 @@
   function planilha(nomeEmpresa, r) {
     const dataBR = r.data.split('-').reverse().join('/');
     const v = x => x === null ? '' : x;
-    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Custo médio', 'Valor da diferença', 'Situação', 'Contado por', 'Observação'];
-    const lin = l => [l.familia, l.local, l.cod, l.nome, l.un, v(l.saldo), v(l.fisico), v(l.dif), v(l.custo), v(l.valor), ROTULO[l.tipo], l.quem, l.obs];
+    const cab = ['Família', 'Local', 'Código', 'Item', 'Unidade', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por', 'Observação'];
+    const lin = l => [l.familia, l.local, l.cod, l.nome, l.un, v(l.saldo), v(l.fisico), v(l.dif), ROTULO[l.tipo], l.quem, l.obs];
     const familias = [...new Set(r.linhas.map(l => l.familia))].map(f => {
       const ls = r.linhas.filter(l => l.familia === f), n = t => ls.filter(l => l.tipo === t).length;
-      const total = sinal => dinheiro(ls.reduce((a, l) => a + (l.valor * sinal > 0 ? l.valor : 0), 0));
-      return [f, ls.length, n('ok'), n('falta'), n('sobra'), n('conflito'), n('nao_contado'), total(-1), total(1)];
+      return [f, ls.length, n('ok'), n('falta'), n('sobra'), n('conflito'), n('nao_contado')];
     });
     const s = r.resumo;
     const resumo = [['Conferência de estoque'], ['Empresa', nomeEmpresa], ['Data', dataBR], ['Responsáveis', r.responsaveis.join(', ')], [],
-      ['Família', 'Itens', 'OK', 'Faltas', 'Sobras', 'Conflitos', 'Não contados', 'Valor das faltas', 'Valor das sobras'], ...familias,
-      ['TOTAL', s.total, s.ok, s.falta, s.sobra, s.conflito, s.nao_contado, s.valorFalta, s.valorSobra], [],
-      ['Diferença = físico − sistema. Valor pelo custo médio (CMC) da última importação.']];
+      ['Família', 'Itens', 'OK', 'Faltas', 'Sobras', 'Conflitos', 'Não contados'], ...familias,
+      ['TOTAL', s.total, s.ok, s.falta, s.sobra, s.conflito, s.nao_contado], [],
+      ['Diferença = físico − sistema.']];
     const abas = [
-      { nome: 'Resumo', linhas: resumo, titulos: [0, 5], larguras: [28, 22, 8, 8, 8, 10, 13, 16, 16] },
+      { nome: 'Resumo', linhas: resumo, titulos: [0, 5], larguras: [28, 22, 8, 8, 8, 10, 13] },
       { nome: 'Divergências', linhas: [cab, ...r.linhas.filter(l => ['falta', 'sobra', 'conflito'].includes(l.tipo)).map(lin)], titulos: [0] },
       { nome: 'Todos os itens', linhas: [cab, ...r.linhas.map(lin)], titulos: [0] }
     ];
-    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 16, 12, 28, 28];
+    abas[1].larguras = abas[2].larguras = [20, 18, 10, 36, 8, 10, 10, 11, 12, 28, 28];
     if (r.fora.length) abas.push({ nome: 'Fora do cadastro', titulos: [0], larguras: [10, 36, 18, 12, 20],
       linhas: [['Código', 'Item', 'Local', 'Quantidade', 'Contado por'], ...r.fora.map(f => [f.cod, f.nome, f.local, f.quantidade, f.quem])] });
     return abas;

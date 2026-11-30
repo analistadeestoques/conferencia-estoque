@@ -2,16 +2,15 @@
 (function (root) {
   'use strict';
   const C = typeof module !== 'undefined' ? require('./core.js') : root.Core;
-  const dinheiro = n => Math.round(n * 100) / 100;
   const chave = empresa => C.nomeArq(empresa.nome);
-  const num = v => typeof v === 'number' ? v : C.numSistema(String(v === undefined ? '' : v).replace(/R\$/, '').trim());
+  const num = v => typeof v === 'number' ? v : C.numSistema(String(v === undefined ? '' : v).trim());
 
   /* Planilha de faltas do motel. A fórmula do PDV, "(22*4)+Cozinha", dá os apartamentos e o kit. */
   function lerPlanilha(linhas) {
     const h = linhas.findIndex(l => l.some(c => C.norm(c) === 'cod') && l.some(c => C.norm(c) === 'descricao'));
     if (h < 0) throw new Error('Não achei as colunas “Cod” e “Descrição”.');
     const cab = linhas[h].map(C.norm), col = nome => cab.findIndex(c => c.startsWith(nome));
-    const c = { cod: col('cod'), nome: col('descricao'), grupo: col('grupo'), valor: col('vlr unit'), coz: col('cozinha'), pdv: col('pdv') };
+    const c = { cod: col('cod'), nome: col('descricao'), grupo: col('grupo'), coz: col('cozinha'), pdv: col('pdv') };
     if (c.pdv < 0) throw new Error('Falta a coluna “PDV”.');
     const regra = l => /\(\s*(\d+)\s*\*\s*(\d+)\s*\)/.exec((l.f && l.f[c.pdv]) || '');
     const corpo = linhas.slice(h + 1).filter(l => String(l[c.cod] === undefined ? '' : l[c.cod]).trim() && String(l[c.nome] || '').trim());
@@ -21,12 +20,12 @@
     const itens = corpo.map(l => {
       const m = regra(l);
       let kit = m ? +m[2] : 0;
-      /* Fórmula repetida sem texto: o kit sai do próprio valor. */
+      /* Fórmula repetida sem texto: o kit sai do próprio resultado. */
       if (!m && l.f && l.f[c.pdv] !== undefined) {
         const k = ((num(l[c.pdv]) || 0) - (num(l[c.coz]) || 0)) / aptos;
         if (Number.isInteger(k) && k > 0) kit = k;
       }
-      return { cod: String(l[c.cod]).trim(), nome: String(l[c.nome]).trim(), grupo: String(l[c.grupo] || '').trim(), valor: num(l[c.valor]) || 0, kit };
+      return { cod: String(l[c.cod]).trim(), nome: String(l[c.nome]).trim(), grupo: String(l[c.grupo] || '').trim(), kit };
     });
     return { titulo: String((linhas[0] || [])[0] || '').trim(), aptos, itens };
   }
@@ -72,7 +71,7 @@
     const porApto = [];
     for (const n of aptos) for (const it of motel.itens) {
       const d = conf.apt[n].dif[it.cod];
-      if (d) porApto.push({ apto: n, cod: it.cod, nome: it.nome, dif: d, valor: dinheiro(d * (it.valor || 0)), quem: conf.apt[n].quem });
+      if (d) porApto.push({ apto: n, cod: it.cod, nome: it.nome, dif: d, quem: conf.apt[n].quem });
     }
     const linhas = motel.itens.map(it => {
       const nos = aptos.reduce((a, n) => a + (it.kit ? it.kit + (conf.apt[n].dif[it.cod] || 0) : 0), 0);
@@ -80,11 +79,11 @@
       const pdv = C.arred(nos + coz);
       const sis = sismotel && sismotel[it.cod] !== undefined ? sismotel[it.cod] : null;
       const dif = sis === null ? null : C.arred(pdv - sis);
-      return { cod: it.cod, nome: it.nome, grupo: it.grupo, aptos: nos, coz, pdv, sismotel: sis, dif, valor: dif === null ? null : dinheiro(dif * (it.valor || 0)) };
+      return { cod: it.cod, nome: it.nome, grupo: it.grupo, aptos: nos, coz, pdv, sismotel: sis, dif };
     });
-    const soma = (l, sinal) => dinheiro(l.reduce((a, x) => a + (x.valor * sinal > 0 ? x.valor : 0), 0));
+    const quantos = (l, sinal) => l.filter(x => x.dif * sinal > 0).length;
     return { marcados: aptos.length, pendentes: motel.aptos - aptos.length, incompletos: aptos.filter(n => Object.keys(conf.apt[n].dif).length).length,
-      linhas, porApto, faltaAptos: soma(porApto, -1), faltas: soma(linhas, -1), sobras: soma(linhas, 1) };
+      linhas, porApto, faltaAptos: C.arred(porApto.reduce((a, x) => a + (x.dif < 0 ? -x.dif : 0), 0)), faltas: quantos(linhas, -1), sobras: quantos(linhas, 1) };
   }
 
   /* Envios de um ou mais aparelhos na mesma data: vale o mais recente de cada apartamento. */
@@ -111,17 +110,17 @@
   function planilha(empresaNome, motel, r, data) {
     const dia = data.split('-').reverse().join('/');
     return [
-      { nome: 'Resumo', larguras: [10, 28, 16, 13, 10, 10, 10, 10, 12], titulos: [0, 2], linhas: [
+      { nome: 'Resumo', larguras: [10, 28, 16, 13, 10, 10, 10, 10], titulos: [0, 2], linhas: [
         [empresaNome + ' · ' + dia + ' · ' + r.marcados + ' de ' + motel.aptos + ' apartamentos'], [],
-        ['Cod', 'Descrição', 'Grupo', 'Apartamentos', 'Cozinha', 'PDV', 'Sismotel', 'Diferença', 'Valor'],
-        ...r.linhas.map(l => [l.cod, l.nome, l.grupo, l.aptos, l.coz, l.pdv, l.sismotel === null ? '' : l.sismotel, l.dif === null ? '' : l.dif, l.valor === null ? '' : l.valor])] },
-      { nome: 'Por apartamento', larguras: [14, 10, 28, 12, 12, 20], titulos: [0], linhas: [
-        ['Apartamento', 'Cod', 'Descrição', 'Diferença', 'Valor', 'Conferido por'],
-        ...r.porApto.map(p => [p.apto, p.cod, p.nome, p.dif, p.valor, p.quem])] }
+        ['Cod', 'Descrição', 'Grupo', 'Apartamentos', 'Cozinha', 'PDV', 'Sismotel', 'Diferença'],
+        ...r.linhas.map(l => [l.cod, l.nome, l.grupo, l.aptos, l.coz, l.pdv, l.sismotel === null ? '' : l.sismotel, l.dif === null ? '' : l.dif])] },
+      { nome: 'Por apartamento', larguras: [14, 10, 28, 12, 20], titulos: [0], linhas: [
+        ['Apartamento', 'Cod', 'Descrição', 'Diferença', 'Conferido por'],
+        ...r.porApto.map(p => [p.apto, p.cod, p.nome, p.dif, p.quem])] }
     ];
   }
 
-  /* O que vai para o Drive: sem valores nem Sismotel. */
+  /* O que vai para o Drive: sem o Sismotel. */
   function pacote(empresa, motel, conf, meta) {
     const emp = chave(empresa);
     const nome = [meta.data, meta.hora, 'APARTAMENTOS', emp, C.nomeArq(meta.usuario)].join('_');

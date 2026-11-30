@@ -22,8 +22,8 @@
   }
   function converter() {
     const antes = JSON.stringify(estado);
-    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado), setores = C.ajustarSetores(estado), unidades = C.limparUnidades(estado);
-    if (!familias && !empresas && !setores) { if (unidades) salvar(); return; }
+    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado), setores = C.ajustarSetores(estado), unidades = C.limparUnidades(estado), valores = C.tirarValores(estado);
+    if (!familias && !empresas && !setores) { if (unidades || valores) salvar(); return; }
     /* Guarda uma cópia da organização anterior antes de gravar a nova. */
     try { localStorage.setItem(KEY + '-antes-familias', antes); } catch (e) { /* sem espaço: segue */ }
   }
@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 38;
+  const VERSAO = 39;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {

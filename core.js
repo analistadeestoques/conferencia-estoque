@@ -153,7 +153,6 @@
   function desligarItem(empresa, id) {
     const { s, it } = procurar(empresa, id);
     const d = retrato(s, it);
-    if (it.custo) d.custo = it.custo;
     empresa.desligados = (empresa.desligados || []).concat(d);
     s.itens = s.itens.filter(i => i !== it);
     apagarDados(s, id);
@@ -165,7 +164,6 @@
     const s = setorDe(empresa, d.setor);
     if (s.itens.some(i => mesmoItem(retrato(s, i), d))) return;
     const it = { id: novoId(), cod: d.cod, nome: d.nome, un: d.un, cat: d.cat };
-    if (d.custo) it.custo = d.custo;
     s.itens.push(it);
   }
   /* Excluídos não voltam na importação. "tudo" = o produto saiu da empresa, em qualquer local. */
@@ -317,7 +315,7 @@
     const cab = linhasPlan[h].map(norm);
     const achaCol = nome => cab.findIndex(c => c.startsWith(nome));
     const col = nome => { const i = achaCol(nome); if (i < 0) throw new Error('Falta a coluna “' + nome + '” na exportação.'); return i; };
-    const c = { cod: col('codigo do produto'), nome: col('descricao do produto'), un: achaCol('unidade'), qtd: col('quantidade'), fam: col('familia'), custo: achaCol('cmc'), emp: achaCol('minha empresa'), local: col('local de estoque') };
+    const c = { cod: col('codigo do produto'), nome: col('descricao do produto'), un: achaCol('unidade'), qtd: col('quantidade'), fam: col('familia'), emp: achaCol('minha empresa'), local: col('local de estoque') };
     const mapa = new Map();
     for (const l of linhasPlan.slice(h + 1)) {
       const t = i => String(l[i] === undefined ? '' : l[i]).trim();
@@ -326,8 +324,6 @@
       const empresa = t(c.emp).toUpperCase(), familia = t(c.fam).toUpperCase();
       const r = { cod: t(c.cod), nome: t(c.nome), un: t(c.un), q: arred(q), setor: FAMILIAS[familia] || inicial(familia || 'Sem família'),
         local: inicial(t(c.local)), cat: empresa ? (EMPRESAS[empresa] || t(c.emp)) + ' - ' + inicial(t(c.local)) : '' };
-      const custo = typeof l[c.custo] === 'number' ? l[c.custo] : numSistema(t(c.custo));
-      if (custo > 0) r.custo = custo;
       const k = (r.cat || r.local) + '|' + chaveCod(r.cod);
       if (mapa.has(k)) mapa.get(k).q = arred(mapa.get(k).q + r.q); else mapa.set(k, r);
     }
@@ -404,8 +400,6 @@
       const s = pegar(r.setor), id = a ? a.it.id : novoId();
       if (a) { mover(a, s); atualizados++; } else novos++;
       const novo = { id, cod: r.cod, nome: r.nome, un: r.un || (a ? a.it.un : ''), cat: r.cat };
-      const custo = r.custo || (a && a.it.custo);
-      if (custo) novo.custo = custo;
       s.itens.push(novo);
       s.sys[id] = r.q;
     }
@@ -647,6 +641,17 @@
       if (numSistema(it.un) !== null) { it.un = ''; mudou = true; }
     return mudou;
   }
+  /* O app compara só quantidades: apaga custos e preços gravados por versões anteriores. */
+  function tirarValores(estado) {
+    let mudou = false;
+    const tirar = (lista, campo) => { for (const x of lista || []) if (x[campo] !== undefined) { delete x[campo]; mudou = true; } };
+    for (const e of estado.empresas) {
+      for (const s of e.setores) tirar(s.itens, 'custo');
+      for (const k of ['desligados', 'ajustes', 'excluidos']) tirar(e[k], 'custo');
+    }
+    for (const m of Object.values(estado.motel || {})) tirar(m.itens, 'valor');
+    return mudou;
+  }
   /* Cadastros antigos tinham "Almoxarifado" e "PDV" como grupos: viram setores. */
   function ajustarSetores(estado) {
     let mudou = false;
@@ -707,7 +712,7 @@
     }) })) };
     if (e.locais) r.locais = e.locais.slice();
     if (e.vinculos) r.vinculos = JSON.parse(JSON.stringify(e.vinculos));
-    /* Motel: o kit por apartamento acompanha a lista; valores e Sismotel não. */
+    /* Motel: o kit por apartamento acompanha a lista; o Sismotel não. */
     const m = estado.motel && estado.motel[nomeArq(e.nome)];
     if (m) r.motel = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: i.cod, nome: i.nome, grupo: i.grupo, kit: i.kit })) };
     return r;
@@ -767,8 +772,7 @@
       if (!m || !(m.aptos > 0 && m.aptos <= 500) || !Array.isArray(m.itens) || !m.itens.every(nomeado)) continue;
       copia.motel = copia.motel || {};
       const k = nomeArq(le.nome), velho = copia.motel[k] || {};
-      const valores = new Map((velho.itens || []).map(i => [i.cod, i.valor]));
-      copia.motel[k] = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: String(i.cod), nome: i.nome, grupo: String(i.grupo || ''), valor: valores.get(String(i.cod)) || 0, kit: i.kit > 0 ? Math.round(i.kit) : 0 })),
+      copia.motel[k] = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: String(i.cod), nome: i.nome, grupo: String(i.grupo || ''), kit: i.kit > 0 ? Math.round(i.kit) : 0 })),
         conf: velho.conf || { data: '', apt: {}, coz: {}, cozQuando: '' }, sismotel: velho.sismotel || {} };
     }
     return copia;
@@ -787,6 +791,6 @@
     } catch (e) { return null; }
   }
 
-  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

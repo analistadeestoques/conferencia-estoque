@@ -4,7 +4,6 @@
   const A = window.App, K = window.Comparar, C = window.Core;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  const reais = n => n === null ? '' : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const num = n => n === null ? '' : C.fmt(n);
   let atual = null, empresaNome = '', pedido = 0;
   const empresa = () => A.empresas().find(e => e.nome === empresaNome) || A.emp();
@@ -26,15 +25,12 @@
   }
   const n = x => ({ n: x });
 
-  /* Os celulares não recebem o custo: sem ele, nada de valores em R$. */
-  const comCusto = () => !!atual && atual.linhas.some(l => l.custo);
   function mostrar() {
     if (!atual) return;
     const ls = atual.linhas.filter(l => $('cTodos').checked || ['falta', 'sobra', 'conflito'].includes(l.tipo));
     if (!ls.length) return $('cTabela').replaceChildren(el('p', '', 'Nenhuma divergência nos itens contados.'));
-    const v = x => comCusto() ? [x] : [];
-    tabela(['Item', 'Família / local', 'Sistema', 'Físico', 'Diferença', ...v('Valor'), 'Situação', 'Contado por'], ls.map(l => ({ classe: l.tipo,
-      celulas: [l.nome + (l.obs ? ' — ' + l.obs : ''), l.familia + ' / ' + l.local, n(num(l.saldo)), n(num(l.fisico)), n(l.dif === null ? '' : C.sinal(l.dif)), ...v(n(reais(l.valor))), K.ROTULO[l.tipo], l.quem] })));
+    tabela(['Item', 'Família / local', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por'], ls.map(l => ({ classe: l.tipo,
+      celulas: [l.nome + (l.obs ? ' — ' + l.obs : ''), l.familia + ' / ' + l.local, n(num(l.saldo)), n(num(l.fisico)), n(l.dif === null ? '' : C.sinal(l.dif)), K.ROTULO[l.tipo], l.quem] })));
   }
 
   async function buscar() {
@@ -51,7 +47,7 @@
       if (!r.enviadas) return msg('Nenhuma contagem enviada nesta data para ' + empresaNome + '. Confira se o aparelho usou “Finalizar contagem” e não ficou pendente.');
       atual = r; msg('');
       const s = r.resumo;
-      $('cResumo').textContent = 'Contado por ' + r.responsaveis.join(', ') + ' · ' + s.total + ' itens · OK ' + s.ok + ' · faltas ' + s.falta + (comCusto() ? ' (' + reais(s.valorFalta) + ')' : '') + ' · sobras ' + s.sobra + (comCusto() ? ' (' + reais(s.valorSobra) + ')' : '')
+      $('cResumo').textContent = 'Contado por ' + r.responsaveis.join(', ') + ' · ' + s.total + ' itens · OK ' + s.ok + ' · faltas ' + s.falta + ' · sobras ' + s.sobra
         + ' · conflitos ' + s.conflito + ' · não contados ' + s.nao_contado + (s.sem_saldo ? ' · sem saldo ' + s.sem_saldo : '') + (r.fora.length ? ' · fora do cadastro ' + r.fora.length : '');
       $('cAcoes').hidden = false;
       mostrar();
@@ -120,11 +116,10 @@
       const r = await pedir('comparacoes', { ano: mes.slice(0, 4) });
       const itens = K.ranking(r.resultados, mes);
       atual = null; $('cAcoes').hidden = true;
-      const total = itens.reduce((a, i) => a + i.valor, 0), v = x => total ? [x] : [];
-      $('cResumo').textContent = 'Faltas guardadas em ' + mes.split('-').reverse().join('/') + ' · ' + itens.length + ' itens' + (total ? ' · ' + reais(total) : '');
+      $('cResumo').textContent = 'Faltas guardadas em ' + mes.split('-').reverse().join('/') + ' · ' + itens.length + ' itens';
       msg('');
       if (!itens.length) return $('cTabela').replaceChildren(el('p', '', 'Nada guardado neste mês. Use “Guardar no histórico” depois de conferir.'));
-      tabela(['Item', 'Família / local', 'Vezes que faltou', 'Quantidade', ...v('Valor')], itens.map(i => ({ celulas: [i.nome, i.familia + ' / ' + i.local, n(String(i.vezes)), n(C.fmt(i.quantidade)), ...v(n(reais(i.valor)))] })));
+      tabela(['Item', 'Família / local', 'Vezes que faltou', 'Quantidade'], itens.map(i => ({ celulas: [i.nome, i.familia + ' / ' + i.local, n(String(i.vezes)), n(C.fmt(i.quantidade))] })));
     } catch (e) { falhou(e); }
   };
 })();
