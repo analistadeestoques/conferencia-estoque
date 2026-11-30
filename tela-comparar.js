@@ -109,7 +109,58 @@
     $('cResumo').textContent = 'Contado por ' + atual.responsaveis.join(', ') + ' · ' + s.total + ' itens · OK ' + s.ok + ' · faltas ' + s.falta + ' · sobras ' + s.sobra
       + ' · conflitos ' + s.conflito + ' · não contados ' + s.nao_contado + (s.sem_saldo ? ' · sem saldo ' + s.sem_saldo : '') + (atual.fora.length ? ' · fora do cadastro ' + atual.fora.length : '');
   }
-  function recalcular() { atual = K.aplicarMarcas(base, marcas); resumir(); mostrar(); }
+  function recalcular() { atual = K.aplicarMarcas(base, marcas); resumir(); mostrar(); mostrarSetores(); }
+
+  /* ---------- comparação de setores ---------- */
+  const SFILTROS = [['dois', 'Nos dois setores', l => l.nosDois], ['dif', 'Com diferença', l => [l.a, l.b].some(s => s && (s.dif || s.conflito))],
+    ['transf', 'Possível transferência', l => l.transferencia], ['todos', 'Todos', () => true]];
+  let sfiltro = 'dois';
+  function preencherSetores() {
+    const antes = $('sB').value, outros = C.locaisDe(empresa()).filter(l => l !== C.ALMOX);
+    $('sA').textContent = C.ALMOX;
+    $('sB').replaceChildren(...outros.map(l => el('option', '', l)));
+    $('sB').value = outros.includes(antes) ? antes : outros.find(l => C.norm(l) === 'bar da piscina') || outros[0] || '';
+  }
+  const comparados = () => atual && $('sB').value ? K.setores(empresa(), atual, C.ALMOX, $('sB').value) : [];
+  function celulas(tr, s) {
+    const nova = (texto, classe) => { const td = el('td', classe || '', texto); tr.append(td); return td; };
+    if (!s) { nova('não tem', 'vaz corte').colSpan = 3; return; }
+    nova(num(s.sistema), 'corte');
+    if (s.contado === null) nova(s.conflito ? 'conflito' : 'não contado', 'vaz'); else nova(C.fmt(s.contado));
+    nova(s.dif === null ? '' : C.sinal(s.dif), s.dif < 0 ? 'falta' : s.dif > 0 ? 'sobra' : '');
+  }
+  function mostrarSetores() {
+    const todos = comparados();
+    $('sCorpo').hidden = $('sExcel').hidden = !todos.length;
+    if (!atual) return $('sTabela').replaceChildren(el('p', '', 'Toque em “Buscar contagens” para comparar.'));
+    if (!$('sB').value) return $('sTabela').replaceChildren(el('p', '', 'Esta empresa só tem o Almoxarifado cadastrado.'));
+    for (const b of $('sFiltros').children) {
+      b.classList.toggle('p', b.dataset.f === sfiltro);
+      b.textContent = b.dataset.nome + ' ' + todos.filter(SFILTROS.find(x => x[0] === b.dataset.f)[2]).length;
+    }
+    const q = C.norm($('sBusca').value), f = SFILTROS.find(x => x[0] === sfiltro)[2];
+    const ls = todos.filter(l => f(l) && (!q || C.norm(l.nome + ' ' + l.cod).includes(q)));
+    if (!ls.length) return $('sTabela').replaceChildren(el('p', '', 'Nenhum produto neste filtro.'));
+    const t = el('table', 'setores'), h1 = el('tr'), h2 = el('tr');
+    const th = (linha, texto, classe, colunas, linhas) => { const c = el('th', classe, texto); c.colSpan = colunas || 1; c.rowSpan = linhas || 1; linha.append(c); };
+    th(h1, 'Código', '', 1, 2); th(h1, 'Produto', 'prodc', 1, 2); th(h1, C.ALMOX, 'grupo corte', 3); th(h1, $('sB').value, 'grupo g2 corte', 3);
+    for (let i = 0; i < 2; i++) { th(h2, 'Sistema', 'corte'); th(h2, 'Contado'); th(h2, 'Diferença'); }
+    t.append(h1, h2);
+    for (const l of ls) {
+      const tr = el('tr'), prod = el('td', 'prodc', l.nome);
+      if (l.transferencia) prod.append(el('small', '', 'Possível transferência não lançada'));
+      tr.append(el('td', '', l.cod), prod);
+      celulas(tr, l.a); celulas(tr, l.b);
+      t.append(tr);
+    }
+    $('sTabela').replaceChildren(t);
+  }
+  function aba(setoresAtiva) {
+    $('dComp').classList.toggle('vset', setoresAtiva);
+    $('vSet').hidden = !setoresAtiva;
+    for (const [id, ativa] of [['cAbaConf', !setoresAtiva], ['cAbaSet', setoresAtiva]]) { $(id).classList.toggle('p', ativa); $(id).setAttribute('aria-pressed', ativa); }
+    if (setoresAtiva) mostrarSetores();
+  }
 
   async function marcar(l, campos, aviso) {
     const vez = pedido;
@@ -125,7 +176,7 @@
     const data = $('cData').value;
     if (!data) return msg('Escolha a data.');
     const vez = ++pedido;
-    msg('Buscando…'); atual = base = null; $('cAcoes').hidden = true; $('cResumo').textContent = ''; $('cTabela').replaceChildren();
+    msg('Buscando…'); atual = base = null; $('cAcoes').hidden = true; $('cResumo').textContent = ''; $('cTabela').replaceChildren(); mostrarSetores();
     try {
       const resposta = await pedir('contagens', { data });
       const contagens = resposta.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
@@ -142,7 +193,7 @@
     } catch (e) { if (vez === pedido) falhou(e); }
   }
 
-  function limpar() { pedido++; atual = base = null; aberto = ''; selecionados.clear(); msg(''); $('cResumo').textContent = ''; $('cAcoes').hidden = true; $('cTabela').replaceChildren(); }
+  function limpar() { pedido++; atual = base = null; aberto = ''; selecionados.clear(); msg(''); $('cResumo').textContent = ''; $('cAcoes').hidden = true; $('cTabela').replaceChildren(); preencherSetores(); mostrarSetores(); }
   function escolherEmpresa(nome) {
     empresaNome = nome; $('cEmp').value = nome;
     $('cTitulo').textContent = 'Conferir contagens — ' + nome;
@@ -151,7 +202,7 @@
   function abrir(aviso) {
     $('cEmp').replaceChildren(...A.empresas().map(e => el('option', '', e.nome)));
     escolherEmpresa(A.emp().nome);
-    filtro = 'div'; $('cBusca').value = '';
+    filtro = 'div'; $('cBusca').value = ''; sfiltro = 'dois'; $('sBusca').value = ''; aba(false);
     $('cImp').textContent = aviso || '';
     $('cData').value = A.hoje(); $('cMes').value = A.hoje().slice(0, 7);
     $('dComp').showModal();
@@ -163,6 +214,14 @@
     abrir('');
   };
   $('cBuscar').onclick = buscar;
+  $('cAbaConf').onclick = () => aba(false);
+  $('cAbaSet').onclick = () => aba(true);
+  $('sB').onchange = mostrarSetores;
+  $('sBusca').oninput = mostrarSetores;
+  $('sFiltros').replaceChildren(...SFILTROS.map(([id, nome]) => { const b = botao(nome, () => { sfiltro = id; mostrarSetores(); }); b.dataset.f = id; b.dataset.nome = nome; return b; }));
+  $('sExcel').onclick = () => atual && A.baixar('comparacao_setores_' + pasta() + '_' + atual.data + '.xlsx',
+    window.gerarXlsx(K.planilhaSetores(empresaNome, atual.data, C.ALMOX, $('sB').value, comparados())),
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('cEmp').onchange = () => { escolherEmpresa($('cEmp').value); $('cImp').textContent = ''; buscar(); };
   $('cData').onchange = limpar;
   $('cFiltros').replaceChildren(...FILTROS.map(([id, nome]) => { const b = botao(nome, () => { filtro = id; aberto = ''; mostrar(); }); b.dataset.f = id; b.dataset.nome = nome; return b; }));
@@ -221,7 +280,7 @@
     try {
       const r = await pedir('comparacoes', { ano: mes.slice(0, 4) });
       const itens = K.ranking(r.resultados, mes);
-      atual = base = null; $('cAcoes').hidden = true;
+      atual = base = null; $('cAcoes').hidden = true; mostrarSetores();
       $('cResumo').textContent = 'Faltas guardadas em ' + mes.split('-').reverse().join('/') + ' · ' + itens.length + ' itens';
       msg('');
       if (!itens.length) return $('cTabela').replaceChildren(el('p', '', 'Nada guardado neste mês. Use “Guardar no histórico” depois de conferir.'));

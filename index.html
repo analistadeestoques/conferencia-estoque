@@ -108,6 +108,20 @@ dialog .row{margin:8px 0 0}
 #cAcoes label{display:flex;gap:8px;align-items:center;margin-top:8px}
 #cAcoes input{min-height:0;width:20px;height:20px}
 .fim{margin-left:auto}
+#dComp.vset #cResumo,#dComp.vset #cAcoes,#dComp.vset #cTabela,#dComp.vset .barra,#dComp.vset .soConf{display:none}
+#vSet[hidden],#sCorpo[hidden]{display:none}
+#sBusca{flex:1;height:46px;-webkit-appearance:none;appearance:none}
+#sTabela{overflow-x:auto;margin-top:8px}
+.setores{border-collapse:collapse;width:100%;font-size:14px}
+.setores th,.setores td{border:1px solid var(--bd);padding:6px 8px;text-align:right;white-space:nowrap}
+.setores .prodc{text-align:left;white-space:normal;min-width:130px}
+.setores .prodc small{display:block;color:var(--mut)}
+.setores .grupo{text-align:center;background:#dcebf7;color:#06395c}
+.setores .grupo.g2{background:#ffe9c7;color:#4a2c00}
+.setores .corte{border-left-width:3px}
+.setores td.falta{color:var(--falta);font-weight:700}.setores td.sobra{color:var(--sobra);font-weight:700}
+.setores td.vaz{color:var(--mut);font-size:12px}
+@media (max-width:700px){.setores{font-size:12px}.setores th,.setores td{padding:4px}.setores .prodc{min-width:92px}}
 @media (max-width:520px){header .quem{display:block}}
 #bFiltros.ativo{background:#ffe9c7;border-color:#ffe9c7}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px}
@@ -259,7 +273,17 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   <p>A comparação usa o último saldo deste aparelho.</p>
   <div class="row"><label>Empresa <select id="cEmp"></select></label></div>
   <div class="row"><label>Data da contagem <input type="date" id="cData"></label><button class="p" id="cBuscar">Buscar contagens</button></div>
+  <div class="row abas" role="group" aria-label="Visão"><button type="button" class="p" id="cAbaConf" aria-pressed="true">Conferência</button><button type="button" id="cAbaSet" aria-pressed="false">Comparação de setores</button></div>
   <div id="cMsg" role="alert"></div>
+  <div id="vSet" hidden>
+    <div class="row"><label>Comparar <b id="sA">Almoxarifado</b> com <select id="sB"></select></label></div>
+    <div id="sCorpo" hidden>
+      <div class="row" id="sFiltros"></div>
+      <div class="row"><input type="search" id="sBusca" placeholder="Buscar produto" aria-label="Buscar produto na comparação"></div>
+    </div>
+    <div id="sTabela"></div>
+    <div class="row"><button type="button" id="sExcel" hidden>Baixar Excel da comparação</button></div>
+  </div>
   <p id="cResumo"></p>
   <div id="cAcoes" hidden>
     <div class="row" id="cFiltros"></div>
@@ -268,7 +292,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   </div>
   <div class="tab" id="cTabela"></div>
   <div class="row barra"><button type="button" class="p" id="cRecontar">Recontar selecionados (0)</button><button type="button" id="cEncerrar">Encerrar recontagem</button><button type="button" id="cExcel">Baixar Excel</button><button type="button" id="cGuardar">Guardar no histórico</button></div>
-  <div class="row"><label>Mês <input type="month" id="cMes"></label><button id="cRanking">Faltas do mês</button><button data-fechar>Fechar</button></div>
+  <div class="row"><label class="soConf">Mês <input type="month" id="cMes"></label><button class="soConf" id="cRanking">Faltas do mês</button><button data-fechar>Fechar</button></div>
 </dialog>
 
 <dialog id="dImp">

@@ -85,16 +85,17 @@
     const folha = a => X + '<worksheet xmlns="' + NS + '">' +
       (a.larguras ? '<cols>' + a.larguras.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>' : '') +
       '<sheetData>' + a.linhas.map((l, i) => '<row r="' + (i + 1) + '">' + l.map((v, j) => {
-        const r = ' r="' + letra(j) + (i + 1) + '"' + ((a.titulos || []).includes(i) ? ' s="1"' : '');
+        const r = ' r="' + letra(j) + (i + 1) + '"' + ((a.centro || []).includes(i) ? ' s="2"' : (a.titulos || []).includes(i) ? ' s="1"' : '');
         if (typeof v === 'number' && Number.isFinite(v)) return '<c' + r + '><v>' + v + '</v></c>';
         return v === '' || v === null || v === undefined ? '' : '<c' + r + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>';
-      }).join('') + '</row>').join('') + '</sheetData></worksheet>';
+      }).join('') + '</row>').join('') + '</sheetData>' +
+      (a.mesclas ? '<mergeCells count="' + a.mesclas.length + '">' + a.mesclas.map(m => '<mergeCell ref="' + m + '"/>').join('') + '</mergeCells>' : '') + '</worksheet>';
     return zip([
       ['[Content_Types].xml', X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + TIPO + 'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + TIPO + 'styles+xml"/>' + abas.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="' + TIPO + 'worksheet+xml"/>').join('') + '</Types>'],
       ['_rels/.rels', X + '<Relationships xmlns="' + PKG + '"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
       ['xl/workbook.xml', X + '<workbook xmlns="' + NS + '" xmlns:r="' + REL + '"><sheets>' + abas.map((a, i) => '<sheet name="' + esc(a.nome.slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>'],
       ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + PKG + '">' + abas.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + REL + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (abas.length + 1) + '" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>'],
-      ['xl/styles.xml', X + '<styleSheet xmlns="' + NS + '"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+      ['xl/styles.xml', X + '<styleSheet xmlns="' + NS + '"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf fontId="1" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
       ...abas.map((a, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', folha(a)])
     ]);
   }

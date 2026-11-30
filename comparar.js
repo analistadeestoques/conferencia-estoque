@@ -166,6 +166,45 @@
     return abas;
   }
 
-  const api = { chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
+  /* Dois setores lado a lado, juntando o mesmo produto pelo código. `r` é o resultado já com as correções. */
+  function setores(empresa, r, localA, localB) {
+    const contadas = new Map();
+    for (const l of r.linhas) { if (!contadas.has(l.chave)) contadas.set(l.chave, []); contadas.get(l.chave).push(l); }
+    const mapa = new Map(), vistas = new Set();
+    for (const s of empresa.setores) for (const it of s.itens) {
+      const local = C.localItem(it), lado = local === localA ? 'a' : local === localB ? 'b' : '';
+      if (!lado) continue;
+      const k = it.cod ? C.chaveCod(it.cod) : 'n:' + C.norm(it.nome);
+      if (!mapa.has(k)) mapa.set(k, { cod: it.cod || '', nome: it.nome, un: it.un || '', a: [], b: [] });
+      const saldo = s.sys[it.id] === undefined ? null : s.sys[it.id], ls = contadas.get(chave(it)) || [];
+      /* O mesmo cadastro em duas famílias tem uma só contagem: não somar de novo. */
+      const repetida = vistas.has(chave(it)); vistas.add(chave(it));
+      mapa.get(k)[lado].push({ saldo, ls: repetida ? [] : ls, repetida });
+    }
+    const juntar = partes => {
+      if (!partes.length) return null;
+      const saldos = partes.map(p => p.saldo).filter(x => x !== null), ls = partes.flatMap(p => p.ls);
+      const conflito = ls.some(l => l.tipo === 'conflito');
+      const completo = !conflito && ls.length > 0 && ls.every(l => l.fisico !== null) && partes.every(p => p.repetida || p.ls.length);
+      const sistema = saldos.length ? soma(saldos) : null, contado = completo ? soma(ls.map(l => l.fisico)) : null;
+      return { sistema, contado, dif: sistema === null || contado === null ? null : C.arred(contado - sistema), conflito };
+    };
+    return [...mapa.values()].map(x => {
+      const a = juntar(x.a), b = juntar(x.b);
+      return { cod: x.cod, nome: x.nome, un: x.un, a, b, nosDois: !!a && !!b, transferencia: !!a && !!b && a.dif * b.dif < 0 };
+    }).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+  }
+
+  function planilhaSetores(nomeEmpresa, data, localA, localB, linhas) {
+    const v = x => x === null ? '' : x;
+    const lado = (s, outro) => !s ? ['', '', ''] : [v(s.sistema), s.conflito ? 'Conflito' : s.contado === null ? 'Não contado' : s.contado, v(s.dif)];
+    const corpo = linhas.map(l => [l.cod, l.nome, ...lado(l.a), ...lado(l.b), l.transferencia ? 'Possível transferência não lançada' : '']);
+    return [{ nome: 'Comparação de setores', titulos: [0, 3, 4], centro: [3], mesclas: ['C4:E4', 'F4:H4'], larguras: [10, 36, 11, 13, 11, 11, 13, 11, 34],
+      linhas: [['Comparação de setores'], [nomeEmpresa + ' · ' + data.split('-').reverse().join('/')], [],
+        ['', '', localA, '', '', localB, '', '', ''],
+        ['Código', 'Produto', 'Sistema', 'Contado', 'Diferença', 'Sistema', 'Contado', 'Diferença', 'Observação'], ...corpo] }];
+  }
+
+  const api = { setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Comparar = api;
 })(this);
