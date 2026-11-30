@@ -349,7 +349,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 49;
+  const VERSAO = 50;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -564,6 +564,7 @@
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
+    $('gRel').hidden = $('mComp').hidden && $('mTrat').hidden;
     $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
     /* Quem só conta importa o saldo, vê o relatório e o backup; cadastros ficam com o administrador. */
     const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
@@ -691,7 +692,6 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { cabecalho(); if (!identificado()) pedirUsuario(); } });
 
   /* O relatório leva quem contou o setor; se ninguém contou ainda, quem está usando. */
-  const paraRelatorio = () => { setor().data = hoje(); const s = noLocal(); return Object.assign(s, { resp: s.resp || estado.usuario || '' }); };
   $('q').oninput = $('filtro').onchange = lista;
   $('bFiltros').onclick = () => { const abrir = $('menuF').hidden; fecharMenus(); $('menuF').hidden = !abrir; $('bFiltros').setAttribute('aria-expanded', abrir); };
   $('menuF').addEventListener('click', e => { if (e.target.closest('button')) fecharMenus(); });
@@ -785,23 +785,10 @@
     } catch (e) { alert('Não foi possível importar. ' + e.message); }
   };
 
-  /* Relatório */
-  const textoRel = () => { $('relX').value = C.relatorio(emp().nome, paraRelatorio(), $('relD').checked); };
-  $('bRel').onclick = () => { $('dMenu').close(); onde('relEmp', 'relLoc', 'relSet', textoRel); textoRel(); $('dRel').showModal(); };
-  $('relD').onchange = textoRel;
-  $('relC').onclick = async () => {
-    try { await navigator.clipboard.writeText($('relX').value); }
-    catch (e) { $('relX').select(); document.execCommand('copy'); }
-    $('relC').textContent = 'Copiado!'; setTimeout(() => $('relC').textContent = 'Copiar', 1500);
-  };
-  if (!navigator.share) $('relS').hidden = true;
-  $('relS').onclick = () => navigator.share({ text: $('relX').value }).catch(() => {});
   function baixar(nome, conteudo, tipo) {
     const a = el('a'); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo })); a.download = nome;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  const arquivo = t => C.norm(t).replace(/[^a-z0-9]+/g, '-');
-  $('relV').onclick = () => baixar('conferencia_' + arquivo(emp().nome) + '_' + arquivo(setor().nome) + '_' + setor().data + '.csv', '﻿' + C.csv(emp().nome, paraRelatorio()), 'text/csv');
 
   /* Finalizar contagem: grava no Drive; sem internet, fica na fila. */
   const KFILA = KEY + '-fila';
@@ -1040,6 +1027,22 @@
   const gravar = () => { salvar(); tudo(); salvar(); };
   const mudou = () => { gravar(); fechar(); };
   $('bMenu').onclick = () => { ajustarMenu(); $('dMenu').showModal(); };
+  $('mNov').onclick = () => {
+    let dia = '', cartao;
+    $('nLista').textContent = '';
+    for (const [v, data, texto] of window.NOVIDADES || []) {
+      if (data !== dia) {
+        dia = data;
+        const h = document.createElement('h4'); h.textContent = data;
+        cartao = document.createElement('div'); cartao.className = 'cartao';
+        $('nLista').append(h, cartao);
+      }
+      const linha = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span');
+      n.textContent = 'v' + v; t.textContent = texto;
+      linha.append(n, t); cartao.append(linha);
+    }
+    fechar(); $('dNov').showModal(); $('dNov').scrollTop = 0;
+  };
 
   /* Listas: a pessoa escolhe em qual setor ou empresa mexer, sem precisar abri-lo antes. */
   const zerarSetor = s => { if (estado.motivos) for (const i of s.itens) delete estado.motivos[i.id]; s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
