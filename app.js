@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 37;
+  const VERSAO = 38;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -367,7 +367,7 @@
     $('mServ').querySelector('b').textContent = servidor() ? '✔ Conectado ao Google' : 'Conectar ao Google';
     $('mLink').hidden = !souAdmin();
     $('mLista').hidden = !souAdmin() || !servidor();
-    $('mComp').hidden = !souAdmin() || !servidor();
+    $('mComp').hidden = !identificado() || !servidor();
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
@@ -380,7 +380,7 @@
     $('mRs').hidden = conferencia;
     if (conferencia) {
       for (const id of ['gCad', 'gInv']) $(id).hidden = true;
-      for (const id of ['mSouAdm', 'mLink', 'mLista', 'mComp', 'mUsuarios']) $(id).hidden = true;
+      for (const id of ['mSouAdm', 'mLink', 'mLista', 'mUsuarios']) $(id).hidden = true;
       $('mAdmTxt').textContent = 'Aparelho de conferência. Cadastros são feitos no computador.';
     }
   }
@@ -845,7 +845,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    empresas: () => estado.empresas, chamar, souAdmin, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.admin], infoLista, gravarInfo };
+    empresas: () => estado.empresas, chamar, souAdmin, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
   const fechar = () => $('dMenu').close();
