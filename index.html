@@ -43,9 +43,9 @@ main{max-width:1000px;margin:0 auto;padding:10px 12px 40px}
 h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .it{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) 90px 90px 100px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:8px}
 .it.ok{border-left-color:var(--ok)}.it.falta{border-left-color:var(--falta)}.it.sobra{border-left-color:var(--sobra)}.it.sem_saldo{border-left-color:var(--ac)}
-.nm{font-weight:600;overflow-wrap:anywhere}.titulo{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.nm{font-weight:600;overflow-wrap:anywhere}.titulo{display:flex;flex-wrap:nowrap;align-items:baseline;gap:0 .5em;white-space:nowrap}.titulo.quebra{display:block;white-space:normal;line-height:1.35}.titulo.quebra .cod{margin-right:.5em}.titulo.quebra .un{margin-left:.5em}
 .titulo .cod,.titulo .un{font-weight:400;color:var(--mut);white-space:nowrap}
-.titulo .desc{min-width:0}
+.titulo .desc{flex:none}
 #iQ{flex:1;min-width:180px}
 .onde label{flex:1;min-width:150px;font-size:13px;font-weight:600}.onde select{display:block;width:100%;font-weight:400}.onde[hidden]{display:none}
 #iForm [hidden]{display:none}#iForm label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#iForm input,#iForm select{display:block;width:100%;font-weight:400}
@@ -64,7 +64,7 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .ent button{min-width:48px}
 .acoes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .acoes button{min-height:44px;font-size:14px;padding:6px 12px}.acoes[hidden],.acoes [hidden]{display:none}
-.nm{display:flex;align-items:center;gap:6px;position:relative}.nm .titulo{flex:1;min-width:0}
+.ent{position:relative}.nm{min-width:0}
 .icone{position:relative;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:var(--mut)}
 .icone svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .icone.pendente{border:2px solid var(--falta);color:var(--tx-falta)}.icone.pendente::after{content:'';position:absolute;top:-4px;right:-4px;width:10px;height:10px;border-radius:50%;background:var(--falta)}
@@ -75,7 +75,13 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 .menuit .falta-motivo{color:var(--tx-falta);font-weight:700}
 .recaviso{flex-basis:100%;color:var(--mut);font-weight:600}
 .it.recontar{border-left-color:var(--ac)}
-#abas button{flex:1;min-width:0;padding:8px 4px}#abas button.p{background:#fff;color:#005a8c;border-color:#fff}#abas button:not(.p){background:transparent;color:#fff;border-color:#fff8}#abas button:disabled{opacity:.5}
+.funil{position:relative;display:flex}.funil .icone{width:48px;min-width:48px;min-height:46px}
+.funil .icone.ativo{background:#ffe9c7;border-color:#ffe9c7;color:#17202b}.funil .icone.pendente::after{background:#e8760c;border:2px solid #fff}
+#menuF{min-width:240px;max-width:90vw;color:var(--tx)}#menuF button{color:var(--tx);background:none}
+#menuF #abas button.p{background:#e3f0f8;color:#005a8c;font-weight:700}#menuF #abas button.p::after{content:' ✓'}#menuF button:disabled{opacity:.5}
+#menuF #bMaisF{border-top:1px solid var(--bd);border-radius:0}
+#menuF #bFim{margin-top:4px;min-height:52px;text-align:center;font-weight:700;font-size:16px;background:var(--ac);color:#fff}
+footer:not(:has(button:not([hidden]))){display:none}
 #onde{display:none}
 #desfazer{position:fixed;left:8px;right:8px;bottom:84px;z-index:20;max-width:600px;margin:auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#17202b;color:#fff;padding:10px 12px;border-radius:12px}
 #desfazer[hidden]{display:none}
@@ -149,10 +155,8 @@ dialog .row{margin:8px 0 0}
 .setores td.vaz{color:var(--mut);font-size:12px}
 @media (max-width:700px){.setores{font-size:12px}.setores th,.setores td{padding:4px}.setores .prodc{min-width:92px}}
 @media (max-width:520px){header .quem{display:block}}
-#bFiltros.ativo{background:#ffe9c7;border-color:#ffe9c7}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px}
 footer .row{justify-content:center}
-footer #bFim{flex:1;min-height:54px;font-size:17px}
 footer #bImpConf{min-height:54px;font-weight:700;color:#005a8c;border-color:#0072B2}
 main{padding-bottom:100px}
 #dMenu{width:min(1040px,96vw)}
@@ -217,10 +221,16 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <select id="loc" aria-label="Setor"></select>
     <select id="set" aria-label="Grupo"></select>
   </div>
-  <div class="row" id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
   <div class="row">
     <input id="q" type="search" placeholder="Buscar item ou código…">
-    <button id="bFiltros" aria-expanded="false" aria-controls="painelF">Filtros</button>
+    <span class="funil">
+      <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
+      <div class="menuit" id="menuF" hidden>
+        <div id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
+        <button type="button" id="bMaisF" aria-controls="painelF">Mais filtros</button>
+        <button type="button" class="p" id="bFim">✔ Finalizar contagem</button>
+      </div>
+    </span>
   </div>
   <div class="row" id="painelF" hidden>
     <select id="filtro" aria-label="Situação">
@@ -245,7 +255,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   <p id="motResto" role="status"></p>
   <div class="row"><button type="button" class="p" id="motOk">Salvar motivo</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
-<footer><div class="row"><button id="bImpConf" hidden>⇪ Importar e conferir</button><button class="p" id="bFim">✔ Finalizar contagem</button><button id="bPend" hidden></button></div></footer>
+<footer><div class="row"><button id="bImpConf" hidden>⇪ Importar e conferir</button><button id="bPend" hidden></button></div></footer>
 <input type="file" id="xFile" accept=".xlsx" hidden>
 <input type="file" id="oFile" accept=".xlsx" hidden>
 

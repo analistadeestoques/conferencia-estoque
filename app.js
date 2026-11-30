@@ -163,7 +163,7 @@
     } catch (e) { alert(e.semRede ? 'Sem internet. Peça a recontagem quando a conexão voltar.' : e.message); }
   }
 
-  /* Abas do dia a dia: usam o mesmo filtro de situação. */
+  /* Contar, Divergências e Recontagem (no funil do topo): usam o mesmo filtro de situação. */
   function marcarAbas() {
     const f = $('filtro').value, itens = noLocal().itens, s = setor();
     const n = { '': itens.length, div: itens.filter(it => !escondido(it) && ['falta', 'sobra'].includes(situacao(s, it).tipo)).length,
@@ -174,6 +174,12 @@
       b.textContent = b.dataset.nome + (v === '' || (v === 'div' && s.cego) ? '' : ' ' + n[v]);
       if (v === 'div') b.disabled = s.cego;
     }
+    /* Com o menu fechado: o funil avisa recontagem pendente (bolinha) e filtro ligado (cor), e a linha de resumo diz o que está na tela. */
+    const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[f];
+    if (visao) $('stat').textContent += ' · mostrando: ' + visao;
+    $('bFiltros').classList.toggle('ativo', !!visao || !!s.cego);
+    $('bFiltros').classList.toggle('pendente', n.recont > 0);
+    $('bFiltros').setAttribute('aria-label', 'Filtros e finalizar contagem' + (n.recont ? ' — ' + n.recont + ' para recontar' : ''));
     $('onde').textContent = emp().nome + ' · ' + loc() + ' · ' + (grupos().length ? s.nome : 'Nenhum grupo') + ' ▾';
   }
 
@@ -207,7 +213,7 @@
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
     bVer.onclick = () => { revelados.add(it.id); pintar(); status(); };
     acoes.append(aviso2, bVer);
-    menu.append(bMot, bRec, bObs); nm.append(bIco, menu);
+    menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
     d.append(nm, cont, fis, sal, dif, acoes, obs, de);
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
@@ -277,6 +283,21 @@
     return d;
   }
 
+  /* Código, descrição e unidade em uma linha: diminui a letra só do item que não cabe (mínimo 11px; abaixo disso quebra, para não cortar o nome). */
+  function ajustarTitulos() {
+    const l = [...document.querySelectorAll('#lista .titulo')];
+    for (const t of l) { t.style.fontSize = ''; t.classList.remove('quebra'); }
+    const medidas = l.map(t => [t, t.clientWidth, t.scrollWidth, parseFloat(getComputedStyle(t).fontSize)]);
+    const longos = medidas.filter(([, cabe, tem]) => cabe && tem > cabe);
+    for (const [t, cabe, tem, base] of longos) t.style.fontSize = Math.max(11, Math.floor(base * cabe / tem * 2) / 2) + 'px';
+    for (const [t] of longos) {
+      let px = parseFloat(t.style.fontSize);
+      while (px > 11 && t.scrollWidth > t.clientWidth) t.style.fontSize = (px -= .5) + 'px';
+      if (t.scrollWidth > t.clientWidth) t.classList.add('quebra');
+    }
+  }
+  addEventListener('resize', ajustarTitulos);
+
   function lista() {
     const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
     const itens = aqui.filter(it => {
@@ -291,9 +312,9 @@
     if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
       : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
     $('lista').replaceChildren(...nos);
+    ajustarTitulos();
     status();
     avisos();
-    marcarFiltros();
   }
 
   /* Data da lista recebida e recontagem pedida pelo administrador. */
@@ -331,7 +352,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 44;
+  const VERSAO = 45;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -676,13 +697,9 @@
   const paraRelatorio = () => { setor().data = hoje(); const s = noLocal(); return Object.assign(s, { resp: s.resp || estado.usuario || '' }); };
   $('cego').onchange = () => { setor().cego = $('cego').checked; salvar(); tudo(); };
   $('q').oninput = $('filtro').onchange = lista;
-  $('bFiltros').onclick = () => { $('painelF').hidden = !$('painelF').hidden; $('bFiltros').setAttribute('aria-expanded', !$('painelF').hidden); };
-  /* Botão destacado quando algum filtro está escondendo itens. */
-  function marcarFiltros() {
-    const n = [$('filtro').value === 'nao_contado', setor().cego].filter(Boolean).length;
-    $('bFiltros').textContent = n ? 'Filtros (' + n + ')' : 'Filtros';
-    $('bFiltros').classList.toggle('ativo', !!n);
-  }
+  $('bFiltros').onclick = () => { const abrir = $('menuF').hidden; fecharMenus(); $('menuF').hidden = !abrir; $('bFiltros').setAttribute('aria-expanded', abrir); };
+  $('bMaisF').onclick = () => { $('painelF').hidden = !$('painelF').hidden; };
+  $('menuF').addEventListener('click', e => { if (e.target.closest('button')) fecharMenus(); });
 
   /* Telas do menu escolhem empresa, setor e grupo nelas mesmas; a tela de contagem acompanha. */
   const irPara = (empresaId, local, setorId) => { estado.sel = { emp: empresaId, set: setorId || '', loc: local }; salvar(); tudo(); salvar(); };
