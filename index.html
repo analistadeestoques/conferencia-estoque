@@ -136,6 +136,15 @@ dialog .row{margin:8px 0 0}
 #cAcoes label{display:flex;gap:8px;align-items:center;margin-top:8px}
 #cAcoes input{min-height:0;width:20px;height:20px}
 .fim{margin-left:auto}
+.soCel{display:none}#dComp.cel .soCel{display:flex}#dComp.cel button.soCel{display:block}
+#dComp.cel .soWeb,#dComp.cel #cResumo,#dComp.cel #cAcoes,#dComp.cel .barra,#dComp.cel #cImp:empty{display:none}
+.tab table.simples{font-size:12px;table-layout:fixed}
+.simples th:nth-child(1){width:11%}.simples th:nth-child(2){width:40%}.simples th:nth-child(3),.simples th:nth-child(4){width:11%}.simples th:nth-child(5){width:11%}.simples th:nth-child(6){width:16%}
+.simples td:first-child{overflow-wrap:anywhere}
+.tab .simples th,.tab .simples td{padding:8px 3px;overflow-wrap:normal}.tab .simples th{position:static;font-size:11px}
+.simples .nome{display:block;width:100%;border:0;background:none;padding:0;min-height:0;color:inherit;text-align:left;font-weight:600;font-size:12px}
+.simples .prodc small{display:block;color:var(--mut)}
+.tab .simples tr.abre td{background:var(--bg);color:var(--tx)}
 #dComp.vset #cResumo,#dComp.vset #cAcoes,#dComp.vset #cTabela,#dComp.vset .barra,#dComp.vset .soConf{display:none}
 #vSet[hidden],#sCorpo[hidden]{display:none}
 #sBusca{flex:1;height:46px;-webkit-appearance:none;appearance:none}
@@ -310,10 +319,12 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 <dialog id="dComp">
   <h3 id="cTitulo">Conferir contagens</h3>
   <p id="cImp" role="status"></p>
-  <p>A comparação usa o último saldo deste aparelho.</p>
+  <p class="soWeb">A comparação usa o último saldo deste aparelho.</p>
   <div class="row"><label>Empresa <select id="cEmp"></select></label></div>
-  <div class="row"><label>Data da contagem <input type="date" id="cData"></label><button class="p" id="cBuscar">Buscar contagens</button></div>
-  <div class="row abas" role="group" aria-label="Visão"><button type="button" class="p" id="cAbaConf" aria-pressed="true">Conferência</button><button type="button" id="cAbaSet" aria-pressed="false">Comparação de setores</button></div>
+  <div class="row soCel onde"><label>Setor<select id="cLoc"></select></label><label>Grupo<select id="cGru"></select></label></div>
+  <div class="row soCel onde"><label>Situação<select id="cSit"></select></label></div>
+  <div class="row soWeb"><label>Data da contagem <input type="date" id="cData"></label><button class="p" id="cBuscar">Buscar contagens</button></div>
+  <div class="row abas soWeb" role="group" aria-label="Visão"><button type="button" class="p" id="cAbaConf" aria-pressed="true">Conferência</button><button type="button" id="cAbaSet" aria-pressed="false">Comparação de setores</button></div>
   <div id="cMsg" role="alert"></div>
   <div id="vSet" hidden>
     <div class="row"><label>Comparar <b id="sA">Almoxarifado</b> com <select id="sB"></select></label></div>
@@ -332,7 +343,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   </div>
   <div class="tab" id="cTabela"></div>
   <div class="row barra"><button type="button" class="p" id="cRecontar">Recontar selecionados (0)</button><button type="button" id="cEncerrar">Encerrar recontagem</button><button type="button" id="cExcel">Baixar Excel</button><button type="button" id="cGuardar">Guardar no histórico</button></div>
-  <div class="row"><label class="soConf">Mês <input type="month" id="cMes"></label><button class="soConf" id="cRanking">Faltas do mês</button><button data-fechar>Fechar</button></div>
+  <div class="row"><label class="soConf soWeb">Mês <input type="month" id="cMes"></label><button class="soConf soWeb" id="cRanking">Faltas do mês</button><button type="button" class="soCel" id="cAtualizar">Atualizar</button><button data-fechar>Fechar</button></div>
 </dialog>
 
 <dialog id="dImp">

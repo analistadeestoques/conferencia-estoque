@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const num = n => n === null ? '' : C.fmt(n);
-  let atual = null, base = null, marcas = {}, filtro = 'div', aberto = '', empresaNome = '', pedido = 0;
+  let semMarcas = false, atual = null, base = null, marcas = {}, filtro = 'div', aberto = '', empresaNome = '', pedido = 0;
   const empresa = () => A.empresas().find(e => e.nome === empresaNome) || A.emp();
   const msg = t => { $('cMsg').textContent = t; };
   const pasta = () => C.nomeArq(empresaNome);
@@ -29,7 +29,33 @@
   const FILTROS = [['div', 'Divergências', l => ['falta', 'sobra', 'conflito'].includes(l.tipo)], ['falta', 'Faltas', l => l.tipo === 'falta'],
     ['sobra', 'Sobras', l => l.tipo === 'sobra'], ['nao', 'Não contados', l => l.tipo === 'nao_contado'], ['todos', 'Todos', () => true]];
   const selecionados = new Set();
+  /* No celular: só empresa, setor e grupo, sempre com a data de hoje. O tratamento é feito no computador. */
+  const noCelular = () => matchMedia('(pointer: coarse)').matches;
+  const ORDEM = { falta: 0, sobra: 0, conflito: 0, ok: 1, sem_saldo: 1, nao_contado: 2 };
+  function preencherGrupos() {
+    const antes = $('cGru').value, setor = $('cLoc').value;
+    const nomes = empresa().setores.filter(s => s.itens.some(i => !setor || C.localItem(i) === setor)).map(s => s.nome);
+    $('cGru').replaceChildren(...[['', 'Todos os grupos'], ...nomes.map(g => [g, g])].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    $('cGru').value = nomes.includes(antes) ? antes : '';
+  }
+  function preencherLocais() {
+    const antes = $('cLoc').value || (A.estado().sel || {}).loc, locais = C.locaisDe(empresa());
+    $('cLoc').replaceChildren(...[['', 'Todos os setores'], ...locais.map(l => [l, l])].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    $('cLoc').value = locais.includes(antes) ? antes : '';
+    preencherGrupos();
+  }
+  const SITUACOES = [['', 'Todas', () => true], ['div', 'Divergências', l => ['falta', 'sobra', 'conflito'].includes(l.tipo)],
+    ['falta', 'Faltas', l => l.tipo === 'falta'], ['sobra', 'Sobras', l => l.tipo === 'sobra'], ['ok', 'OK', l => l.tipo === 'ok'],
+    ['nao', 'Não contados', l => l.tipo === 'nao_contado']];
+  const doSetorEGrupo = () => atual.linhas.filter(l => (!$('cLoc').value || l.local === $('cLoc').value) && (!$('cGru').value || l.familia === $('cGru').value));
+  /* A quantidade ao lado de cada situação acompanha o setor e o grupo escolhidos. */
+  function preencherSituacoes() {
+    const antes = $('cSit').value, base = atual ? doSetorEGrupo() : [];
+    $('cSit').replaceChildren(...SITUACOES.map(([v, t, f]) => { const o = el('option', '', atual ? t + ' (' + base.filter(f).length + ')' : t); o.value = v; return o; }));
+    $('cSit').value = antes;
+  }
   const visiveis = () => {
+    if (noCelular()) return doSetorEGrupo().filter(SITUACOES.find(x => x[0] === $('cSit').value)[2]).sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo]);
     const f = FILTROS.find(x => x[0] === filtro)[2], q = C.norm($('cBusca').value);
     return atual.linhas.filter(l => f(l) && (!q || C.norm(l.nome + ' ' + l.cod + ' ' + l.familia + ' ' + l.local).includes(q)));
   };
@@ -45,6 +71,13 @@
     obs.type = 'text'; obs.maxLength = 500; obs.value = l.obsConf; obs.placeholder = 'Observação da conferência';
     obs.setAttribute('aria-label', 'Observação de ' + l.nome);
     const salvarObs = () => marcar(l, { obs: obs.value }, 'Observação salva.');
+    if (noCelular()) {
+      /* Sem a parte de observações no script, sobra só a recontagem. */
+      if (semMarcas) linha.append(botao('Recontar este item', () => pedirRecontagem([l.chave])));
+      else { obs.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); salvarObs(); } }; linha.append(botao('Salvar observação', salvarObs), botao('Recontar este item', () => pedirRecontagem([l.chave]))); caixa.append(obs); }
+      caixa.append(linha);
+      return caixa;
+    }
     obs.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); salvarObs(); } };
     linha.append(botao('Salvar observação', salvarObs), botao('Recontar este item', () => pedirRecontagem([l.chave])));
     caixa.append(obs, linha);
@@ -65,15 +98,40 @@
     return caixa;
   }
 
+  /* Lista simples do celular: código, produto, contado, sistema, diferença e situação. */
+  function listaCelular(ls) {
+    const t = el('table', 'simples'), h = el('tr');
+    ['Cód.', 'Produto', 'Cont.', 'Sist.', 'Dif.', 'Situação'].forEach(c => h.append(el('th', '', c)));
+    t.append(h);
+    for (const l of ls) {
+      const tr = el('tr', 'cl ' + l.tipo), prod = el('td', 'prodc'), nome = el('button', 'nome', l.nome);
+      nome.type = 'button'; nome.setAttribute('aria-expanded', aberto === l.chave);
+      prod.append(nome);
+      if (l.pedidoEm && !l.recontado) prod.append(el('small', '', 'Recontagem pedida'));
+      tr.append(el('td', '', l.cod), prod, el('td', 'n', num(l.fisico)), el('td', 'n', num(l.saldo)),
+        el('td', 'n', l.dif === null ? '' : C.sinal(l.dif)), el('td', 'sit', K.ROTULO[l.tipo]));
+      tr.onclick = () => { aberto = aberto === l.chave ? '' : l.chave; mostrar(); };
+      t.append(tr);
+      if (aberto === l.chave) {
+        const d = el('tr', 'abre'), td = el('td');
+        td.colSpan = 6; td.append(detalhe(l)); d.append(td); t.append(d);
+      }
+    }
+    $('cTabela').replaceChildren(t);
+  }
+
   function mostrar() {
     if (!atual) return;
     for (const b of $('cFiltros').children) {
       b.classList.toggle('p', b.dataset.f === filtro);
       b.textContent = b.dataset.nome + ' ' + atual.linhas.filter(FILTROS.find(x => x[0] === b.dataset.f)[2]).length;
     }
+    if (noCelular()) preencherSituacoes();
     const ls = visiveis();
     contarSelecao();
+    if (!ls.length && noCelular()) return $('cTabela').replaceChildren(el('p', '', 'Nenhum item nesta situação.'));
     if (!ls.length) return $('cTabela').replaceChildren(el('p', '', filtro === 'div' && !$('cBusca').value ? 'Nenhuma divergência nos itens contados.' : 'Nenhum item neste filtro.'));
+    if (noCelular()) return listaCelular(ls);
     const t = el('table', 'conf'), h = el('tr');
     ['', 'Item', 'Sistema', 'Físico', 'Diferença', 'Situação', 'Contado por'].forEach(c => h.append(el('th', '', c)));
     t.append(h);
@@ -173,6 +231,7 @@
   }
 
   async function buscar() {
+    if (noCelular()) $('cData').value = A.hoje();
     const data = $('cData').value;
     if (!data) return msg('Escolha a data.');
     const vez = ++pedido;
@@ -185,9 +244,10 @@
       const guardadas = await pedir('marcacoes', { data }).catch(e => { if (e.semRede) throw e; return null; });
       if (vez !== pedido) return; /* a pessoa já trocou de empresa ou de data */
       const r = K.comparar(empresa(), contagens, { data, pedido: (lista.recontagens || {})[pasta()] });
-      if (!r.enviadas) return msg('Nenhuma contagem enviada nesta data para ' + empresaNome + '. Confira se o aparelho usou “Finalizar contagem” e não ficou pendente.');
+      if (!r.enviadas) return msg('Nenhuma contagem enviada ' + (noCelular() ? 'hoje' : 'nesta data') + ' para ' + empresaNome + '. Confira se o aparelho usou “Finalizar contagem” e não ficou pendente.');
       base = r; marcas = (guardadas && guardadas.marcas) || {};
-      msg(guardadas ? '' : 'Observações e correções ainda não estão disponíveis: falta atualizar o script do Google.');
+      semMarcas = !guardadas;
+      msg(guardadas || noCelular() ? '' : 'Observações e correções ainda não estão disponíveis: falta atualizar o script do Google.');
       $('cAcoes').hidden = false;
       recalcular();
     } catch (e) { if (vez === pedido) falhou(e); }
@@ -198,13 +258,17 @@
     empresaNome = nome; $('cEmp').value = nome;
     $('cTitulo').textContent = 'Conferir contagens — ' + nome;
     limpar();
+    preencherLocais();
+    preencherSituacoes();
   }
   function abrir(aviso) {
     $('cEmp').replaceChildren(...A.empresas().map(e => el('option', '', e.nome)));
+    $('cSit').value = '';
     escolherEmpresa(A.emp().nome);
     filtro = 'div'; $('cBusca').value = ''; sfiltro = 'dois'; $('sBusca').value = ''; aba(false);
     $('cImp').textContent = aviso || '';
     $('cData').value = A.hoje(); $('cMes').value = A.hoje().slice(0, 7);
+    $('dComp').classList.toggle('cel', noCelular());
     $('dComp').showModal();
   }
   window.Conferir = { abrirEBuscar: aviso => { abrir(aviso); buscar(); } };
@@ -212,8 +276,13 @@
     if (!A.identificado()) return;
     $('dMenu').close();
     abrir('');
+    if (noCelular()) buscar();
   };
   $('cBuscar').onclick = buscar;
+  $('cAtualizar').onclick = buscar;
+  $('cLoc').onchange = () => { preencherGrupos(); aberto = ''; mostrar(); };
+  $('cGru').onchange = () => { aberto = ''; mostrar(); };
+  $('cSit').onchange = () => { aberto = ''; mostrar(); };
   $('cAbaConf').onclick = () => aba(false);
   $('cAbaSet').onclick = () => aba(true);
   $('sB').onchange = mostrarSetores;
