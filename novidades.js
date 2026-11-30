@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [51, '30/11/2026', 'Topo do celular compacto: local, lupa e filtro numa linha, barra de andamento com o horário do saldo e topo que se recolhe.'],
   [50, '30/11/2026', 'Tela Novidades no Menu, com o que mudou em cada versão; saiu o Relatório do grupo.'],
   [49, '30/11/2026', 'Conferência no celular reorganizada, com ícones de atualizar e fechar; confirmação antes de remover uma quantidade contada.'],
   [48, '30/11/2026', 'Conferir contagens no celular em lista simples, com filtros de empresa, setor, grupo e situação.'],

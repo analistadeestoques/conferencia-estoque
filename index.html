@@ -83,10 +83,45 @@ footer:not(:has(button:not([hidden]))){display:none}
 #desfazer[hidden]{display:none}
 .mot{display:flex;gap:8px;margin-bottom:8px}.mot button{flex:1;text-align:left}.mot input{width:6.5em}
 #motResto{font-weight:700}#motResto.erro{color:var(--tx-falta)}
+.soCel,#onde,#bLupa,#pLocal,#prog,#faixa{display:none}
+/* Celular: topo compacto, que se recolhe numa faixa. */
 @media (max-width:720px){
-#onde{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-header:not(.aberto) .escolha{display:none}
-header .row:first-child{flex-wrap:nowrap}header .row:first-child>div{flex:1;min-width:0;font-size:12px}header .row:first-child button{padding:8px 10px;min-height:44px}
+body header{position:sticky;top:0;padding:10px}
+header .soPc,header .escolha,header #stat,header #listaInfo{display:none}
+header .soCel{display:block}
+header svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header .cab{flex-wrap:nowrap}header .ident{flex:1;min-width:0;font-size:13px;line-height:1.4}header .ident b{font-size:14px}
+header .cab button,#bLupa,header .funil .icone{flex:none;width:48px;min-width:48px;min-height:48px;padding:0;display:grid;place-items:center;color:var(--tx)}
+header .cab .fim{margin:0}
+#onde{display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px;min-height:48px;text-align:left;line-height:1.3}
+#onde>span{min-width:0}#onde small,#onde b{display:block;overflow-wrap:anywhere}#onde small{font-size:12px;font-weight:400;color:var(--mut)}#onde b{font-size:15px}#onde svg{flex:none}
+#bLupa{display:grid}
+#onde[aria-expanded=true],#bLupa[aria-expanded=true],header .funil .icone[aria-expanded=true]{background:#06395c;border-color:#06395c;color:#fff}#onde[aria-expanded=true] small{color:#cfe3f5}
+.linhaQ #q{display:none;order:5;flex-basis:100%}header.buscando .linhaQ #q{display:block}
+header .funil{display:contents}
+header #menuF{position:static;order:6;flex-basis:100%;width:100%;max-width:none;padding:10px;box-shadow:none}
+header #menuF #abas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;padding:0}
+header #menuF #abas button{border:1px solid var(--bd);text-align:center;font-size:14px}
+header #menuF #abas button.p{background:var(--ac);border-color:var(--ac);color:#fff}header #menuF #abas button.p::after{content:none}
+header #menuF #bFim{margin-top:10px}
+#pLocal:not([hidden]){display:block;background:var(--card);color:var(--tx);border-radius:10px;padding:10px;margin-bottom:8px}
+#pLocal h5{margin:10px 0 4px;font-size:12px;font-weight:400;color:var(--mut)}#pLocal h5:first-child{margin-top:0}
+#pLocal div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pLocal button{font-size:14px;min-height:44px;padding:4px 6px;overflow-wrap:anywhere}
+#pLocal button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
+header.escolhendo{max-height:100vh;max-height:100dvh;overflow-y:auto}
+#prog{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;color:#fff;min-height:32px;padding:0;font-size:13px;font-weight:400;white-space:nowrap}
+.trilho{display:block;flex:1;min-width:30px;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}.trilho>span{display:block;height:100%;background:#fff;width:0}
+#progSaldo:not(:empty){border-left:1px solid rgba(255,255,255,.5);padding-left:8px}
+#progSaldo.velho,#fxVelho{background:#ffe9c7;color:#4a2c00;border:0;border-radius:8px;padding:2px 8px;font-weight:700;font-style:normal}
+.linhaStat{margin:0}.linhaStat:has(#bApto:not([hidden])){margin-top:6px}
+header.recolhido{padding:0}header.recolhido>*:not(#faixa){display:none!important}
+header.recolhido #faixa{display:block;width:100%;background:none;border:0;border-radius:0;padding:0;color:#fff;text-align:left}
+#faixa .fx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px;min-height:50px;line-height:1.3}
+#faixa .fx>span:first-child{min-width:0}#faixa small,#faixa .fx>span:first-child b{display:block;overflow-wrap:anywhere}#faixa small{font-size:12px;font-weight:400;opacity:.85}#faixa b{font-size:15px}
+#faixa .fxd{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px}
+#fxRec{width:12px;height:12px;border-radius:50%;background:#e8760c;border:2px solid #fff}
+#faixa .trilho{height:5px;border-radius:0}
 }
 .cego .saldo,.cego .dif{visibility:hidden}
 .it .de{grid-column:1/-1;color:var(--mut)}.it .de[hidden],.cego .de{display:none}
@@ -174,7 +209,7 @@ dialog .row{margin:8px 0 0}
 .setores td.falta{color:var(--falta);font-weight:700}.setores td.sobra{color:var(--sobra);font-weight:700}
 .setores td.vaz{color:var(--mut);font-size:12px}
 @media (max-width:700px){.setores{font-size:12px}.setores th,.setores td{padding:4px}.setores .prodc{min-width:92px}}
-@media (max-width:520px){header .quem{display:block}}
+@media (min-width:721px){header .quem{display:inline}}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--bd);padding:10px 12px}
 footer .row{justify-content:center}
 footer #bImpConf{min-height:54px;font-weight:700;color:#005a8c;border-color:#0072B2}
@@ -235,18 +270,24 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 <div id="aviso"></div>
 <div class="novaV" id="vNova" role="status" hidden><span>Há uma versão nova do app.</span><button type="button">Atualizar</button></div>
 <header>
-  <div class="row">
-    <div><span class="quem">Data: <b id="data"></b></span> <span class="quem">Responsável: <b id="resp"></b></span></div>
-    <button id="bTrocar">Trocar</button>
-    <button id="bMenu" class="fim">☰ Menu</button>
+  <button type="button" id="faixa" aria-label="Mostrar o topo">
+    <span class="fx"><span><small id="fxEmp"></small><b id="fxLoc"></b></span><span class="fxd"><i id="fxRec" hidden></i><em id="fxVelho" hidden></em><b id="fxN"></b> ▾</span></span>
+    <span class="trilho"><span id="fxBarra"></span></span>
+  </button>
+  <div class="row cab">
+    <div class="soPc"><span class="quem">Data: <b id="data"></b></span> <span class="quem">Responsável: <b id="resp"></b></span></div>
+    <div class="soCel ident"><b id="respC"></b> <span>· <span id="dataC"></span> · v.<span id="verC"></span></span></div>
+    <button id="bTrocar" aria-label="Trocar usuário"><span class="soPc">Trocar</span><span class="soCel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></svg></span></button>
+    <button id="bMenu" class="fim" aria-label="Menu"><span class="soPc">☰ Menu</span><span class="soCel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button>
   </div>
-  <div class="row"><button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"></button></div>
   <div class="row escolha">
     <select id="emp" aria-label="Empresa"></select>
     <select id="loc" aria-label="Setor"></select>
     <select id="set" aria-label="Grupo"></select>
   </div>
-  <div class="row">
+  <div class="row linhaQ">
+    <button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"><span><small id="ondeEmp"></small><b id="ondeLoc"></b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button type="button" id="bLupa" aria-expanded="false" aria-label="Buscar item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM21 20l-6.5-6.5"/></svg></button>
     <input id="q" type="search" placeholder="Buscar item ou código…">
     <span class="funil">
       <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
@@ -261,7 +302,9 @@ button.passo{width:48px;min-height:44px;font-size:22px}
       <option value="">Todos</option><option value="nao_contado">Não contados</option><option value="div">Divergências</option><option value="recont" hidden>Recontagem pedida</option>
     </select>
   </div>
-  <div class="row">
+  <div id="pLocal" hidden></div>
+  <button type="button" id="prog" aria-label="Ocultar o topo"><span class="trilho"><span id="progBarra"></span></span><span id="progN"></span><span id="progSaldo"></span><span aria-hidden="true">▴</span></button>
+  <div class="row linhaStat">
     <span id="stat"></span>
     <span class="quem" id="listaInfo"></span>
     <button id="bApto" hidden>🏨 Conferir apartamentos</button>

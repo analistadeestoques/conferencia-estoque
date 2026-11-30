@@ -181,7 +181,28 @@
     $('bFiltros').classList.toggle('ativo', !!visao || !!s.cego);
     $('bFiltros').classList.toggle('pendente', n.recont > 0);
     $('bFiltros').setAttribute('aria-label', 'Filtros e finalizar contagem' + (n.recont ? ' — ' + n.recont + ' para recontar' : ''));
-    $('onde').textContent = emp().nome + ' · ' + loc() + ' · ' + (grupos().length ? s.nome : 'Nenhum grupo') + ' ▾';
+    pintarTopo(n);
+  }
+
+  /* Topo do celular: caixa do local, barra de andamento e a faixa que sobra quando o topo se recolhe. */
+  function pintarTopo(n) {
+    const grupo = grupos().length ? setor().nome : 'Nenhum grupo', onde = loc() + ' · ' + grupo;
+    $('ondeEmp').textContent = $('fxEmp').textContent = emp().nome;
+    $('ondeLoc').textContent = $('fxLoc').textContent = onde;
+    const total = n[''], feitos = total - n.nao_contado, largura = (total ? 100 * feitos / total : 0) + '%';
+    const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
+    $('progBarra').style.width = $('fxBarra').style.width = largura;
+    $('progN').textContent = feitos + ' de ' + total + (visao ? ' · ' + visao : '');
+    $('fxN').textContent = feitos + '/' + total + (visao ? ' · ' + visao : '');
+    $('fxRec').hidden = !n.recont;
+    const quando = infoLista().quando ? new Date(infoLista().quando) : null;
+    const dia = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    const velho = !!quando && quando.toDateString() !== new Date().toDateString();
+    const saldo = !quando ? '' : 'Saldo ' + (velho ? dia(quando) : quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+    $('progSaldo').textContent = saldo;
+    $('progSaldo').classList.toggle('velho', velho);
+    $('fxVelho').textContent = velho ? saldo : '';
+    $('fxVelho').hidden = !velho;
   }
 
   function linha(it) {
@@ -349,7 +370,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 50;
+  const VERSAO = 51;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -358,7 +379,9 @@
     $('bImpConf').hidden = !souAdmin() || !servidor() || soConfere();
     $('data').textContent = hoje().split('-').reverse().join('/');
     /* Antes de entrar, nenhum nome aparece. */
-    $('resp').textContent = (identificado() && estado.usuario) || '—';
+    $('resp').textContent = $('respC').textContent = (identificado() && estado.usuario) || '—';
+    $('dataC').textContent = $('data').textContent;
+    $('verC').textContent = VERSAO;
   }
   /* Senha: evita contar no nome de outra pessoa por engano. Não é segurança forte. */
   const cadastrado = nome => (estado.usuarios || []).find(n => C.norm(n) === C.norm(nome));
@@ -1289,7 +1312,65 @@
   });
 
   for (const b of $('abas').children) b.onclick = () => { $('filtro').value = b.dataset.f; $('q').value = ''; lista(); };
-  $('onde').onclick = () => { const a = document.querySelector('header').classList.toggle('aberto'); $('onde').setAttribute('aria-expanded', a); };
+  /* Topo do celular. */
+  const topo = document.querySelector('header');
+  let aPartirDe = 0;
+  function fecharLocal() { $('pLocal').hidden = true; topo.classList.remove('escolhendo'); $('onde').setAttribute('aria-expanded', 'false'); }
+  function fecharBusca() {
+    topo.classList.remove('buscando');
+    $('bLupa').setAttribute('aria-expanded', 'false');
+    if ($('q').value) { $('q').value = ''; lista(); }
+  }
+  function recolher(sim) {
+    if (sim) { fecharMenus(); fecharLocal(); }
+    topo.classList.toggle('recolhido', sim);
+    /* A posição é lida depois do desenho: a rolagem se ajusta sozinha quando o topo cresce. */
+    if (!sim) { aPartirDe = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { aPartirDe = scrollY; })); }
+  }
+  function pintarLocal() {
+    const partes = [['Empresa', 'emp'], ['Setor', 'loc'], ['Grupo', 'set']].flatMap(([titulo, id]) => {
+      const caixa = el('div');
+      for (const o of $(id).options) {
+        const b = el('button', '', o.textContent);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', o.value === $(id).value);
+        b.onclick = () => {
+          if ($(id).value !== o.value) { $(id).value = o.value; $(id).onchange(); }
+          /* O grupo é a última escolha: ao tocar nele o topo se recolhe. */
+          if (id === 'set') { recolher(true); scrollTo(0, 0); } else pintarLocal();
+        };
+        caixa.append(b);
+      }
+      return [el('h5', '', titulo), caixa];
+    });
+    $('pLocal').replaceChildren(...partes);
+  }
+  $('onde').onclick = () => {
+    const abrir = $('pLocal').hidden;
+    fecharMenus(); fecharBusca(); fecharLocal();
+    if (!abrir) return;
+    pintarLocal();
+    $('pLocal').hidden = false;
+    topo.classList.add('escolhendo');
+    $('onde').setAttribute('aria-expanded', 'true');
+  };
+  $('bLupa').onclick = () => {
+    const abrir = !topo.classList.contains('buscando');
+    fecharLocal();
+    if (!abrir) return fecharBusca();
+    topo.classList.add('buscando');
+    $('bLupa').setAttribute('aria-expanded', 'true');
+    $('q').focus();
+  };
+  $('bFiltros').addEventListener('click', () => { fecharLocal(); fecharBusca(); });
+  $('faixa').onclick = () => recolher(false);
+  $('prog').onclick = () => { fecharBusca(); recolher(true); };
+  addEventListener('scroll', () => {
+    if (!matchMedia('(max-width:720px)').matches || topo.classList.contains('recolhido')) return;
+    /* Não esconde enquanto a pessoa está escolhendo, buscando ou com o funil aberto. */
+    if (!$('pLocal').hidden || !$('menuF').hidden || $('q').value || topo.contains(document.activeElement) && document.activeElement.id === 'q') return;
+    if (scrollY > Math.max(160, aPartirDe + 60)) recolher(true);
+  }, { passive: true });
   $('mTrat').onclick = () => { location.href = 'tratamento.html'; };
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
