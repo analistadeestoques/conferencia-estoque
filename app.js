@@ -58,8 +58,41 @@
     $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]);
   }
 
+  /* Contagens de hoje enviadas por outros aparelhos: só para mostrar, nunca entram na contagem deste. */
+  let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [];
+  function situacao(s, it) {
+    const x = C.situacao(s, it);
+    if (x.fisico !== null || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
+    const r = recebidas.mapa.get(K.chave(it));
+    if (!r) return x;
+    if (r.tipo === 'conflito') return Object.assign(x, { recebida: r });
+    const dif = x.saldo === null ? null : C.arred(r.fisico - x.saldo);
+    return { tipo: dif === null ? 'sem_saldo' : dif === 0 ? 'ok' : dif > 0 ? 'sobra' : 'falta', fisico: r.fisico, saldo: x.saldo, dif, recebida: r };
+  }
+  async function receber(agoraMesmo) {
+    if (recebendo || !identificado() || !servidor() || soConfere() || !navigator.onLine) return;
+    const e = emp(), data = hoje();
+    if (!agoraMesmo && recebidas.emp === e.id && recebidas.data === data && Date.now() - recebidas.quando < 60000) return;
+    recebendo = true;
+    let mapa = recebidas.emp === e.id && recebidas.data === data ? recebidas.mapa : new Map();
+    try {
+      const r = await chamar('contagens', { auth: estado.pins[estado.usuario], empresa: C.nomeArq(e.nome), data });
+      const contagens = r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+      const lidas = K.comparar(e, contagens, { data, pedido: (infoLista().recontagens || {})[C.nomeArq(e.nome)] }).linhas;
+      mapa = new Map(lidas.filter(l => l.fisico !== null || l.tipo === 'conflito').map(l => [l.chave, l]));
+    } catch (x) { /* sem internet ou sem permissão: tenta de novo depois */ }
+    const mudou = JSON.stringify([...mapa]) !== JSON.stringify([...recebidas.mapa]) || recebidas.emp !== e.id;
+    recebidas = { emp: e.id, data, quando: Date.now(), mapa };
+    recebendo = false;
+    if (!mudou || emp().id !== e.id) return;
+    /* Atualiza os números sem tirar o cursor de quem está digitando. */
+    if ($('filtro').value && !digitando() && !(document.activeElement && document.activeElement.closest('.it'))) lista();
+    else { pintores.forEach(p => p()); status(); }
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') receber(); }, 3000);
   function status() {
-    const r = C.resumo(noLocal());
+    const itens = noLocal().itens, r = { total: itens.length, contados: 0, falta: 0, sobra: 0 };
+    for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (x.tipo === 'falta' || x.tipo === 'sobra') r[x.tipo]++; }
     $('stat').textContent = r.contados + ' de ' + r.total + ' contados' + (setor().cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
   }
   const visiveis = () => [...document.querySelectorAll('.it .valor')];
@@ -77,11 +110,14 @@
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
-    d.append(nm, cont, fis, sal, dif, obs);
+    const de = el('small', 'de');
+    d.append(nm, cont, fis, sal, dif, obs, de);
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
     function pintar() {
-      const x = C.situacao(s, it);
+      const x = situacao(s, it), r = x.recebida;
+      de.hidden = !r;
+      if (r) de.textContent = (r.tipo === 'conflito' ? 'Contagens diferentes: ' : 'Enviado por outro aparelho. ') + r.quem + (r.obs ? ' · ' + r.obs : '');
       d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
       num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
       num(sal, 'Sistema', x.saldo === null || s.cego ? '–' : C.fmt(x.saldo));
@@ -112,6 +148,7 @@
     inp.addEventListener('change', somar);
     add.onclick = () => { somar(); inp.focus(); };
     pintar();
+    pintores.push(pintar);
     return d;
   }
 
@@ -119,10 +156,11 @@
     const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
     const itens = aqui.filter(it => {
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
-      const t = C.situacao(s, it).tipo;
+      const t = situacao(s, it).tipo;
       if (f === 'recont') return pedidas().includes(K.chave(it));
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
+    pintores = [];
     const nos = itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(linha);
     if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
       : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
@@ -148,7 +186,17 @@
     const aqui = noLocal().itens.filter(i => pedidas().includes(K.chave(i))).length;
     $('bRecont').textContent = '🔁 Recontagem pedida: ' + n + (n === 1 ? ' item' : ' itens') + ' (' + aqui + ' neste grupo e setor)';
   }
-  $('bRecont').onclick = () => { $('filtro').value = 'recont'; $('q').value = ''; lista(); };
+  /* Vai até o setor e o grupo onde há item para recontar: primeiro os que ainda faltam contar. */
+  $('bRecont').onclick = () => {
+    const quer = pedidas(), e = emp(), alvos = [];
+    for (const s of e.setores) for (const it of s.itens) if (quer.includes(K.chave(it))) alvos.push({ s, local: C.localItem(it), contado: !!s.cont[it.id] });
+    if (!alvos.length) return alert('Os itens pedidos não estão na lista deste aparelho. Abra o app com internet para atualizar.');
+    const aqui = a => a.s.id === setor().id && a.local === loc();
+    const alvo = alvos.find(a => !a.contado && aqui(a)) || alvos.find(a => !a.contado) || alvos.find(aqui) || alvos[0];
+    estado.sel = { emp: e.id, set: alvo.s.id, loc: alvo.local };
+    tudo();
+    $('filtro').value = 'recont'; $('q').value = ''; lista(); salvar();
+  };
 
   document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('emp').onchange = () => { estado.sel = { emp: $('emp').value, set: '' }; salvar(); tudo(); salvar(); };
@@ -157,7 +205,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 41;
+  const VERSAO = 42;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -830,8 +878,8 @@
   };
   $('uServ').onclick = abrirServidor;
   $('mServ').onclick = () => { $('dMenu').close(); abrirServidor(); };
-  window.addEventListener('online', () => { enviarFila(); sincronizar().then(sincronizarLista); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista); } });
+  window.addEventListener('online', () => { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
 
   /* O que a tela de conferência das contagens usa. */
