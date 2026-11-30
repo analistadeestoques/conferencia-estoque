@@ -193,7 +193,8 @@
     nm.append(titulo);
     const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), add = el('button', 'p', '+'), chips = el('div', 'chips');
     inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'next';
-    add.title = 'Somar'; ent.append(inp, add); cont.append(ent, chips);
+    add.title = 'Somar'; ent.append(inp, add); cont.append(ent);
+    let abertas = false; /* parcelas à mostra */
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
@@ -222,7 +223,6 @@
       if (r) de.textContent = (r.tipo === 'conflito' ? 'Contagens diferentes: ' : 'Enviado por outro aparelho. ') + r.quem + (r.obs ? ' · ' + r.obs : '');
       const contado = !!(s.cont[it.id] || []).length;
       d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
-      num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
       const semVer = s.cego;
       num(sal, 'Sistema', x.saldo === null || semVer ? '–' : C.fmt(x.saldo));
       num(dif, x.dif === null || semVer ? 'Diferença' : C.ROTULO[x.tipo], x.dif === null || semVer ? '–' : C.sinal(x.dif));
@@ -240,7 +240,7 @@
       bIco.className = 'icone' + (pendente ? ' pendente' : difere ? ' feito' : obs.value ? ' nota' : '');
       bIco.title = estadoIco || 'Ações do item';
       bIco.setAttribute('aria-label', 'Ações de ' + it.nome + (estadoIco ? ' — ' + estadoIco : ''));
-      chips.replaceChildren(...(s.cont[it.id] || []).map((v, k) => {
+      const parcelas = (s.cont[it.id] || []).map((v, k) => {
         const b = el('button', '', C.fmt(v) + ' ✕');
         b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
         b.onclick = () => {
@@ -254,7 +254,21 @@
           });
         };
         return b;
-      }));
+      });
+      /* O botão de apagar ocupa o lugar do número do Físico; com várias parcelas, mostra o total e abre a lista. */
+      if (parcelas.length < 2) abertas = false;
+      if (!parcelas.length) num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
+      else {
+        let topo = parcelas[0];
+        if (parcelas.length > 1) {
+          topo = el('button', '', C.fmt(x.fisico) + (abertas ? ' ▴' : ' ▾'));
+          topo.type = 'button'; topo.setAttribute('aria-expanded', String(abertas));
+          topo.setAttribute('aria-label', 'Físico ' + C.fmt(x.fisico) + ': ver ' + parcelas.length + ' lançamentos');
+          topo.onclick = () => { abertas = !abertas; pintar(); };
+        }
+        chips.replaceChildren(topo, ...(abertas ? parcelas : []));
+        fis.replaceChildren(el('small', '', 'Físico'), chips);
+      }
     }
     function somar() {
       if (!inp.value.trim()) return true;
@@ -319,28 +333,13 @@
   const pedido = () => (infoLista().recontagens || {})[C.nomeArq(emp().nome)];
   const pedidas = () => (pedido() || { itens: [] }).itens;
   function avisos() {
-    const info = infoLista(), n = pedidas().length;
+    const info = infoLista();
     if (soConfere()) $('bImpConf').hidden = true;
     const quando = info.quando ? new Date(info.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
     $('listaInfo').textContent = quando ? (info.origem ? 'Lista enviada em ' : 'Lista atualizada em ') + quando : '';
     $('filtro').querySelector('[value=recont]').hidden = false;
     marcarAbas();
-    $('bRecont').hidden = !n || !!info.origem;
-    const aqui = noLocal().itens.filter(i => pedidas().includes(K.chave(i))).length;
-    $('bRecont').textContent = '🔁 Recontagem pedida: ' + n + (n === 1 ? ' item' : ' itens') + ' (' + aqui + ' neste grupo e setor)';
   }
-  /* Vai até o setor e o grupo onde há item para recontar: primeiro os que ainda faltam contar. */
-  $('bRecont').onclick = () => {
-    const quer = pedidas(), e = emp(), alvos = [];
-    for (const s of e.setores) for (const it of s.itens) if (quer.includes(K.chave(it))) alvos.push({ s, local: C.localItem(it), contado: !!s.cont[it.id] });
-    if (!alvos.length) return alert('Os itens pedidos não estão na lista deste aparelho. Abra o app com internet para atualizar.');
-    const aqui = a => a.s.id === setor().id && a.local === loc();
-    const alvo = alvos.find(a => !a.contado && aqui(a)) || alvos.find(a => !a.contado) || alvos.find(aqui) || alvos[0];
-    estado.sel = { emp: e.id, set: alvo.s.id, loc: alvo.local };
-    tudo();
-    $('filtro').value = 'recont'; $('q').value = ''; lista(); salvar();
-  };
-
   document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.closest('dialog').close());
   $('emp').onchange = () => { estado.sel = { emp: $('emp').value, set: '' }; salvar(); tudo(); salvar(); };
   $('loc').onchange = () => { estado.sel = { emp: emp().id, set: estado.sel.set, loc: $('loc').value }; tudo(); salvar(); };
@@ -348,7 +347,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 46;
+  const VERSAO = 47;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
