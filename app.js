@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 34;
+  const VERSAO = 35;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -372,14 +372,16 @@
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
     $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
-    /* Quem só conta vê apenas relatório e backup. */
+    /* Quem só conta importa o saldo, vê o relatório e o backup; cadastros ficam com o administrador. */
     const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
-    for (const id of ['gItens', 'gCad', 'gInv', 'gAp']) $(id).hidden = restrito;
+    $('gItens').hidden = false;
+    for (const id of ['gCad', 'gInv', 'gAp']) $(id).hidden = restrito;
+    for (const id of ['bItens', 'mMotel']) $(id).hidden = restrito || conferencia;
     $('mRs').hidden = conferencia;
     if (conferencia) {
-      for (const id of ['gItens', 'gCad', 'gInv']) $(id).hidden = true;
+      for (const id of ['gCad', 'gInv']) $(id).hidden = true;
       for (const id of ['mSouAdm', 'mLink', 'mLista', 'mComp', 'mUsuarios']) $(id).hidden = true;
-      $('mAdmTxt').textContent = 'Aparelho só de conferência. Cadastros e importações são feitos no computador.';
+      $('mAdmTxt').textContent = 'Aparelho de conferência. Cadastros são feitos no computador.';
     }
   }
   async function novoCodigo() {
@@ -548,6 +550,10 @@
     catch (e) { t = new TextDecoder('windows-1252').decode(buf); }
     $('impX').value = t;
   };
+  /* Só o computador do administrador manda o saldo aos outros aparelhos. */
+  const avisoSaldo = () => !servidor() || podeEnviar() ? ''
+    : infoLista().origem ? '\n\nEste saldo vai para os outros aparelhos quando o administrador entrar neste computador.'
+    : '\n\nAtenção: este saldo ficou só neste aparelho, até chegar uma lista nova do computador do administrador.';
   const bloco = (titulo, l) => l.length ? '\n\n' + titulo + ' (' + l.length + '):\n' + l.slice(0, 30).join('\n') + (l.length > 30 ? '\n…' : '') : '';
   $('impOk').onclick = () => {
     const s = emp().setores.find(x => x.id === $('impSet').value), local = $('impLoc').value, t = $('impX').value;
@@ -559,7 +565,7 @@
     } else {
       const r = C.importarSaldo(s, t, local);
       $('dres').textContent = (r.casados ? 'Saldo carregado para ' + r.casados + ' itens. Itens deste setor e grupo sem saldo: ' + r.semSaldo + '.' : 'Nenhuma linha casou com os itens. O saldo anterior foi mantido.') +
-        bloco('NÃO encontrados no cadastro', r.naoEncontrados) + bloco('Sem quantidade válida', r.invalidos) + bloco('Repetidos e somados', r.somados);
+        bloco('NÃO encontrados no cadastro', r.naoEncontrados) + bloco('Sem quantidade válida', r.invalidos) + bloco('Repetidos e somados', r.somados) + (r.casados ? avisoSaldo() : '');
     }
     irPara(emp().id, local, s.id);
   };
@@ -584,7 +590,7 @@
       $('q').value = ''; $('filtro').value = '';
       salvar(); tudo(); salvar();
       const resumo = 'Saldo atualizado: ' + r.total + (r.total === 1 ? ' item' : ' itens') + (r.novos ? ' (' + r.novos + (r.novos === 1 ? ' novo)' : ' novos)') : '') + '.';
-      if (!conferirDepois) return alert('Pronto. ' + resumo);
+      if (!conferirDepois) return alert('Pronto. ' + resumo + avisoSaldo());
       /* Arquivo do Portal importado com outra empresa aberta: mostra o Portal. */
       const portal = estado.empresas.filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
       if (r.destino === 'Portal Beach e Portal A&B' && !portal.includes(emp())) { estado.sel = { emp: (portal.find(e => e.nome === 'Portal Beach') || portal[0]).id, set: '' }; salvar(); tudo(); salvar(); }
@@ -705,7 +711,8 @@
     if (!sincLista) sincLista = (async () => {
       const cfg = servidor();
       if (!cfg || bloqueado) return;
-      const info = infoLista(), mesmo = info.url === cfg.url;
+      /* formato 2 = lista com saldo; quem tem a antiga busca de novo. */
+      const info = infoLista(), mesmo = info.url === cfg.url && info.formato === 2;
       const r = await chamar('lista', { versao: mesmo ? info.versao : '' });
       gravarInfo({ url: cfg.url });
       if (!r.versao) return;
@@ -719,7 +726,7 @@
       gravarInfo({ origem: false });
       if (digitando()) return;
       let mudou = false;
-      if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao }); mudou = true; }
+      if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1 }); mudou = true; }
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || {};
       for (const nome in agoraPedidos) {
@@ -743,7 +750,7 @@
     $('dMenu').close();
     const n = C.contarItens(C.listaItens(estado));
     if (!n) return alert('Este aparelho não tem itens para enviar.');
-    if (!confirm('Enviar a lista deste aparelho (' + n + ' itens, sem saldo)? Ela passa a valer para todos os aparelhos.')) return;
+    if (!confirm('Enviar a lista deste aparelho (' + n + ' itens, com o saldo do sistema)? Ela passa a valer para todos os aparelhos.')) return;
     try {
       await enviarLista(false);
       alert('Lista enviada. Os outros aparelhos recebem ao abrir o app com internet. As próximas mudanças feitas aqui vão sozinhas.');

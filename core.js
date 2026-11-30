@@ -677,9 +677,13 @@
     };
   }
 
-  /* Lista de itens para os outros aparelhos: sem saldo, contagem, observação ou usuários. */
-  const listaItens = estado => ({ empresas: estado.empresas.map(e => {
-    const r = { nome: e.nome, setores: e.setores.map(s => ({ nome: s.nome, itens: s.itens.map(i => ({ cod: i.cod || '', nome: i.nome, un: i.un || '', cat: i.cat || '' })) })) };
+  /* Lista de itens para os outros aparelhos: com o saldo do sistema; sem contagem, observação ou usuários. */
+  const listaItens = estado => ({ saldo: true, empresas: estado.empresas.map(e => {
+    const r = { nome: e.nome, setores: e.setores.map(s => ({ nome: s.nome, itens: s.itens.map(i => {
+      const x = { cod: i.cod || '', nome: i.nome, un: i.un || '', cat: i.cat || '' };
+      if (s.sys[i.id] !== undefined) x.sys = s.sys[i.id];
+      return x;
+    }) })) };
     if (e.locais) r.locais = e.locais.slice();
     if (e.vinculos) r.vinculos = JSON.parse(JSON.stringify(e.vinculos));
     /* Motel: o kit por apartamento acompanha a lista; valores e Sismotel não. */
@@ -718,6 +722,8 @@
         const id = a ? a.it.id : novoId();
         p.s.itens.push({ id, cod: String(i.cod || ''), nome: i.nome, un: String(i.un || ''), cat: String(i.cat || '') });
         if (a) levar(a, p.s);
+        /* Lista com saldo: vale o saldo do computador, inclusive quando ele não tem. */
+        if (lista.saldo) { if (Number.isFinite(i.sys)) p.s.sys[id] = i.sys; else delete p.s.sys[id]; }
       }
       const setores = pares.map(p => p.s);
       for (const a of atuais) if (!a.usado && contado(a)) {
