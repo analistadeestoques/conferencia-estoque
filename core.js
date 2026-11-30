@@ -265,14 +265,26 @@
   }
 
   /* Primeira coluna = código (ou nome); última coluna = saldo. Substitui o saldo anterior. */
+  /* De qual coluna sai o saldo. Linhas copiadas do Omie têm "R$ custo" logo depois da quantidade,
+     e depois dele o local de estoque e a família. */
+  function saldoDaLinha(l, coluna) {
+    const custo = l.findIndex(c => /^\s*-?\s*R\$/.test(c));
+    const local = custo > 1 ? (l[custo + 1] || '').trim() : '';
+    let i = coluna;
+    if (!(i > 0)) i = custo > 1 ? custo - 1 : l.length - 1;
+    return { q: l.length > 1 && i < l.length ? numSistema(l[i]) : null, local };
+  }
   function importarSaldo(setor, texto, local) {
     const itens = setor.itens.filter(i => !local || localItem(i) === local);
     let ls = linhas(texto);
-    if (ls.length && ehCabecalho(ls[0])) ls = ls.slice(1);
+    /* Com título "Quantidade", vale a coluna dele. */
+    let coluna = -1;
+    if (ls.length && ehCabecalho(ls[0])) { coluna = ls[0].findIndex(c => /^(quantidade|qtde?\.?|saldo)$/.test(norm(c))); ls = ls.slice(1); }
     const sys = {}, naoEncontrados = [], invalidos = [], somados = [];
     for (const l of ls) {
-      const q = l.length > 1 ? numSistema(l[l.length - 1]) : null;
+      const { q, local: daLinha } = saldoDaLinha(l, coluna);
       if (q === null) { invalidos.push(l.join(' | ')); continue; }
+      if (local && daLinha && norm(daLinha) !== norm(local)) { naoEncontrados.push(l.join(' | ') + ' (é do setor ' + daLinha + ')'); continue; }
       const iguais = itens.filter(x => x.cod && chaveCod(x.cod) === chaveCod(l[0]));
       if (iguais.length > 1) { naoEncontrados.push(l.join(' | ') + ' (código repetido no setor: use Importar Excel do sistema)'); continue; }
       const it = achar({ itens }, l[0]) || itens.find(x => norm(x.nome) === norm(l[0]));
