@@ -61,8 +61,22 @@
 
   /* Contagens de hoje enviadas por outros aparelhos: só para mostrar, nunca entram na contagem deste. */
   let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [];
+  /* Bar da piscina: o mesmo item é contado em três pontos. As quantidades preenchidas continuam em cont (que é o que se soma e envia);
+     estado.pontos só guarda de qual ponto veio cada uma. */
+  const PONTOS = ['Restaurante', 'Bar piscina', 'Bar molhado'];
+  const temPontos = it => C.norm(C.localItem(it)).includes('piscina');
+  /* null = contagem feita sem os pontos (anterior à versão 52): aparece como antes, para nada sumir. */
+  function pontosDe(s, it) {
+    if (!temPontos(it)) return null;
+    const cont = s.cont[it.id] || [], p = (estado.pontos || {})[it.id];
+    if (p && JSON.stringify(p.filter(v => v !== null)) === JSON.stringify(cont)) return p.slice();
+    return cont.length ? null : [null, null, null];
+  }
+  const emBranco = (s, it) => { const p = pontosDe(s, it); return !!p && p.some(v => v !== null) && p.includes(null); };
+
   function situacao(s, it) {
     const x = C.situacao(s, it);
+    if (emBranco(s, it)) return { tipo: 'nao_contado', fisico: x.fisico, saldo: x.saldo, dif: null };
     if (x.fisico !== null || aRecontar(it) || soConfere() || recebidas.emp !== emp().id || recebidas.data !== hoje()) return x;
     const r = recebidas.mapa.get(K.chave(it));
     if (!r) return x;
@@ -235,7 +249,53 @@
     bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
     menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
+    const campos = pontosDe(s, it) ? PONTOS.map((nome, k) => {
+      const rot = el('label'), c = el('input', 'valor ponto');
+      c.dataset.id = it.id; c.inputMode = 'decimal'; c.autocomplete = 'off'; c.enterKeyHint = 'next'; c.setAttribute('aria-label', nome + ' — ' + it.nome);
+      c.addEventListener('input', () => c.setCustomValidity(''));
+      c.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (!gravarPonto(k)) return;
+        const todos = visiveis(), prox = todos[todos.indexOf(c) + 1];
+        if (!prox) return c.blur();
+        prox.focus(); prox.select(); prox.closest('.it').scrollIntoView({ block: 'center' });
+      });
+      c.addEventListener('change', () => gravarPonto(k));
+      rot.append(el('span', '', nome), c);
+      return { rot, c };
+    }) : null;
+    if (campos) {
+      /* Três campos no lugar do "quantidade +"; o ícone de ações vai para o lado do nome. */
+      const pts = el('div', 'pts');
+      pts.append(...campos.map(x => x.rot));
+      cont.replaceChildren(pts);
+      nm.classList.add('compontos'); nm.append(bIco, menu);
+      fis.classList.add('soma');
+    }
     d.append(nm, cont, fis, sal, dif, obs, de);
+
+    function nomeado() {
+      const nomes = s.resp ? s.resp.split(', ') : [];
+      if (estado.usuario && !nomes.includes(estado.usuario)) s.resp = nomes.concat(estado.usuario).join(', ');
+    }
+    function gravarPonto(k) {
+      const c = campos[k].c, p = pontosDe(s, it);
+      if (!p) return false;
+      const texto = c.value.trim(), v = texto ? C.numsContagem(texto) : null;
+      if (texto && !v) { c.setCustomValidity('Use só números'); c.reportValidity(); c.select(); return false; }
+      const novo = v ? C.arred(v.reduce((a, b) => a + b, 0)) : null;
+      if (novo === p[k]) { c.value = novo === null ? '' : C.fmt(novo); return true; }
+      /* Apagar uma quantidade pede confirmação, como no X dos outros setores. */
+      if (novo === null && !confirm('Deseja realmente remover a quantidade ' + C.fmt(p[k]) + ' (' + PONTOS[k] + ') de ' + it.nome + '?')) { c.value = C.fmt(p[k]); return false; }
+      p[k] = novo;
+      const cheios = p.filter(x => x !== null);
+      (estado.pontos || (estado.pontos = {}))[it.id] = p;
+      if (cheios.length) { s.cont[it.id] = cheios; nomeado(); }
+      else { delete s.cont[it.id]; delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
+      c.value = novo === null ? '' : C.fmt(novo);
+      salvar(); pintar(); status(); return true;
+    }
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
     function pintar() {
@@ -261,6 +321,12 @@
       bIco.className = 'icone' + (pendente ? ' pendente' : difere ? ' feito' : obs.value ? ' nota' : '');
       bIco.title = estadoIco || 'Ações do item';
       bIco.setAttribute('aria-label', 'Ações de ' + it.nome + (estadoIco ? ' — ' + estadoIco : ''));
+      if (campos) {
+        const p = pontosDe(s, it);
+        campos.forEach(({ c }, k) => { if (c !== document.activeElement) c.value = p && p[k] !== null ? C.fmt(p[k]) : ''; });
+        num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
+        return;
+      }
       const parcelas = (s.cont[it.id] || []).map((v, k) => {
         const b = el('button', '', C.fmt(v) + ' ✕');
         b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
@@ -298,8 +364,7 @@
       const v = C.numsContagem(inp.value);
       if (!v) { inp.setCustomValidity('Use só números'); inp.reportValidity(); inp.select(); return false; }
       s.cont[it.id] = (s.cont[it.id] || []).concat(v); inp.value = '';
-      const nomes = s.resp ? s.resp.split(', ') : [];
-      if (estado.usuario && !nomes.includes(estado.usuario)) s.resp = nomes.concat(estado.usuario).join(', '); salvar(); pintar(); status(); return true;
+      nomeado(); salvar(); pintar(); status(); return true;
     }
     inp.addEventListener('input', () => inp.setCustomValidity(''));
     inp.addEventListener('keydown', e => {
@@ -370,7 +435,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 51;
+  const VERSAO = 52;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -852,6 +917,9 @@
     const cego = emp().setores.some(s => s.cego && C.grupoDe(s.nome) === $('fGrupo').value);
     $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
       + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    const parciais = emp().setores.filter(s => C.grupoDe(s.nome) === $('fGrupo').value)
+      .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && emBranco(s, i)).length, 0);
+    if (parciais) $('fMsg').textContent = 'Atenção: ' + parciais + (parciais === 1 ? ' item está' : ' itens estão') + ' com ponto em branco. A diferença vai considerar só o que foi digitado.';
     $('fOk').disabled = !r.contados;
     if (!r.contados) $('fMsg').textContent = r.total ? 'Nenhum item contado neste grupo.' : 'Este grupo não tem itens no setor escolhido.';
   }
@@ -902,7 +970,8 @@
     return r;
   }
   /* Digitação ainda não somada: não mexe na tela agora. */
-  const digitando = () => [...document.querySelectorAll('.it .valor')].some(i => i.value.trim());
+  const digitando = () => [...document.querySelectorAll('.it .valor:not(.ponto)')].some(i => i.value.trim()) ||
+    !!(document.activeElement && document.activeElement.classList.contains('ponto'));
   let sincLista = null;
   function sincronizarLista() {
     if (!sincLista) sincLista = (async () => {
@@ -1306,7 +1375,7 @@
     novo.usuario = estado.usuario;
     estado = novo;
     /* O que estava sendo digitado e ainda não foi somado volta para o campo. */
-    const soltos = visiveis().filter(i => i.value.trim()).map(i => [i.dataset.id, i.value]);
+    const soltos = visiveis().filter(i => !i.classList.contains('ponto') && i.value.trim()).map(i => [i.dataset.id, i.value]);
     tudo();
     for (const [id, v] of soltos) { const i = visiveis().find(x => x.dataset.id === id); if (i) i.value = v; }
   });
