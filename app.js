@@ -157,7 +157,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 33;
+  const VERSAO = 34;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -244,6 +244,9 @@
     $('uTrazer').hidden = m !== 'inicio';
     $('uVoltar').hidden = m !== 'novo';
     $('uErro').textContent = '';
+    /* O aparelho lembra o login de quem entrou por último; a senha é sempre pedida.
+       Em "Trocar" o campo vem vazio, porque é outra pessoa. */
+    if (m === 'entrar' && !identificado() && estado.usuario) $('uLogin').value = logins()[estado.usuario] || '';
   }
   function pedirUsuario() {
     if ($('dUser').open) return;
@@ -251,7 +254,7 @@
     recPendente = '';
     mostrar('entrar');
     $('dUser').showModal();
-    if (modoEntrada === 'entrar') $('uLogin').focus();
+    if (modoEntrada === 'entrar') $($('uLogin').value ? 'uPin' : 'uLogin').focus();
   }
   $('uNovo').onclick = () => { mostrar('novo'); $('uNome').focus(); };
   $('uVoltar').onclick = () => mostrar('entrar');
