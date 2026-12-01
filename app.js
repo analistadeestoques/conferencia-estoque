@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 57;
+  const VERSAO = 58;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -938,7 +938,7 @@
       const copia = JSON.parse(JSON.stringify(estado));
       const r = C.importarExcel(copia, emp().id, plan);
       /* No atalho só pergunta se algum item ficaria de fora. */
-      if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
+      if ((!conferirDepois || r.naoIdentificados.length || (r.propria && r.novos)) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
         + (r.naoIdentificados.length ? '\n\nNÃO importados, empresa não identificada (' + r.naoIdentificados.length + '):\n' + r.naoIdentificados.slice(0, 10).join('\n') : ''))) return;
       const vindos = saldoVindo(b => C.importarExcel(b, emp().id, plan));
       const envio = comSaldo(() => { estado = copia; }, vindos);

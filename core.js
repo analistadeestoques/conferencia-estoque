@@ -6,6 +6,8 @@
   const arred = n => Math.round(n * 1000) / 1000;
   const fmt = n => String(arred(n)).replace('.', ',');
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  /* "BAR/RESTAURANTE" do Omie é o mesmo setor que "Bar & Restaurante" do app. */
+  const chaveLocal = s => norm(s).replace(/\be\b/g, '').replace(/[^a-z0-9]/g, '');
   const chaveCod = c => String(c || '').trim().toLowerCase().replace(/^0+(?=.)/, '');
 
   const novoSetor = nome => ({ id: novoId(), nome, itens: [], cont: {}, sys: {}, obs: {}, resp: '', data: '', cego: false });
@@ -71,7 +73,11 @@
     const atual = estado.empresas.find(e => e.id === empresaId);
     const pb = estado.empresas.find(e => e.nome === 'Portal Beach'), ab = estado.empresas.find(e => e.nome === 'Portal A&B');
     const doPortal = lerPosicao(linhasPlan).some(r => /^(Hotel|A&B) - /.test(r.cat));
-    if (!pb || !ab || !(doPortal || atual === pb || atual === ab)) return Object.assign(importarPosicao(atual, linhasPlan), { destino: atual.nome });
+    if (!pb || !ab || !(doPortal || atual === pb || atual === ab)) {
+      /* Fora do Portal, a planilha é da empresa aberta e o setor é o local de estoque. */
+      const propria = !doPortal && !/^Portal /.test(atual.nome);
+      return Object.assign(importarPosicao(atual, linhasPlan, propria), { destino: atual.nome, propria });
+    }
 
     const junta = { nome: 'Portal', setores: [], desligados: [pb, ab].flatMap(e => e.desligados || []), ajustes: [pb, ab].flatMap(e => e.ajustes || []), excluidos: [pb, ab].flatMap(e => e.excluidos || []) }, eraAB = new Set();
     for (const e of [pb, ab]) for (const s of e.setores) for (const it of s.itens) { colocar(junta, s, it); if (e === ab) eraAB.add(it.id); }
@@ -308,7 +314,7 @@
     for (const l of ls) {
       const { q, local: daLinha } = saldoDaLinha(l, coluna);
       if (q === null) { invalidos.push(l.join(' | ')); continue; }
-      if (local && daLinha && norm(daLinha) !== norm(local)) { naoEncontrados.push(l.join(' | ') + ' (é do setor ' + daLinha + ')'); continue; }
+      if (local && daLinha && chaveLocal(daLinha) !== chaveLocal(local)) { naoEncontrados.push(l.join(' | ') + ' (é do setor ' + daLinha + ')'); continue; }
       const iguais = itens.filter(x => x.cod && chaveCod(x.cod) === chaveCod(l[0]));
       if (iguais.length > 1) { naoEncontrados.push(l.join(' | ') + ' (código repetido no setor: use Importar Excel do sistema)'); continue; }
       const it = achar({ itens }, l[0]) || itens.find(x => norm(x.nome) === norm(l[0]));
@@ -371,10 +377,21 @@
     return c.length === 1 ? c[0].cat : '';
   }
 
-  function importarPosicao(empresa, linhasPlan) {
+  function importarPosicao(empresa, linhasPlan, propria) {
+    /* Item do Almoxarifado cadastrado à mão não tem categoria: ganha o nome do setor para casar com a planilha. */
+    if (propria) {
+      const comNome = x => { if (x && !x.cat) x.cat = ALMOX; };
+      empresa.setores.forEach(s => s.itens.forEach(comNome));
+      for (const k of ['desligados', 'excluidos']) (empresa[k] || []).forEach(comNome);
+      (empresa.ajustes || []).forEach(a => { comNome(a.de); comNome(a.para); });
+    }
     const naoIdentificados = [], ajustes = empresa.ajustes || [], bloqueados = (empresa.desligados || []).concat(empresa.excluidos || []);
     let ignorados = 0;
     const regs = lerPosicao(linhasPlan).filter(r => {
+      if (propria) {
+        r.local = locaisDe(empresa).find(l => chaveLocal(l) === chaveLocal(r.local)) || r.local;
+        r.cat = catPara(empresa, r.local) || ALMOX;
+      }
       if (!r.cat) {
         /* Sem a empresa na planilha: um item desligado naquele local não é reclamado. */
         r.cat = descobrirEmpresa(empresa, r);

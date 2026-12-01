@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [58, '01/12/2026', 'Importar Excel: Shangrila e motéis aceitam a planilha sem a coluna Minha Empresa. Os itens entram na empresa aberta, no setor do local de estoque.'],
   [57, '01/12/2026', 'Excluir vale só para o setor em que você está (em Itens e em Grupos). Em Itens, o botão Mover leva os marcados para outro grupo.'],
   [56, '01/12/2026', 'Usuários → Alterar: o administrador marca o que cada pessoa acessa. Quem é liberado envia o saldo do sistema aos outros aparelhos.'],
   [55, '01/12/2026', 'O saldo novo volta a chegar mesmo com o cursor parado num campo; o horário do saldo só muda quando ele é aplicado.'],
