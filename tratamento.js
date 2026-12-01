@@ -21,9 +21,17 @@
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
     return;
   }
-  const admin = estado.usuario === estado.admin, auth = estado.pins[estado.usuario];
-  $('quem').textContent = estado.usuario + (admin ? ' (administrador)' : '');
+  if (!C.permitido(estado, estado.usuario, 'consulta')) {
+    msg('O Tratamento não está liberado para o seu usuário. Fale com o administrador.');
+    for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
+    return;
+  }
+  /* "admin" = pode tratar: o administrador ou quem ele liberou. */
+  const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = estado.pins[estado.usuario];
+  const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
+  $('quem').textContent = estado.usuario + (estado.usuario === estado.admin ? ' (administrador)' : '');
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
+  for (const id of ['recontar', 'encerrar']) $(id).hidden = !podeRecontar;
 
   async function chamar(acao, dados) {
     let r;

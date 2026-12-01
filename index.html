@@ -35,6 +35,9 @@ header select{flex:1;min-width:150px;width:0}
 .usu small,.prod small{display:block;font-weight:400;color:var(--mut)}
 .usu.adm small{color:#005a8c;font-weight:600}
 #aForm{border:1px solid var(--bd);border-radius:14px;padding:0 12px;margin-bottom:10px}
+#aPerm{border:0;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
+#aPerm[hidden]{display:none}#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
+#aPerm label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}#aPerm input{flex:none;width:20px;height:20px;min-height:0;margin:0}
 .novaV{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffe9c7;color:#4a2c00;padding:8px 12px;font-weight:600;border-radius:10px;margin:6px}
 .novaV[hidden]{display:none}.novaV button{min-height:40px;white-space:nowrap}
 .versao{margin:8px 0 0;font-size:12px;color:var(--mut);text-align:center}
@@ -359,6 +362,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <input id="aNome" class="pin" placeholder="Nome e sobrenome" autocomplete="off" maxlength="60" aria-label="Nome e sobrenome">
     <input id="aLogin" class="pin" placeholder="Login (nome.sobrenome)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" aria-label="Login">
     <input id="aPin" class="pin" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="60" placeholder="Senha provisória (6 ou mais)" aria-label="Senha">
+    <fieldset id="aPerm"></fieldset>
     <div class="row"><button class="p" type="submit">Salvar</button><button type="button" id="aCancelar">Cancelar</button></div>
   </form>
   <div class="row"><button type="button" id="aCodigo">Novo código de recuperação</button><button type="button" id="aExportar">Salvar arquivo de usuários</button><button type="button" data-fechar>Fechar</button></div>

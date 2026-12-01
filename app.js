@@ -362,7 +362,7 @@
       num(dif, x.dif === null || semVer ? 'Diferença' : C.ROTULO[x.tipo], x.dif === null || semVer ? '–' : C.sinal(x.dif));
       /* Motivo e recontagem: só para diferença contada neste aparelho. */
       const difere = !semVer && contado && (x.tipo === 'falta' || x.tipo === 'sobra');
-      bMot.hidden = bRec.hidden = !difere;
+      bMot.hidden = !difere; bRec.hidden = !difere || !pode('recontagem');
       if (difere) {
         const m = C.motivosDe(estado, it.id, hoje()), resto = C.semMotivo(m, x.dif);
         bMot.textContent = !m.length ? 'Informar motivo' : (resto < 0 ? 'Revisar motivo' : C.textoMotivos(m) + (resto > 0 ? ' · sem motivo: ' + C.fmt(resto) : ''));
@@ -485,13 +485,13 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 55;
+  const VERSAO = 56;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
     setor().data = hoje();
-    /* Atalho do dia a dia: só no aparelho do administrador conectado. */
-    $('bImpConf').hidden = !souAdmin() || !servidor() || soConfere();
+    /* Atalho do dia a dia: para quem pode importar e enviar o saldo. */
+    $('bImpConf').hidden = !atalhoImportar();
     $('data').textContent = hoje().split('-').reverse().join('/');
     /* Antes de entrar, nenhum nome aparece. */
     $('resp').textContent = $('respC').textContent = (identificado() && estado.usuario) || '—';
@@ -532,7 +532,7 @@
   /* A lista do servidor vale para todos os aparelhos. */
   function aplicarUsuarios(r) {
     if (!r.usuarios || !r.usuarios.length) return;
-    for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida']) if (r[k] !== undefined) estado[k] = r[k];
+    for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes']) if (r[k] !== undefined) estado[k] = r[k];
     if (estado.usuario && !estado.usuarios.includes(estado.usuario)) {
       estado.usuario = '';
       try { sessionStorage.removeItem(SESSAO); } catch (e) { /* sem sessão */ }
@@ -691,25 +691,29 @@
 
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
+  function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
+  function atalhoImportar() { return !!servidor() && !!estado.admin && !soConfere() && pode('importar') && pode('enviar'); }
   function ajustarMenu() {
     $('mSouAdm').hidden = !!estado.admin || !identificado();
     $('mServ').hidden = !!estado.admin && !souAdmin();
     $('mServ').querySelector('b').textContent = servidor() ? '✔ Conectado ao Google' : 'Conectar ao Google';
     $('mLink').hidden = !souAdmin();
     $('mLista').hidden = !souAdmin() || !servidor();
-    $('mComp').hidden = !identificado() || !servidor();
-    $('mTrat').hidden = !identificado() || !servidor() || matchMedia('(pointer: coarse)').matches;
+    $('mComp').hidden = !identificado() || !servidor() || !pode('conferir');
+    $('mTrat').hidden = !identificado() || !servidor() || !pode('consulta') || matchMedia('(pointer: coarse)').matches;
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
     $('gRel').hidden = $('mComp').hidden && $('mTrat').hidden;
     $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
-    /* Quem só conta importa o saldo, vê o relatório e o backup; cadastros ficam com o administrador. */
+    /* Cadastros são do administrador; o resto segue as marcas de cada usuário. */
     const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
-    $('gItens').hidden = false;
-    for (const id of ['gCad', 'gInv', 'gAp']) $(id).hidden = restrito;
+    for (const id of ['bExcel', 'bSaldo']) $(id).hidden = !pode('importar');
+    for (const id of ['gCad', 'gAp']) $(id).hidden = restrito;
     for (const id of ['bItens', 'mMotel']) $(id).hidden = restrito || conferencia;
-    $('mRs').hidden = conferencia;
+    $('gItens').hidden = !pode('importar') && (restrito || conferencia);
+    $('gInv').hidden = !pode('inventario');
+    $('mRs').hidden = conferencia || !pode('restaurar');
     if (conferencia) {
       for (const id of ['gCad', 'gInv']) $(id).hidden = true;
       for (const id of ['mSouAdm', 'mLink', 'mLista', 'mUsuarios']) $(id).hidden = true;
@@ -735,7 +739,20 @@
     editando = nome;
     $('aTitulo').textContent = nome ? 'Alterando: ' + nome + ' (deixe a senha vazia para manter a atual)' : 'Novo usuário';
     $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; $('aMsg').textContent = '';
+    const marcas = (estado.permissoes || {})[nome] || C.PADRAO;
+    $('aPerm').hidden = !!nome && nome === estado.admin;
+    $('aPerm').replaceChildren(el('legend', '', 'O que pode acessar (contar é de todos)'), ...C.PERMISSOES.map(([id, rotulo]) => {
+      const lab = el('label'), cx = el('input'); cx.type = 'checkbox'; cx.value = id; cx.checked = marcas.includes(id);
+      lab.append(cx, rotulo); return lab;
+    }));
+    marcasIniciais = marcadas().join();
   }
+  let marcasIniciais = '';
+  const marcadas = () => [...$('aPerm').querySelectorAll('input:checked')].map(c => c.value);
+  const resumoMarcas = n => {
+    const m = (estado.permissoes || {})[n];
+    return m ? ['Conta', ...C.PERMISSOES.filter(([id]) => m.includes(id)).map(p => p[1])].join(', ') : 'permissões padrão';
+  };
   const abrirForm = nome => { editar(nome); $('aForm').hidden = false; $('aForm').scrollIntoView({ block: 'nearest' }); (nome ? $('aPin') : $('aNome')).focus(); };
   const fecharForm = () => { editar(''); $('aForm').hidden = true; };
   function listaUsuarios() {
@@ -745,7 +762,7 @@
       ed.type = 'button'; ed.onclick = () => abrirForm(n);
       const quem = el('span', '', n);
       quem.append(el('small', '', 'Login: ' + logins()[n]));
-      quem.append(el('small', '', (adm ? 'Administrador · acessa tudo' : 'Usuário · só faz contagem') +
+      quem.append(el('small', '', (adm ? 'Administrador · acessa tudo' : 'Usuário · ' + resumoMarcas(n)) +
         (!temPin(n) ? ' · ainda sem senha' : (estado.definida || {})[n] ? '' : ' · vai criar a senha no próximo acesso')));
       d.append(quem, ed);
       if (n !== estado.admin) {
@@ -757,7 +774,7 @@
             catch (e) { $('aMsg').textContent = e.message; return; }
           }
           estado.usuarios = estado.usuarios.filter(u => u !== n);
-          for (const k of ['pins', 'sais', 'logins', 'definida']) delete (estado[k] || {})[n];
+          for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes']) delete (estado[k] || {})[n];
           salvar(); listaUsuarios(); fecharForm();
         };
         d.append(x);
@@ -784,22 +801,30 @@
     /* A senha é embaralhada com o mesmo "sal" que o usuário já tinha. */
     const sal = antigo ? (estado.sais[antigo] || C.norm(antigo)) : C.norm(novo);
     const hash = senha ? await resumoSal(sal, senha) : '';
+    /* As marcas só são gravadas quando mudam: quem nunca teve continua no padrão. */
+    const permissoes = antigo !== estado.admin && marcadas().join() !== marcasIniciais ? marcadas() : undefined;
+    let semScript = false;
     if (servidor()) {
-      try { await chamar('salvar', { auth: estado.pins[estado.admin], antigo, nome: novo, login, hash }); }
-      catch (e) { return erro(e.message); }
+      try {
+        const r = await chamar('salvar', { auth: estado.pins[estado.admin], antigo, nome: novo, login, hash, permissoes });
+        semScript = !!permissoes && !r.permissoes;
+      } catch (e) { return erro(e.message); }
     }
     if (!antigo) { estado.usuarios.push(novo); estado.sais[novo] = sal; }
     else if (antigo !== novo) {
       estado.sais[novo] = sal; delete estado.sais[antigo];
-      for (const k of ['pins', 'logins', 'definida']) { if (estado[k][antigo] !== undefined) estado[k][novo] = estado[k][antigo]; delete estado[k][antigo]; }
+      estado.permissoes = estado.permissoes || {};
+      for (const k of ['pins', 'logins', 'definida', 'permissoes']) { if (estado[k][antigo] !== undefined) estado[k][novo] = estado[k][antigo]; delete estado[k][antigo]; }
       estado.usuarios[estado.usuarios.indexOf(antigo)] = novo;
       if (estado.usuario === antigo) estado.usuario = novo;
       if (estado.admin === antigo) estado.admin = novo;
       for (const e of estado.empresas) for (const s of e.setores) if (s.resp) s.resp = s.resp.split(', ').map(n => n === antigo ? novo : n).join(', ');
     }
     estado.logins[novo] = login;
+    if (permissoes && !semScript) { estado.permissoes = estado.permissoes || {}; estado.permissoes[novo] = permissoes; }
     if (hash) { estado.pins[novo] = hash; estado.definida[novo] = novo === estado.admin; }
     salvar(); cabecalho(); listaUsuarios(); fecharForm();
+    if (semScript) return erro('Salvo, mas as permissões NÃO: o script do Google ainda não está atualizado.');
     erro(antigo ? 'Salvo.' : 'Salvo. “' + novo + '” entra com o login ' + login + ' e a senha provisória.');
   }
   /* Abre mostrando o que já tem e busca no Google quem se cadastrou em outro aparelho. */
@@ -876,7 +901,8 @@
     $('impX').value = t;
   };
   /* Só o computador do administrador manda o saldo aos outros aparelhos. */
-  const avisoSaldo = () => !servidor() || podeEnviar() ? ''
+  const avisoSaldo = () => !servidor() || (podeEnviar() && infoLista().origem) ? ''
+    : enviaSaldo() ? '\n\nEste saldo vai para os outros aparelhos.'
     : infoLista().origem ? '\n\nEste saldo vai para os outros aparelhos quando o administrador entrar neste computador.'
     : '\n\nAtenção: este saldo ficou só neste aparelho, até chegar uma lista nova do computador do administrador.';
   const bloco = (titulo, l) => l.length ? '\n\n' + titulo + ' (' + l.length + '):\n' + l.slice(0, 30).join('\n') + (l.length > 30 ? '\n…' : '') : '';
@@ -888,7 +914,10 @@
       const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados, excluidos: emp().excluidos, local, cat: C.catPara(emp(), local) });
       $('dres').textContent = r.novos + ' novos, ' + r.atualizados + ' atualizados, ' + r.removidos + ' removidos.' + bloco('Linhas ignoradas', r.ignorados);
     } else {
-      const r = C.importarSaldo(s, t, local);
+      const vindos = saldoVindo(b => C.importarSaldo(b.empresas.find(e => e.id === emp().id).setores.find(x => x.id === s.id), t, local));
+      let r;
+      const enviar = comSaldo(() => { r = C.importarSaldo(s, t, local); }, vindos);
+      setTimeout(enviar, 0); /* depois de a tela gravar */
       $('dres').textContent = (r.casados ? 'Saldo carregado para ' + r.casados + ' itens. Itens deste setor e grupo sem saldo: ' + r.semSaldo + '.' : 'Nenhuma linha casou com os itens. O saldo anterior foi mantido.') +
         bloco('NÃO encontrados no cadastro', r.naoEncontrados) + bloco('Sem quantidade válida', r.invalidos) + bloco('Repetidos e somados', r.somados) + (r.casados ? avisoSaldo() : '');
     }
@@ -911,15 +940,18 @@
       /* No atalho só pergunta se algum item ficaria de fora. */
       if ((!conferirDepois || r.naoIdentificados.length) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
         + (r.naoIdentificados.length ? '\n\nNÃO importados, empresa não identificada (' + r.naoIdentificados.length + '):\n' + r.naoIdentificados.slice(0, 10).join('\n') : ''))) return;
-      estado = copia;
+      const vindos = saldoVindo(b => C.importarExcel(b, emp().id, plan));
+      const envio = comSaldo(() => { estado = copia; }, vindos);
       $('q').value = ''; $('filtro').value = '';
       salvar(); tudo(); salvar();
+      envio();
       const resumo = 'Saldo atualizado: ' + r.total + (r.total === 1 ? ' item' : ' itens') + (r.novos ? ' (' + r.novos + (r.novos === 1 ? ' novo)' : ' novos)') : '') + '.';
       if (!conferirDepois) return alert('Pronto. ' + resumo + avisoSaldo());
       /* Arquivo do Portal importado com outra empresa aberta: mostra o Portal. */
       const portal = estado.empresas.filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
       if (r.destino === 'Portal Beach e Portal A&B' && !portal.includes(emp())) { estado.sel = { emp: (portal.find(e => e.nome === 'Portal Beach') || portal[0]).id, set: '' }; salvar(); tudo(); salvar(); }
-      window.Conferir.abrirEBuscar(resumo);
+      if (pode('conferir')) window.Conferir.abrirEBuscar(resumo);
+      else alert('Pronto. ' + resumo + avisoSaldo());
     } catch (e) { alert('Não foi possível importar. ' + e.message); }
   };
 
@@ -1012,9 +1044,50 @@
     return id;
   }
   const podeEnviar = () => !!servidor() && !bloqueado && !!estado.admin && estado.usuario === estado.admin && identificado();
+  /* Quem pode enviar o saldo e não é a origem manda só o saldo; sem internet, fica na fila. */
+  const KSALDO = KEY + '-saldo-fila';
+  const lerSaldoFila = () => { try { return JSON.parse(localStorage.getItem(KSALDO)) || {}; } catch (e) { return {}; } };
+  function enviaSaldo() { return !!servidor() && !!estado.admin && identificado() && pode('enviar') && infoLista().origem === false; }
+  /* Roda a importação numa cópia sem saldo nenhum, para saber o que ela traz. */
+  function saldoVindo(importar) {
+    const b = JSON.parse(JSON.stringify(estado));
+    for (const e of b.empresas) for (const s of e.setores) s.sys = {};
+    try { importar(b); } catch (e) { return new Set(); }
+    return new Set([...C.fotoSaldo(b)].filter(([, x]) => x.sys !== null).map(([k]) => k));
+  }
+  /* Faz a mudança, guarda na fila o que mudou de saldo e devolve a função que envia. */
+  function comSaldo(fazer, vindos) {
+    const antes = C.fotoSaldo(estado), fila = lerSaldoFila();
+    fazer();
+    const novas = enviaSaldo() ? C.mudancasSaldo(antes, C.fotoSaldo(estado), vindos) : [];
+    if (novas.length) {
+      for (const x of novas) fila[C.chaveSaldo(x)] = x;
+      try { localStorage.setItem(KSALDO, JSON.stringify(fila)); } catch (e) { alert('Sem espaço no aparelho: o saldo não será enviado aos outros.'); }
+    }
+    return () => { if (novas.length) enviarSaldoAgora(); };
+  }
+  async function mandarSaldos() {
+    const fila = lerSaldoFila(), itens = Object.values(fila);
+    if (!itens.length || !enviaSaldo()) return null;
+    const r = await chamar('salvarSaldo', { auth: estado.pins[estado.usuario], aparelho: idAparelho(), itens });
+    /* Só sai da fila o que não mudou de novo enquanto enviava. */
+    const agora = lerSaldoFila();
+    for (const k in fila) if (JSON.stringify(agora[k]) === JSON.stringify(fila[k])) delete agora[k];
+    localStorage.setItem(KSALDO, JSON.stringify(agora));
+    return r;
+  }
+  const recusaSaldo = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
+  async function enviarSaldoAgora() {
+    try {
+      const r = await mandarSaldos();
+      if (!r) return;
+      await sincronizarLista();
+      if (r.fora) alert(r.fora + (r.fora === 1 ? ' item novo não foi enviado' : ' itens novos não foram enviados') + ' aos outros aparelhos: o administrador precisa importar a planilha no computador dele.');
+    } catch (e) { if (!e.semRede) alert('O saldo não foi enviado aos outros aparelhos. ' + recusaSaldo(e)); }
+  }
   async function enviarLista(auto) {
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
-    const r = await chamar('salvarLista', { auth: estado.pins[estado.admin], aparelho: idAparelho(), auto, lista });
+    const r = await chamar('salvarLista', { auth: estado.pins[estado.admin], aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
     gravarInfo(r.assumida ? { origem: true, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
     avisos();
     return r;
@@ -1027,13 +1100,20 @@
       const cfg = servidor();
       if (!cfg || bloqueado) return;
       /* formato 2 = lista com saldo; quem tem a antiga busca de novo. */
+      await mandarSaldos().catch(() => { /* fica na fila */ });
       const info = infoLista(), mesmo = info.url === cfg.url && info.formato === 2;
-      const r = await chamar('lista', { versao: mesmo ? info.versao : '' });
+      const r = await chamar('lista', { versao: mesmo ? info.versao : '', saldoVisto: mesmo ? info.saldoVisto || 0 : 0 });
       gravarInfo({ url: cfg.url });
       if (!r.versao) return;
       if (r.origem === idAparelho()) {
         gravarInfo({ quando: r.quando || '', origem: true, recontagens: r.recontagens || {} });
         avisos();
+        /* Saldo que outra pessoa enviou entra aqui também, antes de o computador reenviar a lista. */
+        if (r.saldo && r.saldo.itens.length && !digitando()) {
+          const mudou = C.aplicarSaldo(estado, r.saldo.itens);
+          gravarInfo({ saldoVisto: r.saldo.seq });
+          if (mudou) { salvar(); tudo(); salvar(); }
+        }
         if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) await enviarLista(true);
         return;
       }
@@ -1042,7 +1122,7 @@
       if (digitando()) return;
       gravarInfo({ quando: r.quando || '' });
       let mudou = false;
-      if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1 }); mudou = true; }
+      if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || {};
       for (const nome in agoraPedidos) {
@@ -1161,7 +1241,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    empresas: () => estado.empresas, chamar, souAdmin, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
+    empresas: () => estado.empresas, chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
   const fechar = () => $('dMenu').close();
@@ -1188,6 +1268,8 @@
 
   /* Listas: a pessoa escolhe em qual setor ou empresa mexer, sem precisar abri-lo antes. */
   const zerarSetor = s => { if (estado.motivos) for (const i of s.itens) delete estado.motivos[i.id]; s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
+  const avisoZerar = () => enviaSaldo() ? ' O saldo também sai dos outros aparelhos.' : '';
+  const zerarEnviando = setores => { comSaldo(() => setores.forEach(zerarSetor))(); };
   const itensDe = n => n + (n === 1 ? ' item' : ' itens');
   const renomear = (alvo, msg) => { const n = pedir(msg, alvo.nome); if (n) alvo.nome = n; return !!n; };
   const TELAS = {
@@ -1217,14 +1299,14 @@
     },
     nova: {
       titulo: () => 'Nova conferência', porEmpresa: true, txt: 'Escolha o grupo. Zera contagens, saldo e observações dele em todos os setores; os itens ficam.',
-      linhas: () => emp().setores.map(s => [s.nome, [['Zerar', () => { if (!confirm('Zerar contagens, saldo e observações de “' + s.nome + '”?')) return false; zerarSetor(s); return true; }, 'x']]])
+      linhas: () => emp().setores.map(s => [s.nome, [['Zerar', () => { if (!confirm('Zerar contagens, saldo e observações de “' + s.nome + '”?' + avisoZerar())) return false; zerarEnviando([s]); return true; }, 'x']]])
     },
     zerar: {
       titulo: () => 'Zerar saldos', txt: 'Escolha a empresa. Zera saldos, contagens e observações de todas as famílias dela. Um backup é baixado antes.',
       linhas: () => estado.empresas.map(e => [e.nome, [['Zerar saldos', () => {
-        if (!confirm('Zerar saldos, contagens e observações de TODAS as famílias de “' + e.nome + '”?')) return false;
+        if (!confirm('Zerar saldos, contagens e observações de TODAS as famílias de “' + e.nome + '”?' + avisoZerar())) return false;
         baixar('backup_antes_de_zerar_' + hoje() + '.json', C.backup(estado), 'application/json');
-        e.setores.forEach(zerarSetor); $('filtro').value = ''; return true; }, 'x']]])
+        zerarEnviando(e.setores); $('filtro').value = ''; return true; }, 'x']]])
     }
   };
   let tela = '';
@@ -1412,7 +1494,7 @@
     let novo;
     try { novo = C.lerBackup(await f.text()); } catch (e) { return alert('Arquivo de backup inválido.'); }
     if (!confirm('Substituir TODOS os dados deste tablet pelo backup?')) return;
-    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'usuario']) novo[k] = estado[k];
+    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario']) novo[k] = estado[k];
     estado = novo; bloqueado = false; aviso(''); converter(); mudou();
   };
 

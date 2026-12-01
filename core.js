@@ -529,7 +529,7 @@
   }
 
   /* Arquivo para levar os usuários (com senhas embaralhadas) a outro aparelho. */
-  const CHAVES_USU = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida'];
+  const CHAVES_USU = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes'];
   function arquivoUsuarios(estado) {
     const o = { app: 'conferencia-estoque', tipo: 'usuarios' };
     for (const k of CHAVES_USU) if (estado[k] !== undefined) o[k] = estado[k];
@@ -679,7 +679,7 @@
     return mudou;
   }
 
-  const CHAVES_PRIVADAS = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'usuario'];
+  const CHAVES_PRIVADAS = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario'];
   function backupSemPins(estado) {
     const o = Object.assign({}, estado);
     for (const k of CHAVES_PRIVADAS) delete o[k];
@@ -780,6 +780,52 @@
     return copia;
   }
 
+  /* O que o administrador libera para cada usuário (contar é de todos; o administrador tem tudo). */
+  const PERMISSOES = [['importar', 'Importar saldo'], ['enviar', 'Enviar saldo aos aparelhos'], ['conferir', 'Conferir contagens'],
+    ['recontagem', 'Pedir recontagem'], ['tratamento', 'Tratamento'], ['inventario', 'Nova conferência e zerar saldos'], ['restaurar', 'Restaurar backup']];
+  /* Quem ainda não teve as marcas definidas continua com isto. */
+  const PADRAO = ['importar', 'conferir', 'recontagem'];
+  function permitido(estado, usuario, p) {
+    if (!estado.admin || usuario === estado.admin) return true;
+    const marcas = (estado.permissoes || {})[usuario];
+    /* "consulta" = abrir o Tratamento: sem marcas definidas, só consulta e observação. */
+    if (p === 'consulta') return !marcas || marcas.includes('tratamento');
+    return (marcas || PADRAO).includes(p);
+  }
+
+  /* Saldo enviado por quem não é a origem da lista: vai só o saldo, item por item. */
+  const chaveSaldo = x => [norm(x.e), norm(x.s), x.cat || '', chaveCod(x.cod), norm(x.nome)].join('|');
+  function fotoSaldo(estado) {
+    const m = new Map();
+    for (const e of estado.empresas) for (const s of e.setores) for (const i of s.itens) {
+      const x = { e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome, sys: s.sys[i.id] === undefined ? null : s.sys[i.id] };
+      m.set(chaveSaldo(x), x);
+    }
+    return m;
+  }
+  /* O que mudou, mais o que veio na importação (mesmo que o número seja o mesmo daqui). */
+  function mudancasSaldo(antes, depois, vindos) {
+    const r = [];
+    for (const [k, x] of depois) {
+      const a = antes.get(k);
+      if ((vindos && vindos.has(k)) || (a ? a.sys !== x.sys : x.sys !== null)) r.push(x);
+    }
+    return r;
+  }
+  function aplicarSaldo(estado, entradas) {
+    let mudou = false;
+    for (const x of entradas || []) {
+      const e = estado.empresas.find(v => norm(v.nome) === norm(x.e)), s = e && e.setores.find(v => norm(v.nome) === norm(x.s));
+      if (!s) continue;
+      const cod = chaveCod(x.cod), doCat = s.itens.filter(i => (i.cat || '') === (x.cat || ''));
+      const i = doCat.find(v => chaveCod(v.cod) === cod && norm(v.nome) === norm(x.nome)) || (cod ? doCat.find(v => chaveCod(v.cod) === cod) : null);
+      if (!i) continue;
+      if (Number.isFinite(x.sys)) { if (s.sys[i.id] !== x.sys) { s.sys[i.id] = x.sys; mudou = true; } }
+      else if (s.sys[i.id] !== undefined) { delete s.sys[i.id]; mudou = true; }
+    }
+    return mudou;
+  }
+
   /* Link de conexão (endereço do script + chave, depois do "#"). */
   const enderecoValido = u => /^(https:\/\/script\.google\.com\/.+\/exec|http:\/\/localhost[:/].*)$/.test(u);
   function linkConexao(base, cfg) {
@@ -805,6 +851,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

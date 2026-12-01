@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [56, '01/12/2026', 'Usuários → Alterar: o administrador marca o que cada pessoa acessa. Quem é liberado envia o saldo do sistema aos outros aparelhos.'],
   [55, '01/12/2026', 'O saldo novo volta a chegar mesmo com o cursor parado num campo; o horário do saldo só muda quando ele é aplicado.'],
   [54, '30/11/2026', 'O OK do teclado grava e continua no mesmo campo, em todos os setores. No Bar da piscina, cada grupo mostra só os pontos que usa e Porções saiu.'],
   [53, '30/11/2026', 'Bar da piscina: cada ponto soma o que for digitado, com a conta para apagar um erro; a diferença aparece já no primeiro número. Saiu o aviso de contagem enviada por outro aparelho.'],
