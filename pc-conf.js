@@ -1,0 +1,428 @@
+/* Telas do computador ligadas às conferências: Início, Informar saldo e Requisição. */
+(function () {
+  'use strict';
+  const A = window.App, C = window.Core, K = window.Comparar, Q = window.Conf, P = window.PC;
+  const { el, botao, filtro } = P;
+  const $ = id => document.getElementById(id);
+  const dataBR = d => d ? d.split('-').reverse().join('/') : '';
+  const curta = d => dataBR(d).slice(0, 5);
+  const nomeArq = () => C.nomeArq(A.emp().nome);
+  const pode = () => A.identificado() && A.pode('conferir');
+  const liberado = id => !$(id).hidden && !$(id).closest('section').hidden;
+
+  /* ---------- dados do Google ---------- */
+  const dados = { conferencias: null, contagens: {}, erro: '', quando: 0, quem: '' };
+  let buscando = null;
+  const recusa = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
+  async function contagensDe(conf, forcar) {
+    const lidas = [];
+    for (const d of Q.dias(conf.data, A.hoje())) {
+      const k = conf.empresa + '|' + d, guardada = dados.contagens[k];
+      if (!guardada || forcar || d === A.hoje() && Date.now() - guardada.quando > 20000) {
+        const r = await A.chamar('contagens', { auth: A.auth(), empresa: conf.empresa, data: d });
+        dados.contagens[k] = { quando: Date.now(), l: r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean) };
+      }
+      lidas.push(...dados.contagens[k].l);
+    }
+    return lidas;
+  }
+  const contagensGuardadas = conf => Q.dias(conf.data, A.hoje()).flatMap(d => (dados.contagens[conf.empresa + '|' + d] || { l: [] }).l);
+  function carregar(forcar) {
+    if (buscando || !A.servidor() || !A.identificado()) return buscando;
+    const quem = A.usuario() + '|' + nomeArq();
+    if (!forcar && dados.quem === quem && Date.now() - dados.quando < 20000) return null;
+    dados.quem = quem; dados.quando = Date.now();
+    buscando = (async () => {
+      try {
+        const r = await A.chamar('conferencias', { auth: A.auth() });
+        dados.conferencias = r.conferencias; dados.erro = '';
+        const empresa = nomeArq();
+        for (const c of r.conferencias.filter(c => c.empresa === empresa && c.enviada && !c.concluida)) await contagensDe(c, forcar);
+      } catch (e) { dados.erro = recusa(e); }
+    })().finally(() => { buscando = null; P.depois(); });
+    return buscando;
+  }
+  const daEmpresa = () => (dados.conferencias || []).filter(c => c.empresa === nomeArq());
+  const abertas = () => daEmpresa().filter(c => !c.concluida);
+  const pedidoDe = c => (A.infoLista().recontagens || {})[c.empresa] || null;
+
+  function temSaldo(c) {
+    const e = A.emp(), quando = A.saldoEm()[[e.id, c.local, c.grupo].join('|')];
+    const desde = [c.data, String(c.quando || '').slice(0, 10) || c.data].sort()[0];
+    return !!quando && quando >= desde && Q.itens(e, c.local, c.grupo).some(x => x.s.sys[x.it.id] !== undefined);
+  }
+
+  function cabeca(titulo, ...nos) {
+    const topo = el('div', 'topoPc');
+    topo.append(el('h1', '', titulo), ...nos);
+    return topo;
+  }
+  const empresaFiltro = mudar => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), A.emp().id, v => { if (mudar) mudar(); A.irPara(v, A.loc()); });
+  function tabela(cabecalho, linhas) {
+    const t = el('table'), h = el('tr');
+    for (const c of cabecalho) h.append(el('th', typeof c === 'object' ? c.cls : '', typeof c === 'object' ? c.t : c));
+    t.append(h, ...linhas);
+    return t;
+  }
+  const celula = (tr, conteudo, cls) => { const td = el('td', cls || ''); if (conteudo instanceof Node) td.append(conteudo); else td.textContent = conteudo === undefined || conteudo === null ? '' : String(conteudo); tr.append(td); return td; };
+  const semServidor = raiz => raiz.append(el('p', 'nota', 'Este computador ainda não está conectado ao Google.'), botao('Conectar ao Google', () => $('mServ').click(), 'botao p'));
+
+  /* ---------- Início ---------- */
+  let dia = '', avisoInicio = '';
+  function situacao(c) {
+    const e = A.emp(), ver = '' + c.id;
+    const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'liga');
+    if (c.concluida) return { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
+    if (!c.enviada) {
+      return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'liga') }
+        : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'liga') };
+    }
+    const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
+    if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
+    if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
+    return { texto: 'No celular', cls: '', acao: null, r };
+  }
+  function ultima(c) {
+    const antes = daEmpresa().filter(x => x.concluida && x.id !== c.id && x.local === c.local && x.grupo === c.grupo)
+      .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id)[0];
+    return antes ? curta(antes.data) + ' · ' + antes.diferencas + (antes.diferencas === 1 ? ' diferença' : ' diferenças') : '—';
+  }
+  const doDia = () => daEmpresa().filter(c => c.data === dia || !c.concluida && c.data < dia && dia === A.hoje()).sort((a, b) => b.id - a.id);
+
+  async function enviar(botaoEnviar) {
+    const novas = doDia().filter(c => !c.concluida && !c.enviada);
+    if (!novas.length && !confirm('Não há conferência nova nesta lista. Enviar só o saldo aos aparelhos?')) return;
+    const semSaldo = novas.filter(c => !temSaldo(c));
+    if (semSaldo.length && !confirm(semSaldo.map(c => Q.idTxt(c.id)).join(', ') + (semSaldo.length === 1 ? ' está' : ' estão') + ' sem saldo informado. Enviar mesmo assim?')) return;
+    botaoEnviar.disabled = true; avisoInicio = '';
+    try {
+      await A.sincronizar();
+      let saldoFoi = false;
+      if (A.podeEnviar() && A.infoLista().origem !== false) saldoFoi = (await A.enviarLista(A.infoLista().origem === true)).assumida;
+      if (!saldoFoi) saldoFoi = !!(await A.mandarSaldos());
+      if (novas.length) dados.conferencias = (await A.chamar('enviarConferencias', { auth: A.auth(), ids: novas.map(c => c.id) })).conferencias;
+      avisoInicio = (novas.length ? novas.length + (novas.length === 1 ? ' conferência enviada.' : ' conferências enviadas.') : '') +
+        (saldoFoi ? ' Saldo enviado.' : ' O saldo deste computador não mudou os aparelhos.');
+    } catch (e) { avisoInicio = 'Não foi possível enviar. ' + recusa(e); }
+    P.pintar();
+  }
+
+  P.telas.inicio = raiz => {
+    if (!dia) dia = A.hoje();
+    const data = el('input'); data.type = 'date'; data.value = dia;
+    data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };
+    const rotulo = el('label', 'filtro', 'Data'); rotulo.append(data);
+    const topo = cabeca(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }));
+    raiz.replaceChildren(topo);
+    if (!A.servidor()) { semServidor(raiz); return rodape(raiz); }
+    if (pode()) {
+      const bEnviar = botao('Enviar para o celular', () => enviar(bEnviar), 'botao');
+      bEnviar.id = 'pcEnviar'; bEnviar.classList.add('fim');
+      const bNova = botao('Nova conferência', nova, 'botao p'); bNova.id = 'pcNova';
+      topo.append(bEnviar, bNova);
+    }
+    carregar();
+    if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
+    if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
+    const caixa = el('div', 'caixa rolar'), lista = doDia(), e = A.emp();
+    if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
+    else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));
+    else {
+      caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
+        const tr = el('tr'), s = situacao(c);
+        celula(tr, Q.idTxt(c.id), 'id');
+        celula(tr, c.local); celula(tr, Q.nomeGrupo(e, c.grupo)); celula(tr, curta(c.data));
+        celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
+        celula(tr, Q.itens(e, c.local, c.grupo).length, 'n');
+        celula(tr, ultima(c));
+        celula(tr, el('span', 'sit ' + s.cls, s.texto));
+        const td = celula(tr, '', 'acoes');
+        if (s.acao) td.append(s.acao);
+        if (!c.concluida && pode()) td.append(botao('Excluir', () => excluir(c), 'liga'));
+        return tr;
+      })));
+    }
+    raiz.append(caixa);
+    rodape(raiz);
+  };
+  function rodape(raiz) {
+    const links = el('div', 'links');
+    links.append(botao('Contar neste computador', () => P.ir('contar'), 'liga'));
+    if (liberado('bExcel')) links.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'liga'));
+    if (A.identificado() && A.pode('importar')) links.append(botao('Informar saldo', () => abrirSaldo(), 'liga'));
+    raiz.append(links);
+  }
+  async function excluir(c) {
+    if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
+    try { dados.conferencias = (await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias; }
+    catch (e) { avisoInicio = recusa(e); }
+    P.pintar();
+  }
+
+  /* ---------- Nova conferência ---------- */
+  const opcoes = (id, lista, valor) => {
+    $(id).replaceChildren(...lista.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    $(id).value = valor;
+  };
+  function gruposDaNova() {
+    const e = A.empresas().find(x => x.id === $('nEmp').value), local = $('nLoc').value, lista = Q.gruposDoLocal(e, local);
+    const nos = [el('legend', '', 'Grupos')];
+    if (lista.length > 1) {
+      const todos = el('label'), c = el('input'); c.type = 'checkbox'; c.id = 'nTodos';
+      c.onchange = () => $('nGrupos').querySelectorAll('input[data-g]').forEach(x => { x.checked = c.checked; });
+      todos.append(c, el('strong', '', 'Todos')); nos.push(todos);
+    }
+    for (const g of lista) {
+      const l = el('label'), c = el('input'); c.type = 'checkbox'; c.dataset.g = g;
+      l.append(c, el('span', '', Q.nomeGrupo(e, g) + ' (' + Q.itens(e, local, g).length + ')')); nos.push(l);
+    }
+    if (!lista.length) nos.push(el('p', '', 'Este setor não tem itens.'));
+    $('nGrupos').replaceChildren(...nos);
+  }
+  function locaisDaNova(local) {
+    const e = A.empresas().find(x => x.id === $('nEmp').value), lista = C.locaisDe(e);
+    opcoes('nLoc', lista.map(x => [x, x]), lista.includes(local) ? local : lista[0]);
+    gruposDaNova();
+  }
+  function nova() {
+    opcoes('nEmp', A.empresas().map(x => [x.id, x.nome]), A.emp().id);
+    locaisDaNova(A.loc());
+    opcoes('nResp', [['', 'Quem contar'], ...(A.estado().usuarios || []).map(n => [n, n])], '');
+    $('nData').value = dia || A.hoje(); $('nMsg').textContent = ''; $('nOk').disabled = false;
+    $('dNova').showModal();
+  }
+  $('nEmp').onchange = () => locaisDaNova($('nLoc').value);
+  $('nLoc').onchange = gruposDaNova;
+  $('nForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const e = A.empresas().find(x => x.id === $('nEmp').value), local = $('nLoc').value;
+    const grupos = [...$('nGrupos').querySelectorAll('input[data-g]:checked')].map(x => x.dataset.g);
+    if (!grupos.length) { $('nMsg').textContent = 'Marque pelo menos um grupo.'; return; }
+    $('nOk').disabled = true; $('nMsg').textContent = 'Criando…';
+    try {
+      const r = await A.chamar('criarConferencia', { auth: A.auth(), empresa: C.nomeArq(e.nome), local, grupos, data: $('nData').value, responsavel: $('nResp').value });
+      dados.conferencias = r.conferencias; dia = $('nData').value; avisoInicio = '';
+      $('dNova').close();
+      if (e.id !== A.emp().id) A.irPara(e.id, local);
+      P.pintar();
+    } catch (x) { $('nMsg').textContent = x.semRede ? 'Sem internet não dá para criar: o ID vem do Google.' : recusa(x); $('nOk').disabled = false; }
+  };
+
+  /* ---------- Informar saldo ---------- */
+  const sal = { id: '', texto: '', mostrar: 'todos' };
+  function abrirSaldo(c) {
+    sal.id = c ? String(c.id) : '';
+    if (c) A.irPara(A.emp().id, c.local);
+    P.ir('saldo');
+  }
+  const SITUACAO = { pronto: '✓ Pronto', novo: 'Item novo', outro: 'É de outro setor', invalido: 'Sem quantidade', repetido: 'Código repetido' };
+  P.telas.saldo = raiz => {
+    carregar();
+    const e = A.emp(), local = A.loc();
+    const alvo = abertas().find(c => String(c.id) === sal.id);
+    if (sal.id && dados.conferencias && !alvo) sal.id = '';
+    const volta = botao('‹ Conferências', () => P.ir('inicio'), 'liga volta');
+    const bGravar = botao('Gravar saldo', null, 'botao p'); bGravar.id = 'pcGravar'; bGravar.classList.add('fim');
+    const topo = cabeca('Informar saldo',
+      filtro('ID', [['', 'Todas as abertas'], ...abertas().map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo)])], sal.id, v => {
+        sal.id = v; const c = abertas().find(x => String(x.id) === v); if (c) A.irPara(e.id, c.local); P.pintar();
+      }),
+      empresaFiltro(() => { sal.id = ''; dados.quando = 0; }),
+      filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { sal.id = ''; A.irPara(e.id, v); }),
+      filtro('Mostrar', [['todos', 'Todas as linhas'], ['pronto', 'Só prontas'], ['fora', 'Só as que não entram']], sal.mostrar, v => { sal.mostrar = v; P.pintar(); }),
+      bGravar);
+    const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
+    function linhasColadas() {
+      const l = Q.lerSaldo(e, local, sal.texto);
+      return alvo ? l.filter(x => !x.s || C.grupoDe(x.s.nome) === alvo.grupo) : l;
+    }
+    function desenhar() {
+      if (!sal.texto.trim()) {
+        const t = el('textarea'); t.id = 'pcColar'; t.placeholder = 'Copie as linhas no OMIE e cole aqui (Ctrl+V)'; t.setAttribute('aria-label', 'Linhas copiadas do OMIE');
+        t.oninput = () => { if (t.value.trim()) { sal.texto = t.value; desenhar(); } };
+        faixa.replaceChildren(t);
+        bGravar.disabled = true;
+        return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e quantidade) ou as linhas copiadas do OMIE.'));
+      }
+      const todas = linhasColadas(), prontas = todas.filter(x => x.estado === 'pronto');
+      const n = Q.lerSaldo(e, local, sal.texto).length;
+      faixa.replaceChildren(el('span', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do OMIE · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas')),
+        botao('Limpar', () => { sal.texto = ''; desenhar(); }, 'liga'));
+      bGravar.disabled = !prontas.length || !A.pode('importar');
+      const ver = todas.filter(x => sal.mostrar === 'todos' || (sal.mostrar === 'pronto') === (x.estado === 'pronto'));
+      const nos = [tabela(['Cód.', 'Produto', 'Unid.', { t: 'Saldo', cls: 'n' }, 'Vai para', 'Situação'], ver.map(x => {
+        const tr = el('tr'), grupo = x.s ? C.grupoDe(x.s.nome) : '';
+        const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
+        celula(tr, x.cod); celula(tr, x.nome); celula(tr, x.un);
+        celula(tr, x.q === null ? '' : C.fmt(x.q), 'n');
+        celula(tr, !x.s ? '' : (c ? Q.idTxt(c.id) + ' ' : '') + x.s.nome);
+        celula(tr, el('span', 'sit ' + (x.estado === 'pronto' ? 'ok' : 'falta'), x.estado === 'outro' ? 'É do setor ' + x.local : SITUACAO[x.estado]));
+        return tr;
+      }))];
+      if (todas.some(x => x.estado === 'novo')) nos.push(el('p', 'nota', 'Item novo não entra: cadastre em Cadastros ou importe o Excel do sistema.'));
+      if (prontas.length) nos.push(el('p', 'nota', 'Gravar substitui o saldo anterior dos grupos que aparecem acima, neste setor.'));
+      caixa.replaceChildren(...nos);
+    }
+    bGravar.onclick = () => {
+      const prontas = linhasColadas().filter(x => x.estado === 'pronto');
+      if (!prontas.length) return;
+      A.gravarSaldo(e.id, local, [...new Set(prontas.map(x => x.s.id))], sal.texto);
+      avisoInicio = 'Saldo gravado em ' + prontas.length + (prontas.length === 1 ? ' item.' : ' itens.') + ' Toque em Enviar para o celular.';
+      sal.texto = ''; sal.id = '';
+      P.ir('inicio');
+    };
+    desenhar();
+    raiz.replaceChildren(volta, topo, faixa, caixa);
+  };
+  /* Ctrl+V fora de um campo também vale. */
+  addEventListener('paste', ev => {
+    if (!P.desk() || P.pagina() !== 'saldo' || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || document.querySelector('dialog[open]')) return;
+    const t = ev.clipboardData && ev.clipboardData.getData('text');
+    if (t && t.trim()) { ev.preventDefault(); sal.texto = t; P.pintar(); }
+  });
+
+  /* ---------- Requisição ---------- */
+  const req = { id: '', grupo: '', mostrar: 'todos' };
+  const ideais = { empresa: '', v: null, erro: '', pendentes: {}, estado: '' };
+  const extras = { chave: '', marcas: {}, pronto: false };
+  async function carregarIdeais() {
+    const empresa = nomeArq();
+    if (ideais.empresa === empresa) return;
+    Object.assign(ideais, { empresa, v: null, erro: '', pendentes: {}, estado: '' });
+    try { ideais.v = (await A.chamar('ideais', { auth: A.auth(), empresa })).ideais; }
+    catch (e) { ideais.erro = recusa(e); }
+    P.depois();
+  }
+  let gravando = Promise.resolve();
+  function gravarIdeais(avisar) {
+    const empresa = ideais.empresa;
+    gravando = gravando.then(async () => {
+      const itens = Object.assign({}, ideais.pendentes);
+      if (!Object.keys(itens).length) return;
+      avisar('Salvando…');
+      try {
+        await A.chamar('salvarIdeais', { auth: A.auth(), empresa, itens });
+        for (const k in itens) if (ideais.pendentes[k] === itens[k]) delete ideais.pendentes[k];
+        avisar('Ideal salvo.');
+      } catch (e) { avisar('O ideal NÃO foi salvo. ' + recusa(e)); }
+    });
+  }
+  /* A conferência de cada grupo: a do ID escolhido ou a última já enviada. */
+  const enviadas = local => daEmpresa().filter(c => c.local === local && (c.enviada || c.concluida)).sort((a, b) => b.id - a.id);
+  async function carregarContados(confs) {
+    const chave = confs.map(c => c.id).join(',') + '|' + nomeArq();
+    if (extras.chave === chave && Date.now() - extras.quando < 20000) return;
+    Object.assign(extras, { chave, quando: Date.now(), pronto: extras.chave === chave && extras.pronto });
+    try {
+      const marcas = {};
+      for (const c of confs) {
+        await contagensDe(c);
+        try { Object.assign(marcas, (await A.chamar('marcacoes', { auth: A.auth(), empresa: c.empresa, data: c.data })).marcas); } catch (e) { /* sem observações: segue */ }
+      }
+      Object.assign(extras, { marcas, pronto: true });
+    } catch (e) { dados.erro = recusa(e); }
+    P.depois();
+  }
+
+  P.telas.req = raiz => {
+    const e = A.emp(), local = A.loc();
+    const topo = cabeca('Requisição');
+    raiz.replaceChildren(topo);
+    if (!A.servidor()) { topo.append(empresaFiltro()); return semServidor(raiz); }
+    carregar(); carregarIdeais();
+    const escolhida = daEmpresa().find(c => String(c.id) === req.id && c.local === local);
+    if (!escolhida) req.id = '';
+    const grupos = Q.gruposDoLocal(e, local);
+    if (escolhida) req.grupo = escolhida.grupo;
+    if (req.grupo && !grupos.includes(req.grupo)) req.grupo = '';
+    const verGrupos = req.grupo ? [req.grupo] : grupos;
+    const confs = escolhida ? [escolhida] : verGrupos.map(g => enviadas(local).find(c => c.grupo === g)).filter(Boolean);
+    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar'; bCopiar.classList.add('fim');
+    topo.append(
+      filtro('ID', [['', 'Última de cada grupo'], ...daEmpresa().filter(c => c.enviada || c.concluida).sort((a, b) => b.id - a.id)
+        .map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo) + ' ' + curta(c.data)])], req.id, v => {
+        const c = daEmpresa().find(x => String(x.id) === v);
+        req.id = v; if (!v) req.grupo = '';
+        if (c && c.local !== local) A.irPara(e.id, c.local); else P.pintar();
+      }),
+      empresaFiltro(() => { req.id = ''; req.grupo = ''; dados.quando = 0; }),
+      filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { req.id = ''; req.grupo = ''; A.irPara(e.id, v); }),
+      filtro('Grupo', [['', 'Todos'], ...grupos.map(g => [g, Q.nomeGrupo(e, g)])], req.grupo, v => { req.grupo = v; req.id = ''; P.pintar(); }),
+      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }),
+      bCopiar);
+    if (dados.erro || ideais.erro) raiz.append(el('p', 'nota', dados.erro || ideais.erro));
+    if (!dados.conferencias || !ideais.v) return raiz.append(el('p', 'nota', dados.erro || ideais.erro ? 'Nada para mostrar.' : 'Buscando…'));
+    if (confs.length) carregarContados(confs);
+
+    const contados = new Map();
+    for (const c of confs) {
+      const r = K.aplicarMarcas(Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c)), extras.marcas);
+      for (const l of r.linhas) if (l.fisico !== null && K.etapa(l) !== 'recontagem') contados.set(l.chave, l.fisico);
+    }
+    const linhas = verGrupos.flatMap(g => Q.itens(e, local, g)).map(x => {
+      const k = K.chave(x.it);
+      return { k, it: x.it, contado: contados.has(k) ? contados.get(k) : null };
+    }).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
+    const pedirDe = l => Q.requisitar(ideais.v[l.k], l.contado);
+    const aPedir = () => linhas.filter(l => pedirDe(l) > 0);
+
+    const resumo = el('strong'), salvo = el('span', 'nota');
+    salvo.setAttribute('role', 'status'); resumo.id = 'pcResumo';
+    const avisar = t => { salvo.textContent = t; };
+    const contar = () => {
+      const n = aPedir().length;
+      resumo.textContent = 'A requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
+      bCopiar.disabled = !n;
+    };
+    bCopiar.onclick = async () => {
+      const texto = aPedir().map(l => l.it.nome + '  ' + C.fmt(pedirDe(l))).join('\n');
+      try { await navigator.clipboard.writeText(texto); avisar('Lista copiada (' + aPedir().length + ').'); }
+      catch (x) { prompt('Copie a lista:', texto); }
+    };
+    const lote = el('div', 'lote');
+    lote.append(resumo, el('span', 'nota', confs.length ? 'Contagem: ' + confs.map(c => Q.idTxt(c.id)).join(', ') + (extras.pronto ? '' : ' (buscando…)') : 'Nenhuma conferência enviada neste setor.'), salvo);
+
+    const ver = linhas.filter(l => req.mostrar === 'todos' || pedirDe(l) > 0);
+    const t = el('table'), h1 = el('tr'), h2 = el('tr');
+    const th = (texto, cls, linhasTh, colunas) => { const c = el('th', cls || '', texto); if (linhasTh) c.rowSpan = linhasTh; if (colunas) c.colSpan = colunas; return c; };
+    h1.append(th('Cód.', '', 2), th('Produto', '', 2), th('Ideal', 'c', 0, 3), th('Contado', 'n', 2), th('Requisitar', 'n', 2));
+    h2.append(th('Restaurante', 'n'), th('Bar da Piscina', 'n'), th('Bar Molhado', 'n'));
+    t.append(h1, h2);
+    for (const l of ver) {
+      const tr = el('tr');
+      celula(tr, l.it.cod); celula(tr, l.it.nome);
+      const campos = ['Restaurante', 'Bar da Piscina', 'Bar Molhado'].map((ponto, i) => {
+        const c = el('input', 'ideal'), v = (ideais.v[l.k] || [])[i];
+        c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
+        c.disabled = !pode(); c.setAttribute('aria-label', 'Ideal ' + ponto + ': ' + l.it.nome);
+        celula(tr, c, 'n');
+        return c;
+      });
+      celula(tr, l.contado === null ? '—' : C.fmt(l.contado), 'n');
+      const pedirTd = celula(tr, '', 'n pedir');
+      const mostrarPedir = () => { const q = pedirDe(l); pedirTd.textContent = q === null ? '' : C.fmt(q); };
+      campos.forEach(c => {
+        c.onchange = () => {
+          const novos = campos.map(x => { if (!x.value.trim()) return null; const n = C.numsContagem(x.value); return n ? C.arred(n.reduce((a, b) => a + b, 0)) : undefined; });
+          if (novos.includes(undefined)) { avisar('Digite só números no ideal.'); return; }
+          const vazio = novos.every(n => n === null);
+          if (vazio) delete ideais.v[l.k]; else ideais.v[l.k] = novos;
+          ideais.pendentes[l.k] = vazio ? null : novos;
+          mostrarPedir(); contar(); gravarIdeais(avisar);
+        };
+      });
+      mostrarPedir();
+      t.append(tr);
+    }
+    const caixa = el('div', 'caixa rolar');
+    caixa.append(lote, ver.length ? t : el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha o ideal em “Todos os itens”.' : 'Nenhum item neste setor.'));
+    raiz.append(caixa);
+    contar();
+  };
+
+  /* A tela Início se atualiza sozinha enquanto está aberta. */
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && P.desk() && P.pagina() === 'inicio' && !document.querySelector('dialog[open]') && A.identificado()) carregar(true);
+  }, 30000);
+  P.pintar();
+})();

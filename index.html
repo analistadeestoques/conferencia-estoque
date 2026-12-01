@@ -28,7 +28,7 @@ header select{flex:1;min-width:150px;width:0}
 #uNome,.pin{width:100%;margin-bottom:8px}
 .ver{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ver input{min-height:0;width:20px;height:20px}
 #uForm [hidden]{display:none}
-#uErro,#aMsg,#sMsg,#fMsg{color:var(--falta);font-weight:600}
+#uErro,#aMsg,#sMsg,#fMsg,#nMsg{color:var(--falta);font-weight:600}
 .usu,.prod{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd)}
 .usu:last-child,.prod:last-child{border-bottom:0}
 .usu span,.prod span{flex:1;min-width:160px;font-weight:600;overflow-wrap:anywhere}
@@ -88,6 +88,10 @@ footer:not(:has(button:not([hidden]))){display:none}
 .mot{display:flex;gap:8px;margin-bottom:8px}.mot button{flex:1;text-align:left}.mot input{width:6.5em}
 #motResto{font-weight:700}#motResto.erro{color:var(--tx-falta)}
 .soCel,#onde,#bLupa,#pLocal,#prog,#faixa{display:none}
+button.rec{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
+button.rec span{min-width:0}button.rec b,button.rec strong,button.rec small{display:block;overflow-wrap:anywhere}button.rec b{color:#005a8c}button.rec small{font-weight:400;color:var(--mut)}
+button.rec em{flex:none;font-style:normal;font-size:13px;font-weight:700;color:#005a8c;background:#e3f0f8;border-radius:99px;padding:4px 10px}
+button.rec em.recontar{background:#fbeadf;color:#a34700}button.rec em.enviada{background:var(--bg);color:var(--mut)}
 /* Celular: topo compacto, que se recolhe numa faixa. */
 @media (max-width:720px){
 body header{position:sticky;top:0;padding:10px}
@@ -109,6 +113,7 @@ header #menuF #abas button{border:1px solid var(--bd);text-align:center;font-siz
 header #menuF #abas button.p{background:var(--ac);border-color:var(--ac);color:#fff}header #menuF #abas button.p::after{content:none}
 header #menuF #bFim{margin-top:10px}
 #pLocal:not([hidden]){display:block;background:var(--card);color:var(--tx);border-radius:10px;padding:10px;margin-bottom:8px}
+#pLocal button.recAbrir{width:100%;margin-bottom:4px;color:#005a8c}
 #pLocal h5{margin:10px 0 4px;font-size:12px;font-weight:400;color:var(--mut)}#pLocal h5:first-child{margin-top:0}
 #pLocal div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #pLocal button{font-size:14px;min-height:44px;padding:4px 6px;overflow-wrap:anywhere}
@@ -291,7 +296,22 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc h1{font-size:24px;margin:0}
 #pc .topoPc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 #pc .topoPc h1{flex-basis:100%}
-#pc th:first-child,#pc td:first-child{width:44px}
+#pc table.marca th:first-child,#pc table.marca td:first-child{width:44px}
+#pc .rolar{overflow-x:auto}
+#pc td.n,#pc th.n{text-align:right;white-space:nowrap}
+#pc th.c{text-align:center}
+#pc td.acoes{white-space:nowrap;text-align:right}#pc td.acoes>*{margin-left:12px}
+#pc .id{font-weight:700;color:#005a8c;white-space:nowrap}
+#pc .sit{font-weight:600;white-space:nowrap}#pc .sit.falta{color:var(--tx-falta)}#pc .sit.ok{color:var(--tx-ok)}#pc .sit.pronto{color:#005a8c}
+#pc .topoPc label.filtro input[type=date]{background:#f0f2f5;border-color:transparent;font-weight:600}
+#pc .topoPc .fim{margin-left:auto}
+#pc .volta{margin-bottom:6px}
+#pc .faixa{border:1px dashed #005a8c;border-radius:12px;background:#f7f9fb;padding:10px 14px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#pc .faixa textarea{width:100%;height:46px;min-height:46px;border:0;background:none;resize:none;padding:10px 0}
+#pc input.ideal{width:76px;min-height:36px;padding:4px 8px;text-align:right;border-radius:8px}
+#pc td.pedir{font-weight:700}
+#dNova label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#dNova select,#dNova input[type=date]{display:block;width:100%;font-weight:400}
+#dNova fieldset{border:1px solid var(--bd);border-radius:10px;margin:0 0 8px;max-height:34vh;overflow:auto}#dNova fieldset label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;min-height:36px}#dNova fieldset input{width:20px;height:20px;min-height:0}
 #pc label.filtro{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mut)}
 #pc label.filtro select{background:#f0f2f5;border-color:transparent;font-weight:600;color:var(--tx)}
 #pc .botao{border-radius:23px;min-height:44px;padding:8px 18px}
@@ -319,9 +339,10 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 <body>
 <nav id="lado" aria-label="Principal">
   <b>Conferência de Estoque</b>
-  <button type="button" data-secao="" aria-current="page">Início</button>
+  <button type="button" data-secao="inicio" aria-current="page">Início</button>
   <button type="button" data-secao="cad">Cadastros</button>
   <button type="button" data-secao="conf">Conferência</button>
+  <button type="button" data-secao="req">Requisição</button>
   <button type="button" data-secao="config">Configurações</button>
   <div class="quemPc"><b id="pcQuem" style="display:block;padding:0"></b><button type="button" id="pcTrocar" class="liga" style="padding:4px 0">Trocar usuário</button></div>
 </nav>
@@ -428,6 +449,26 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
     <div id="sMsg" role="alert"></div>
     <div class="row"><button class="p" type="submit" id="sOk">Conectar</button><button type="button" class="x" id="sSair">Desconectar este aparelho</button><button type="button" data-fechar>Fechar</button></div>
   </form>
+</dialog>
+
+<dialog id="dNova">
+  <h3>Nova conferência</h3>
+  <form id="nForm">
+    <label>Empresa<select id="nEmp"></select></label>
+    <label>Setor<select id="nLoc"></select></label>
+    <fieldset id="nGrupos"></fieldset>
+    <label>Data da contagem<input type="date" id="nData" required></label>
+    <label>Responsável (opcional)<select id="nResp"></select></label>
+    <p>Cada grupo marcado ganha um ID.</p>
+    <div id="nMsg" role="alert"></div>
+    <div class="row"><button type="submit" class="p" id="nOk">Criar</button><button type="button" data-fechar>Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dRec">
+  <h3>Conferências recebidas</h3>
+  <div id="recLista"></div>
+  <div class="row"><button type="button" id="recSem">Contar sem conferência</button></div>
 </dialog>
 
 <dialog id="dFim">
@@ -589,8 +630,10 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 <script src="comparar.js"></script>
 <script src="motel.js"></script>
 <script src="novidades.js"></script>
+<script src="conferencias.js"></script>
 <script src="app.js"></script>
 <script src="pc.js"></script>
+<script src="pc-conf.js"></script>
 <script src="tela-comparar.js"></script>
 <script src="tela-motel.js"></script>
 </body>

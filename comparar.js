@@ -31,7 +31,7 @@
   /* opc: { data, pedido }. Vale a última contagem de cada aparelho; a recontagem substitui o que veio antes. */
   function comparar(empresa, contagens, opc) {
     const pedido = opc.pedido && opc.pedido.data === opc.data ? opc.pedido : null;
-    const usadas = contagens.filter(c => valida(c) && (c.data === opc.data || (pedido && c.recontagem === pedido.id)))
+    const usadas = contagens.filter(c => valida(c) && (opc.todas || c.data === opc.data || (pedido && c.recontagem === pedido.id)))
       .sort((a, b) => momento(a).localeCompare(momento(b)));
     const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     const porChave = new Map(todos.map(x => [chave(x.it), x]));

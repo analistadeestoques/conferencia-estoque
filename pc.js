@@ -1,4 +1,4 @@
-/* Telas do computador (Cadastros e Configurações). O celular não usa este arquivo. */
+/* Telas do computador: menu ao lado, Cadastros e Configurações. As demais ficam em pc-conf.js. O celular não usa este arquivo. */
 (function () {
   'use strict';
   const A = window.App, C = window.Core;
@@ -6,11 +6,13 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
   const largo = matchMedia('(min-width:1000px) and (pointer:fine)');
-  const ROTAS = { '#cadastros': 'cad', '#config': 'config' };
+  const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req' };
 
-  let pagina = '', grupo = '', busca = '', limite = 200;
+  const telas = {};
+  /* "contar" é a tela de contagem de sempre; as outras ficam no lugar dela. */
+  let pagina = 'inicio', grupo = '', busca = '', limite = 200;
   const marcados = new Set();
-  const ativo = () => largo.matches && !!pagina;
+  const ativo = () => largo.matches && pagina !== 'contar';
 
   function ir(p) {
     pagina = p; marcados.clear(); limite = 200;
@@ -56,7 +58,7 @@
       if (n) lote.append(el('strong', '', n + (n === 1 ? ' marcado' : ' marcados')), botao('Mover', agir('iMover')), botao('Desativar', agir('iDesativar')), botao('Excluir do ' + l, agir('iExcluir'), 'x'));
       else lote.append(el('span', 'nota', achados.length + (achados.length === 1 ? ' item' : ' itens') + ' no setor ' + l));
       if (!achados.length) return caixa.replaceChildren(lote, el('p', 'nota', 'Nenhum item aqui.'));
-      const tab = el('table'), h = el('tr');
+      const tab = el('table', 'marca'), h = el('tr');
       const marcarTodos = el('input'); marcarTodos.type = 'checkbox'; marcarTodos.setAttribute('aria-label', 'Marcar todos');
       marcarTodos.checked = achados.every(x => marcados.has(x.it.id));
       marcarTodos.onchange = () => { marcados.clear(); if (marcarTodos.checked) achados.forEach(x => marcados.add(x.it.id)); tabela(); };
@@ -124,28 +126,33 @@
     raiz.replaceChildren(topo, colunas, el('p', 'nota', [$('mAdmTxt').textContent, document.querySelector('.versao').textContent].filter(Boolean).join(' · ')));
   }
 
+  telas.cad = cadastros; telas.config = configuracoes;
+  const MENU = { contar: 'inicio', saldo: 'inicio' };
+
   function pintar() {
-    const ok = ativo() && A.identificado();
+    const ok = ativo() && A.identificado() && !!telas[pagina];
     document.body.toggleAttribute('data-pc', ativo());
     for (const b of document.querySelectorAll('#lado button[data-secao]')) {
-      if (b.dataset.secao === pagina) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.secao === (MENU[pagina] || pagina)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
     $('pcQuem').textContent = A.identificado() ? A.usuario() : '';
     if (!ok) return $('pc').replaceChildren();
     A.ajustarMenu();
     /* Não perde o cursor de quem está buscando. */
     const buscando = document.activeElement && document.activeElement.id === 'pcBusca';
-    (pagina === 'cad' ? cadastros : configuracoes)($('pc'));
+    telas[pagina]($('pc'));
     if (buscando && $('pcBusca')) $('pcBusca').focus();
   }
 
   let espera = 0;
-  const depois = () => { clearTimeout(espera); espera = setTimeout(pintar, 30); };
+  /* Quem está digitando numa tela do computador não é interrompido. */
+  const escrevendo = () => { const a = document.activeElement; return !!a && $('pc').contains(a) && a.id !== 'pcBusca' && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && a.type !== 'checkbox'); };
+  const depois = () => { clearTimeout(espera); espera = setTimeout(() => { if (!escrevendo()) pintar(); }, 30); };
   addEventListener('conf:mudou', depois);
   /* Janela fechada (usuários, conexão, itens...): a tela pode ter mudado. */
   document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', depois));
   largo.addEventListener('change', depois);
-  addEventListener('hashchange', () => { if (!location.hash.startsWith('#conectar=')) { pagina = ROTAS[location.hash] || ''; pintar(); } });
+  addEventListener('hashchange', () => { if (!location.hash.startsWith('#conectar=')) { pagina = ROTAS[location.hash] || 'inicio'; pintar(); } });
   for (const b of document.querySelectorAll('#lado button[data-secao]')) b.onclick = () => {
     const s = b.dataset.secao;
     if (s && !A.identificado()) return A.pedirUsuario();
@@ -156,7 +163,7 @@
   };
   $('pcTrocar').onclick = () => $('bTrocar').click();
 
-  window.PC = { ativo, pintar, ir };
-  pagina = ROTAS[location.hash] || '';
+  window.PC = { ativo, pintar, ir, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
+  pagina = ROTAS[location.hash] || 'inicio';
   pintar();
 })();

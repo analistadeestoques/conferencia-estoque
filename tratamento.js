@@ -1,7 +1,7 @@
 /* Conferência no computador (Conferir, Ajustar, Concluir): usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
 (function () {
   'use strict';
-  const C = window.Core, K = window.Comparar, KEY = 'conferencia-estoque-v1';
+  const C = window.Core, K = window.Comparar, Q = window.Conf, KEY = 'conferencia-estoque-v1';
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
@@ -250,17 +250,26 @@
     if (K.ajustes(atual).length) avisos.push('Ainda há ajustes para lançar no sistema.');
     if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só conclui quando a recontagem voltar. Depois toque em Atualizar.');
     $('fAviso').textContent = avisos.join(' ');
+    $('fNota').textContent = conf ? 'Concluir encerra a conferência ' + Q.idTxt(conf.id) + ' e guarda no histórico as faltas e sobras dela.' + (conf.concluida ? ' Ela já foi concluída: concluir de novo substitui.' : '')
+      : 'Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.';
     $('guardar').disabled = !!n('recontagem');
   }
-  $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + '.xlsx', K.planilha($('emp').value, atual));
+  $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : '') + '.xlsx', K.planilha($('emp').value, atual));
   $('guardar').onclick = async () => {
     if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const falta = K.ajustes(atual).length;
     if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Concluir mesmo assim?')) return;
     $('guardar').disabled = true;
-    try { await pedir('salvarComparacao', { resultado: K.historico(atual) }); msg('Conferência concluída e guardada no histórico.'); }
-    catch (e) { msg(e.message); }
+    try {
+      const resultado = K.historico(atual);
+      if (conf) {
+        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length })).conferencias;
+        conf = conferencias.find(c => c.id === conf.id) || conf;
+        listarIds(); mostrarFim();
+        msg('Conferência ' + Q.idTxt(conf.id) + ' concluída e guardada no histórico.');
+      } else { await pedir('salvarComparacao', { resultado }); msg('Conferência concluída e guardada no histórico.'); }
+    } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
   };
 
@@ -277,7 +286,7 @@
     $('fSetor').hidden = $('fGrupo').hidden = !atual || abaAtual === 'set' || abaAtual === 'fim';
     $('bSetores').textContent = abaAtual === 'set' ? '← Voltar à conferência' : 'Comparar setores';
     $('bSetores').setAttribute('aria-pressed', abaAtual === 'set');
-    $('bSetores').hidden = !atual;
+    $('bSetores').hidden = !atual || !!conf;
     if (!atual) return;
     ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fim: mostrarFim })[abaAtual]();
   }
@@ -305,19 +314,41 @@
     $(id).replaceChildren(...[['', titulo], ...valores].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
     $(id).value = valores.some(x => x[0] === antes) ? antes : '';
   }
+  /* ---------- ID da conferência ---------- */
+  let conferencias = [], conf = null;
+  const doId = () => conferencias.filter(c => c.empresa === pasta()).sort((a, b) => b.id - a.id);
+  function listarIds() {
+    const lista = doId();
+    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (c.concluida ? ' (concluída)' : '')])]
+      .map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    $('fId').value = conf && lista.some(c => c.id === conf.id) ? String(conf.id) : '';
+    $('fId').hidden = !conferencias.length;
+  }
+  function escolher(c) {
+    conf = c || null;
+    if (conf) $('data').value = conf.data;
+    $('data').disabled = !!conf;
+    listarIds();
+  }
+  /* Ao trocar de empresa: a conferência enviada mais nova que ainda está aberta. */
+  const daVez = () => doId().find(c => c.enviada && !c.concluida) || null;
+
   async function buscar() {
     const data = $('data').value, v = ++vez;
     if (!data) return msg('Escolha a data.');
     msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; mostrarAba();
     try {
-      const contagens = (await pedir('contagens', { data })).arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
+      const contagens = [];
+      for (const d of conf ? Q.dias(conf.data, hoje()) : [data]) {
+        contagens.push(...(await pedir('contagens', { data: d })).arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean));
+      }
       const lista = await chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' });
       let guardadas = null;
       try { guardadas = await pedir('marcacoes', { data }); } catch (e) { guardadas = null; }
       if (v !== vez) return;
       pedido = (lista.recontagens || {})[pasta()] || null;
-      const r = K.comparar(empresa(), contagens, { data, pedido });
-      if (!r.enviadas) return msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
+      const r = conf ? Q.resultado(empresa(), conf, contagens, pedido) : K.comparar(empresa(), contagens, { data, pedido });
+      if (!r.enviadas) return msg(conf ? 'A contagem da conferência ' + Q.idTxt(conf.id) + ' ainda não chegou.' : 'Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
       comMarcas = !!guardadas; marcas = (guardadas && guardadas.marcas) || {}; base = r;
       msg(comMarcas ? '' : 'Só consulta e recontagem: falta atualizar o script do Google para salvar observações, motivos e ajustes.');
       const unicos = k => [...new Set(r.linhas.map(l => l[k]).filter(Boolean))].sort().map(x => [x, x]);
@@ -359,11 +390,19 @@
   $('data').value = hoje();
   opcoes('loteMot', 'Aplicar motivo aos selecionados…', C.MOTIVOS);
   $('buscar').onclick = buscar;
-  $('emp').onchange = buscar;
+  $('emp').onchange = () => { escolher(null); escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
   $('data').onchange = buscar;
+  $('fId').onchange = () => { escolher(conferencias.find(c => String(c.id) === $('fId').value)); buscar(); };
   for (const id of ['fSit', 'fQuem']) $(id).onchange = mostrarPendencias;
   for (const id of ['fSetor', 'fGrupo']) $(id).onchange = () => { selecionados.clear(); mostrarAba(); };
   $('fBusca').oninput = mostrarPendencias;
   mostrarAba();
-  buscar();
+  (async () => {
+    msg('Buscando…');
+    try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
+    const pedida = conferencias.find(c => String(c.id) === new URLSearchParams(location.search).get('id'));
+    if (pedida) { const e = Q.empresaDe(estado.empresas, pedida.empresa); if (e) $('emp').value = e.nome; }
+    escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
+    buscar();
+  })();
 })();

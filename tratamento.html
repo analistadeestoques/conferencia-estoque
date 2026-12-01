@@ -57,6 +57,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
   <a href="./">Início</a>
   <a href="./#cadastros">Cadastros</a>
   <a href="tratamento.html" aria-current="page">Conferência</a>
+  <a href="./#requisicao">Requisição</a>
   <a href="./#config">Configurações</a>
   <span id="quem"></span>
 </nav>
@@ -64,6 +65,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 <div class="miolo">
   <header class="linha"><h1>Conferência</h1><button type="button" id="bSetores" aria-pressed="false">Comparar setores</button></header>
   <div class="linha filtros">
+    <select id="fId" aria-label="ID da conferência" hidden></select>
     <select id="emp" aria-label="Empresa"></select>
     <input type="date" id="data" aria-label="Data da contagem">
     <select id="fSetor" aria-label="Setor" hidden></select>
@@ -105,7 +107,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
     <section id="fim" class="miolo" hidden>
       <div class="resumo" id="fResumo"></div>
       <p class="nota" id="fAviso"></p>
-      <p class="nota">Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.</p>
+      <p class="nota" id="fNota">Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.</p>
       <div class="linha"><button type="button" class="p" id="guardar">Concluir conferência</button><button type="button" id="excel">Baixar Excel do dia</button></div>
       <div class="linha rodape"><button type="button" data-ir="aj">← Voltar</button></div>
     </section>
@@ -119,6 +121,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 <script src="core.js"></script>
 <script src="xlsx.js"></script>
 <script src="comparar.js"></script>
+<script src="conferencias.js"></script>
 <script src="tratamento.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const C = window.Core, K = window.Comparar, KEY = 'conferencia-estoque-v1';
+  const C = window.Core, K = window.Comparar, Q = window.Conf, KEY = 'conferencia-estoque-v1';
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const aviso = t => { $('aviso').textContent = t; $('aviso').style.display = t ? 'block' : 'none'; };
@@ -217,7 +217,8 @@
   /* Topo do celular: caixa do local, barra de andamento e a faixa que sobra quando o topo se recolhe. */
   function pintarTopo(n) {
     const grupo = grupos().length ? setor().nome : 'Nenhum grupo', onde = loc() + ' · ' + grupo;
-    $('ondeEmp').textContent = $('fxEmp').textContent = emp().nome;
+    const conf = confDe(emp(), loc(), C.grupoDe(setor().nome));
+    $('ondeEmp').textContent = $('fxEmp').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome;
     $('ondeLoc').textContent = $('fxLoc').textContent = onde;
     const total = n[''], feitos = total - n.nao_contado, largura = (total ? 100 * feitos / total : 0) + '%';
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
@@ -486,7 +487,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 60;
+  const VERSAO = 61;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -619,6 +620,7 @@
     try { sessionStorage.setItem(SESSAO, hoje()); } catch (e) { /* pergunta de novo depois */ }
     trocando = null; recPendente = '';
     salvar(); cabecalho(); $('dUser').close();
+    setTimeout(mostrarRecebidas, 300);
   }
   const guardarSenha = (nome, hash) => {
     estado.pins = estado.pins || {}; estado.definida = estado.definida || {};
@@ -687,6 +689,96 @@
     concluir(nome);
   }
   $('uForm').onsubmit = e => { e.preventDefault(); entrar().catch(() => { $('uErro').textContent = 'Não foi possível conferir a senha neste navegador.'; }); };
+
+  /* ---------- Conferências com ID (preparadas no computador) ---------- */
+  const toque = () => matchMedia('(pointer: coarse)').matches;
+  const recebidasConf = () => (infoLista().conferencias || []).filter(c => Q.empresaDe(estado.empresas, c.empresa));
+  const chaveGrupo = (empresaId, local, grupo) => [empresaId, local, grupo].join('|');
+  /* A conferência que vale para o grupo aberto: a primeira ainda não enviada. */
+  function confDe(empresa, local, grupo) {
+    const l = recebidasConf().filter(c => c.empresa === C.nomeArq(empresa.nome) && c.local === local && c.grupo === grupo);
+    const env = infoLista().enviadas || {};
+    return l.find(c => !env[c.id]) || l[l.length - 1] || null;
+  }
+  const fotoCont = (e, local, grupo) => JSON.stringify(Q.itens(e, local, grupo).map(x => x.s.cont[x.it.id] || null));
+  function marcarEnviada(c, grupo) {
+    const e = Q.empresaDe(estado.empresas, c.empresa);
+    gravarInfo({ enviadas: Object.assign({}, infoLista().enviadas, { [c.id]: hoje() + ' ' + agora() }),
+      fotos: Object.assign({}, infoLista().fotos, { [chaveGrupo(e.id, c.local, grupo)]: fotoCont(e, c.local, grupo) }) });
+  }
+  function situacaoConf(c) {
+    const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id];
+    const p = (infoLista().recontagens || {})[c.empresa];
+    const rec = p && p.data === c.data ? its.filter(x => {
+      const k = K.chave(x.it);
+      return p.itens.includes(k) && (!env || ((p.desde || {})[k] || p.quando) > env);
+    }).length : 0;
+    return { itens: its.length, recontar: rec, enviada: !!env && !rec };
+  }
+  function abrirConf(c) {
+    const e = Q.empresaDe(estado.empresas, c.empresa), its = Q.itens(e, c.local, c.grupo);
+    if (!its.length) return alert('Este aparelho ainda não tem os itens desta conferência. Aguarde a lista chegar.');
+    const iniciadas = infoLista().iniciadas || {}, s = situacaoConf(c);
+    const antigas = its.filter(x => (x.s.cont[x.it.id] || []).length);
+    /* Conferência nova começa do zero. O que já foi enviado sai sozinho; o resto, só com confirmação. */
+    if (!iniciadas[c.id] && !s.recontar && !s.enviada && antigas.length) {
+      const enviado = (infoLista().fotos || {})[chaveGrupo(e.id, c.local, c.grupo)] === fotoCont(e, c.local, c.grupo);
+      if (enviado || confirm('Há quantidades digitadas antes neste grupo (' + antigas.length + (antigas.length === 1 ? ' item' : ' itens') + '). Apagar para começar a conferência do zero?\n\nCancelar mantém o que está digitado.')) {
+        for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; if (estado.motivos) delete estado.motivos[x.it.id]; }
+      }
+    }
+    gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }) });
+    $('dRec').close();
+    $('q').value = ''; $('filtro').value = '';
+    irPara(e.id, c.local, its[0].s.id);
+    scrollTo(0, 0);
+  }
+  function listarRecebidas() {
+    const lista = recebidasConf();
+    $('recLista').replaceChildren(...lista.map(c => {
+      const e = Q.empresaDe(estado.empresas, c.empresa), s = situacaoConf(c), b = el('button', 'rec'), t = el('span');
+      b.type = 'button';
+      t.append(el('b', '', Q.idTxt(c.id)), el('strong', '', c.local + ' · ' + Q.nomeGrupo(e, c.grupo)),
+        el('small', '', e.nome + ' · ' + s.itens + (s.itens === 1 ? ' item' : ' itens')));
+      b.append(t, el('em', s.recontar ? 'recontar' : s.enviada ? 'enviada' : '', s.recontar ? 'Recontar ' + s.recontar : s.enviada ? 'Enviada' : 'Para contar'));
+      b.onclick = () => abrirConf(c);
+      return b;
+    }));
+    if (!lista.length) $('recLista').append(el('p', '', 'Nenhuma conferência recebida.'));
+  }
+  const vistas = new Set();
+  /* Abre sozinha, uma vez, quando chega algo para contar ou recontar. */
+  function mostrarRecebidas() {
+    if (!toque() || !identificado()) return;
+    if ($('dRec').open) return listarRecebidas();
+    if (document.querySelector('dialog[open]') || digitando() || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
+    let novo = false;
+    for (const c of recebidasConf()) {
+      const s = situacaoConf(c), k = c.id + '|' + s.recontar;
+      if (!s.enviada && !vistas.has(k)) { vistas.add(k); novo = true; }
+    }
+    if (novo) { listarRecebidas(); $('dRec').showModal(); }
+  }
+  const abrirRecebidas = () => { listarRecebidas(); $('dRec').showModal(); sincronizarLista(); };
+
+  /* Quando o saldo de cada grupo foi informado neste computador (para a situação na tela Início). */
+  const KSALDOEM = KEY + '-saldo-em';
+  const saldoEm = () => { try { return JSON.parse(localStorage.getItem(KSALDOEM)) || {}; } catch (e) { return {}; } };
+  function carimbarSaldo(vindos) {
+    const m = saldoEm(), dia = hoje();
+    for (const e of estado.empresas) for (const s of e.setores) for (const i of s.itens) {
+      if (vindos.has(C.chaveSaldo({ e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome }))) m[chaveGrupo(e.id, C.localItem(i), C.grupoDe(s.nome))] = dia;
+    }
+    try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); } catch (e) { /* só afeta a situação na tela */ }
+  }
+  /* Tela Informar saldo: grava o que foi colado nos grupos escolhidos. */
+  function gravarSaldo(empresaId, local, setorIds, texto) {
+    const aplicar = est => { const e = est.empresas.find(x => x.id === empresaId);
+      for (const id of setorIds) C.importarSaldo(e.setores.find(s => s.id === id), texto, local); };
+    const vindos = saldoVindo(aplicar), enviar = comSaldo(() => aplicar(estado), vindos);
+    salvar(); tudo(); salvar();
+    setTimeout(enviar, 0);
+  }
 
   /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
   const soConfere = () => !!servidor() && infoLista().origem === false && matchMedia('(pointer: coarse)').matches;
@@ -992,6 +1084,8 @@
     const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora);
     const meta = { usuario: estado.usuario, aparelho: idAparelho(), data, hora };
     if (pedido()) meta.recontagem = pedido().id;
+    const conf = confDe(emp(), localAtual(), grupo);
+    if (conf) { meta.conferencia = conf.id; f.conf = conf; }
     f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(K.contagemDe(estado, emp().id, grupo, localAtual(), meta)) });
     return f;
   }
@@ -999,6 +1093,8 @@
     $('fMsg').textContent = '';
     const r = montar().total;
     const cego = emp().setores.some(s => s.cego && C.grupoDe(s.nome) === $('fGrupo').value);
+    const conf = confDe(emp(), localAtual(), $('fGrupo').value);
+    $('fOnde').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
     $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
       + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
     const parciais = emp().setores.filter(s => C.grupoDe(s.nome) === $('fGrupo').value)
@@ -1014,7 +1110,6 @@
     if (!servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return abrirServidor(); }
     const atual = C.grupoDe(setor().nome);
     opcoes($('fGrupo'), grupos.map(g => [g, g.replace(/_/g, ' ')]), grupos.includes(atual) ? atual : grupos[0]);
-    $('fOnde').textContent = emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
     resumoFim();
     $('dFim').showModal();
   };
@@ -1024,6 +1119,7 @@
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
+    if (f.conf) { marcarEnviada(f.conf, $('fGrupo').value); avisos(); }
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
@@ -1061,6 +1157,7 @@
   function comSaldo(fazer, vindos) {
     const antes = C.fotoSaldo(estado), fila = lerSaldoFila();
     fazer();
+    if (vindos) carimbarSaldo(vindos);
     const novas = enviaSaldo() ? C.mudancasSaldo(antes, C.fotoSaldo(estado), vindos) : [];
     if (novas.length) {
       for (const x of novas) fila[C.chaveSaldo(x)] = x;
@@ -1106,6 +1203,11 @@
       const info = infoLista(), mesmo = info.url === cfg.url && info.formato === 2;
       const r = await chamar('lista', { versao: mesmo ? info.versao : '', saldoVisto: mesmo ? info.saldoVisto || 0 : 0 });
       gravarInfo({ url: cfg.url });
+      if (r.conferencias) {
+        const mudouConf = JSON.stringify(r.conferencias) !== JSON.stringify(infoLista().conferencias || []);
+        gravarInfo({ conferencias: r.conferencias });
+        if (mudouConf) setTimeout(() => { if (!digitando()) avisos(); mostrarRecebidas(); });
+      }
       if (!r.versao) return;
       if (r.origem === idAparelho()) {
         gravarInfo({ quando: r.quando || '', origem: true, recontagens: r.recontagens || {} });
@@ -1133,6 +1235,7 @@
       }
       gravarInfo({ recontagens: agoraPedidos });
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
+      setTimeout(mostrarRecebidas);
     })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ }).finally(() => { sincLista = null; });
     return sincLista;
   }
@@ -1231,6 +1334,9 @@
   window.addEventListener('online', () => { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
+  /* Celular aberto: procura conferência nova ou recontagem de tempos em tempos. */
+  setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
+  $('recSem').onclick = () => $('dRec').close();
 
   /* O que a tela de conferência das contagens usa. */
   window.App = { emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
@@ -1243,6 +1349,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
+    podeEnviar, enviarLista: auto => enviarLista(auto), mandarSaldos: () => mandarSaldos(), gravarSaldo, saldoEm,
     empresas: () => estado.empresas, chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
@@ -1251,7 +1358,7 @@
   const gravar = () => { salvar(); tudo(); salvar(); };
   const mudou = () => { gravar(); fechar(); };
   /* No computador não há janela de menu: Cadastros e Configurações são telas. */
-  $('bMenu').onclick = () => { if (window.PC && window.PC.ativo()) return window.PC.pintar(); ajustarMenu(); $('dMenu').showModal(); };
+  $('bMenu').onclick = () => { if (window.PC && window.PC.desk()) return window.PC.pintar(); ajustarMenu(); $('dMenu').showModal(); };
   $('mNov').onclick = () => {
     let dia = '', cartao;
     $('nLista').textContent = '';
@@ -1585,6 +1692,11 @@
       }
       return [el('h5', '', titulo), caixa];
     });
+    if (recebidasConf().length) {
+      const b = el('button', 'recAbrir', 'Conferências recebidas (' + recebidasConf().length + ')');
+      b.type = 'button'; b.onclick = () => { fecharLocal(); abrirRecebidas(); };
+      partes.unshift(b);
+    }
     $('pLocal').replaceChildren(...partes);
   }
   $('onde').onclick = () => {
