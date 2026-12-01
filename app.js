@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 56;
+  const VERSAO = 57;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1274,18 +1274,27 @@
   const renomear = (alvo, msg) => { const n = pedir(msg, alvo.nome); if (n) alvo.nome = n; return !!n; };
   const TELAS = {
     setores: {
-      titulo: () => 'Grupos', porEmpresa: true, novo: '+ Novo grupo',
+      titulo: () => 'Grupos', porEmpresa: true, porLocal: true, novo: '+ Novo grupo', txt: 'Excluir vale só para o setor escolhido. Renomear vale para todos.',
       criar: () => {
         const n = pedir('Nome do novo grupo (ele aparece no setor ' + loc() + ')'); if (!n) return false;
         if (emp().setores.some(s => C.norm(s.nome) === C.norm(n))) { alert('Esta empresa já tem o grupo “' + n + '”.'); return false; }
         const s = C.novoSetor(n); emp().setores.push(s); C.vincular(emp(), loc(), n, true); estado.sel.set = s.id; return true; },
-      linhas: () => emp().setores.map(s => [s.nome + ' · ' + itensDe(s.itens.length), [
+      linhas: () => emp().setores.map(s => [s.nome + ' · ' + itensDe(s.itens.filter(i => C.localItem(i) === loc()).length), [
         ['Renomear', () => { const n = pedir('Novo nome do grupo', s.nome); if (n) C.renomearGrupo(emp(), s, n); return !!n; }],
-        ['Excluir itens', () => { if (!confirm('Excluir TODOS os ' + s.itens.length + ' itens de “' + emp().nome + ' / ' + s.nome + '”, de todos os setores, com contagens e saldos?')) return false; s.itens = []; zerarSetor(s); return true; }, 'x'],
+        ['Excluir itens', () => {
+          const l = loc(), n = s.itens.filter(i => C.localItem(i) === l).length;
+          if (!n) { alert('O grupo “' + s.nome + '” não tem itens no setor ' + l + '.'); return false; }
+          if (!confirm('Excluir ' + itensDe(n) + ' de “' + s.nome + '” do setor ' + l + ', com contagens e saldos?\n\nOs outros setores não mudam. Um backup é baixado antes.')) return false;
+          baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
+          C.excluirGrupoNoLocal(emp(), s, l, true); return true; }, 'x'],
         ['Excluir grupo', () => {
-          if (emp().setores.length < 2) { alert('A empresa precisa de pelo menos um grupo.'); return false; }
-          if (!confirm('Excluir o grupo “' + s.nome + '” com itens e contagens, em todos os setores?')) return false;
-          emp().setores = emp().setores.filter(x => x !== s); return true; }, 'x']]])
+          const l = loc(), n = s.itens.filter(i => C.localItem(i) === l).length;
+          const noSetor = C.gruposNoLocal(emp(), l).includes(s), solto = !s.itens.length && C.locaisDe(emp()).every(x => x === l || !C.gruposNoLocal(emp(), x).includes(s));
+          if (!noSetor && !solto) { alert('O grupo “' + s.nome + '” não está no setor ' + l + '. Escolha o setor no alto da tela.'); return false; }
+          if (solto && emp().setores.length < 2) { alert('A empresa precisa de pelo menos um grupo.'); return false; }
+          if (!confirm('Excluir o grupo “' + s.nome + '” do setor ' + l + (n ? ', com ' + itensDe(n) + ', contagens e saldos' : '') + '?\n\nOs outros setores não mudam.' + (n ? ' Um backup é baixado antes.' : ''))) return false;
+          if (n) baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
+          C.excluirGrupoNoLocal(emp(), s, l, false); return true; }, 'x']]])
     },
     empresas: {
       titulo: () => 'Empresas', novo: '+ Nova empresa',
@@ -1315,7 +1324,8 @@
     $('lTitulo').textContent = t.titulo();
     $('lTxt').textContent = t.txt || '';
     $('lOnde').hidden = !t.porEmpresa;
-    if (t.porEmpresa) onde('lEmp', null, null, mostrarLista);
+    $('lLocL').hidden = !t.porLocal;
+    if (t.porEmpresa) onde('lEmp', t.porLocal ? 'lLoc' : null, null, mostrarLista);
     $('lNovo').hidden = !t.novo; $('lNovo').textContent = t.novo || '';
     $('lItens').replaceChildren(...t.linhas().map(([nome, acoes]) => {
       const lin = el('div', 'lin');
@@ -1405,7 +1415,7 @@
     };
     const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, C.localItem(i), setorNome].filter(Boolean).join(' · ');
     const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.id, it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
-    $('iStat').textContent = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
+    resumo = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
     const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
     if (fora.length) nos.push(el('h4', '', 'Desativados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d, d.nome, detalhe(d, d.setor), 'Ativar', () => { C.reativarItem(e, k); gravar(); marcados.clear(); listaDeItens(); })));
     /* "Marcar todos" vale para tudo o que os filtros mostram, inclusive além dos 80 da tela. */
@@ -1414,6 +1424,7 @@
     barra();
   }
   const marcados = new Set();
+  let resumo = '';
   let visiveisNaBusca = [];
   /* Chave de item ativo é o id (texto); de desativado, o próprio registro. */
   const ativosMarcados = () => [...marcados].filter(k => typeof k === 'string');
@@ -1424,7 +1435,10 @@
     $('iTodosT').textContent = n ? n + (n === 1 ? ' marcado' : ' marcados') : 'Marcar todos (' + total + ')';
     $('iAtivar').disabled = !desativadosMarcados().length;
     $('iDesativar').disabled = !ativosMarcados().length;
-    $('iExcluir').disabled = !n;
+    $('iMover').disabled = !ativosMarcados().length;
+    /* Excluir só com um setor escolhido, para não apagar de vários sem querer. */
+    $('iExcluir').disabled = !n || !$('iLocal').value;
+    $('iStat').textContent = n && !$('iLocal').value ? 'Para excluir, escolha um setor no filtro.' : resumo;
   }
   function emLote(fazer) { fazer(); marcados.clear(); gravar(); listaDeItens(); }
   $('iTodos').onchange = () => { marcados.clear(); if ($('iTodos').checked) visiveisNaBusca.forEach(k => marcados.add(k)); listaDeItens(); };
@@ -1440,9 +1454,24 @@
   };
   $('iExcluir').onclick = () => {
     const a = ativosMarcados(), d = desativadosMarcados(), e = emp(), n = a.length + d.length;
-    if (!confirm('EXCLUIR ' + itensDe(n) + ' de “' + e.nome + '”?\n\nSaem do app, com saldo e contagem, e não voltam na importação. Os registros não marcados ficam.' + (n > 1 ? ' Um backup é baixado antes.' : ''))) return;
+    if (!confirm('EXCLUIR ' + itensDe(n) + ' do setor ' + $('iLocal').value + ' de “' + e.nome + '”?\n\nOs outros setores não mudam. Saem deste setor, com saldo e contagem, e não voltam na importação. Os registros não marcados ficam.' + (n > 1 ? ' Um backup é baixado antes.' : ''))) return;
     if (n > 1) baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
     emLote(() => { a.forEach(id => C.excluirItem(e, id)); d.forEach(x => C.excluirDesligado(e, x)); });
+  };
+  $('iMover').onclick = () => {
+    const ids = ativosMarcados(), e = emp();
+    $('mvT').textContent = 'Mover ' + itensDe(ids.length);
+    opcoes($('mvDest'), e.setores.map(x => [x.nome, x.nome]), $('iGrupo').value || e.setores[0].nome);
+    const outro = e.setores.find(x => x.nome !== $('iGrupo').value);
+    if (outro) $('mvDest').value = outro.nome;
+    $('dMover').showModal();
+  };
+  $('mvOk').onclick = () => {
+    const r = C.moverParaGrupo(emp(), ativosMarcados(), $('mvDest').value), para = $('mvDest').value;
+    $('dMover').close(); marcados.clear(); gravar();
+    /* O filtro de grupo continua na origem: dá para marcar o próximo lote. */
+    listaDeItens();
+    alert(itensDe(r.movidos) + (r.movidos === 1 ? ' movido' : ' movidos') + ' para ' + para + '.' + bloco('Já existem nesse setor e não foram movidos', r.conflitos));
   };
   const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens'; };
   function abrirItem(s, it) {
@@ -1453,10 +1482,11 @@
     opcoes($('iCat'), C.locaisDe(e).map(l => [l === meu ? it.cat || '' : C.catPara(e, l), l]), it.cat || '');
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
     $('iDesligar').textContent = 'Desativar em ' + meu;
+    $('iExcluirUm').textContent = 'Excluir de ' + meu;
     telaDeItens(true);
   }
   const fimDaEdicao = () => { telaDeItens(false); filtrar(); };
-  const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
+  const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; opcoes($('iLocal'), [[loc(), loc()]], loc()); $('iGrupo').replaceChildren(); };
   $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
   /* Mudou o filtro: desmarca, para nada escondido ser apagado sem querer. */
   const filtrar = () => { marcados.clear(); listaDeItens(); };
@@ -1477,9 +1507,9 @@
     C.desligarItem(emp(), itemAberto); gravar(); fimDaEdicao();
   };
   $('iExcluirUm').onclick = () => {
-    const e = emp(), locais = C.locaisDoProduto(e, itemAberto);
-    if (!confirm('EXCLUIR “' + $('iNome').value + '” da empresa “' + e.nome + '”?\n\nSai de: ' + locais.join(', ') + '. Apaga saldo e contagem e não volta na importação.')) return;
-    C.excluirProduto(e, itemAberto); gravar(); fimDaEdicao();
+    const e = emp(), it = e.setores.flatMap(s => s.itens).find(i => i.id === itemAberto), onde_ = C.localItem(it);
+    if (!confirm('EXCLUIR “' + it.nome + '” do setor ' + onde_ + '?\n\nApaga saldo e contagem e não volta na importação por planilha. Os outros setores não mudam.')) return;
+    C.excluirItem(e, itemAberto); gravar(); fimDaEdicao();
   };
   $('mEmpresas').onclick = () => abrirTela('empresas');
   $('mNova').onclick = () => abrirTela('nova');

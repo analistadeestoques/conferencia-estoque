@@ -181,6 +181,30 @@
     empresa.desligados = empresa.desligados.filter(x => x !== d);
     empresa.excluidos = (empresa.excluidos || []).concat(d);
   }
+  /* Tira o grupo só deste setor. Com manter, o grupo continua lá, vazio. */
+  function excluirGrupoNoLocal(empresa, grupo, local, manter) {
+    const lista = grupo.itens.filter(i => localItem(i) === local);
+    manterLocal(empresa, local);
+    lista.forEach(it => excluirItem(empresa, it.id));
+    if (!manter) (empresa.desligados || []).filter(d => d.setor === grupo.nome && localItem(d) === local).forEach(d => excluirDesligado(empresa, d));
+    vincular(empresa, local, grupo.nome, !!manter);
+    /* Some da empresa só quando não resta em setor nenhum. */
+    const usado = grupo.itens.length || Object.values(empresa.vinculos || {}).some(g => g.includes(grupo.nome)) || (empresa.desligados || []).some(d => d.setor === grupo.nome);
+    if (!manter && !usado && empresa.setores.length > 1) empresa.setores = empresa.setores.filter(s => s !== grupo);
+    return lista.length;
+  }
+  /* Passa os itens marcados para outro grupo, com contagem, saldo e observação. */
+  function moverParaGrupo(empresa, ids, destino) {
+    const conflitos = [];
+    let movidos = 0;
+    for (const id of ids) {
+      const { s, it } = procurar(empresa, id);
+      if (s.nome === destino) continue;
+      try { editarItem(empresa, id, { setor: destino }); movidos++; }
+      catch (e) { conflitos.push(it.nome); }
+    }
+    return { movidos, conflitos };
+  }
   /* Locais em que o produto aparece na empresa, contando os desativados. */
   function locaisDoProduto(empresa, id) {
     const { s, it } = procurar(empresa, id), p = retrato(s, it);
@@ -851,6 +875,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

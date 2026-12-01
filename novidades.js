@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [57, '01/12/2026', 'Excluir vale só para o setor em que você está (em Itens e em Grupos). Em Itens, o botão Mover leva os marcados para outro grupo.'],
   [56, '01/12/2026', 'Usuários → Alterar: o administrador marca o que cada pessoa acessa. Quem é liberado envia o saldo do sistema aos outros aparelhos.'],
   [55, '01/12/2026', 'O saldo novo volta a chegar mesmo com o cursor parado num campo; o horário do saldo só muda quando ele é aplicado.'],
   [54, '30/11/2026', 'O OK do teclado grava e continua no mesmo campo, em todos os setores. No Bar da piscina, cada grupo mostra só os pontos que usa e Porções saiu.'],

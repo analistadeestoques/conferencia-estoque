@@ -54,6 +54,7 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 #iForm [hidden]{display:none}#iForm label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#iForm input,#iForm select{display:block;width:100%;font-weight:400}
 #iErro{color:var(--falta);font-weight:600}
 #iSel .marca{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;font-weight:600}#iSel button:disabled{opacity:.45;cursor:default}
+@media(max-width:520px){#iSel .marca{flex-basis:100%}#iSel{gap:4px;padding:0 4px}#iSel button{flex:1 0 auto;padding-left:6px;padding-right:6px;font-size:14px}}
 .prod input,#iSel input,#stGrupos input{width:22px;height:22px;min-height:0;flex:none;margin:0}#iSel{align-items:center;padding:0 12px}
 #stGrupos label{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd);min-height:50px}#stGrupos label:last-child{border-bottom:0}#stGrupos span{flex:1;font-weight:600}#stGrupos small{color:var(--mut)}
 #iBusca h4{margin:14px 12px 6px}
@@ -467,7 +468,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 
 <dialog id="dLista">
   <div class="topo"><button id="lVoltar">‹ Voltar</button><h3 id="lTitulo"></h3><button data-fechar>Fechar</button></div>
-  <div class="row onde" id="lOnde"><label>Empresa<select id="lEmp"></select></label></div>
+  <div class="row onde" id="lOnde"><label>Empresa<select id="lEmp"></select></label><label id="lLocL">Setor<select id="lLoc"></select></label></div>
   <p id="lTxt"></p>
   <div class="row"><button class="p" id="lNovo"></button></div>
   <div class="cartao" id="lItens"></div>
@@ -488,13 +489,19 @@ button.passo{width:48px;min-height:44px;font-size:22px}
   <p>Ou desative: eles saem deste setor, perdem contagem e saldo, e podem ser ativados depois em Menu → Itens.</p>
   <div class="row"><button type="button" class="x" id="tiDes">Desativar neste setor</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
+<dialog id="dMover">
+  <h3 id="mvT"></h3>
+  <label>Mover para o grupo<select id="mvDest"></select></label>
+  <p>Contagem, saldo e observação vão junto.</p>
+  <div class="row"><button type="button" class="p" id="mvOk">Mover</button><button type="button" data-fechar>Cancelar</button></div>
+</dialog>
 <dialog id="dItens">
   <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><button data-fechar>Fechar</button></div>
   <div id="iBusca">
     <div class="row onde"><label>Empresa<select id="iEmp"></select></label><label>Setor<select id="iLocal"></select></label><label>Grupo<select id="iGrupo"></select></label></div>
     <div class="row"><input type="search" id="iQ" placeholder="Buscar nome ou código"></div>
     <p id="iStat" role="status"></p>
-    <div class="row" id="iSel"><label class="marca"><input type="checkbox" id="iTodos"> <span id="iTodosT">Marcar todos</span></label><button type="button" id="iAtivar">Ativar</button><button type="button" id="iDesativar">Desativar</button><button type="button" class="x" id="iExcluir">Excluir</button></div>
+    <div class="row" id="iSel"><label class="marca"><input type="checkbox" id="iTodos"> <span id="iTodosT">Marcar todos</span></label><button type="button" id="iAtivar">Ativar</button><button type="button" id="iDesativar">Desativar</button><button type="button" id="iMover">Mover</button><button type="button" class="x" id="iExcluir">Excluir</button></div>
     <div class="cartao" id="iLista"></div>
   </div>
   <form id="iForm" hidden>
@@ -505,7 +512,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
     <label>Grupo<select id="iSet"></select></label>
     <div id="iErro" role="alert"></div>
     <div class="row"><button class="p" type="submit">Salvar</button><button type="button" id="iCancela">Cancelar</button></div>
-    <div class="row"><button type="button" id="iDesligar"></button><button type="button" class="x" id="iExcluirUm">Excluir da empresa</button></div>
+    <div class="row"><button type="button" id="iDesligar"></button><button type="button" class="x" id="iExcluirUm"></button></div>
   </form>
 </dialog>
 <dialog id="dMotel">
