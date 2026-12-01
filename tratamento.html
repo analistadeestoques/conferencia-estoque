@@ -3,89 +3,118 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tratamento — Conferência de Estoque</title>
+<title>Conferência — Conferência de Estoque</title>
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#f2f4f7;--card:#fff;--tx:#17202b;--mut:#5d6877;--bd:#d6dce4;--ac:#0072B2;--falta:#B34F00;--ok:#007A59;--sobra:#8A6508}
+:root{--card:#fff;--tx:#17202b;--mut:#5d6877;--bd:#dfe4ea;--ac:#0069a6;--falta:#B34F00;--sobra:#0069a6}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif}
-header{background:#0072B2;color:#fff;padding:10px 20px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-header h1{font-size:18px;margin:0;margin-right:auto}header a{color:#fff}
-main{padding:16px 20px;max-width:1500px;margin:auto}
-input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;min-height:38px}
-header input,header select{border:0}
-button{cursor:pointer;font-weight:600}button.p{background:#0072B2;border-color:#0072B2;color:#fff}button:disabled{opacity:.5;cursor:default}
+body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
+a{color:#005a8c;text-decoration:none}
+#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+#lado b{padding:0 12px 16px}#lado a{padding:12px;border-radius:8px;color:var(--tx)}#lado a[aria-current]{background:#e6f1f8;font-weight:600}
+#quem{padding:16px 12px 0;color:var(--mut);font-size:13px}
+main{flex:999 1 640px;min-width:0;padding:24px 32px}
+.miolo{width:100%;max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 14px;min-height:44px}
+.filtros select,.filtros input[type=date]{background:#f0f2f5;border-color:transparent;font-weight:600}
+button{cursor:pointer;font-weight:600;border-radius:23px;padding:8px 20px}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.45;cursor:default}
 input[type=checkbox]{min-height:0;width:20px;height:20px}
-.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.cartao{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;text-align:left}
-.cartao b{display:block;font-size:26px}.cartao.sel{border:2px solid #0072B2}
-.rolar{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:10px;margin-bottom:14px}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
-th{font-size:12px;text-transform:uppercase;color:var(--mut);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
-td small{display:block;color:var(--mut)}
+.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.entre{justify-content:space-between}.fim{margin-left:auto}
+header h1{font-size:24px;margin:0;margin-right:auto}
+#passos{display:flex;gap:8px}
+#passos button{flex:1;display:flex;align-items:center;gap:10px;border:0;border-bottom:4px solid var(--bd);border-radius:0;padding:8px 2px;color:var(--mut);font-weight:500;text-align:left}
+#passos button i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#f0f2f5;font-size:13px}
+#passos button.feito{border-bottom-color:var(--ac)}
+#passos button[aria-current]{border-bottom-color:var(--ac);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
+.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--falta)}.resumo .s{color:var(--sobra)}
+.rolar{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid #e6eaef;text-align:left;vertical-align:middle}
+th{font-size:13px;border-bottom-color:var(--bd);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
+td small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+tr.falta td{color:var(--falta)}tr.sobra td{color:var(--sobra)}
 td.falta{color:var(--falta);font-weight:700}td.sobra{color:var(--sobra);font-weight:700}
-tr.abre td{background:var(--bg)}
-button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline}
+tr.abre td{background:#f4f6f8;color:var(--tx)}
+button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;border-radius:0;color:inherit}
+.mini{min-height:32px;padding:2px 12px;font-size:13px;font-weight:500;white-space:nowrap}
+.informar{border:1px dashed var(--ac);color:#005a8c}
+.mot{position:relative;display:inline-block}
+.mot .balao{display:none;position:absolute;right:calc(100% + 8px);top:-10px;z-index:5;width:250px;background:#fff;color:var(--tx);border:1px solid #c9d1da;border-radius:10px;box-shadow:0 8px 24px #17202b29;padding:12px 14px;font-size:13px}
+.mot:hover .balao,.mot:focus-within .balao{display:block}.balao p{margin:3px 0}
 .mots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;margin-bottom:8px}.mots label{display:flex;gap:8px;align-items:center;justify-content:space-between}.mots input{width:6em}
-#msg:not(:empty){background:#fff7e0;border:1px solid #e0c060;border-radius:8px;padding:8px 12px;margin-bottom:12px}
-h2{font-size:16px;margin:18px 0 8px}
+.abre .linha{margin-bottom:8px}
+#copia{border:1px dashed #b9c6d3;border-radius:12px;background:#f7f9fb;padding:14px 16px;max-width:520px}
+#copia b{display:block;font-size:12px;color:#667282;padding-bottom:8px}
+#copia textarea{width:100%;border:0;background:none;resize:vertical;font:15px/1.7 ui-monospace,monospace;color:var(--tx)}
+.nota{font-size:14px;color:var(--mut);margin:0}
+.rodape{padding-top:8px}
+#msg:not(:empty){background:#fff7e0;border:1px solid #e0c060;border-radius:8px;padding:8px 12px}
 </style>
 </head>
 <body>
-<header>
-  <h1>Tratamento de estoque</h1>
-  <label>Empresa <select id="emp"></select></label>
-  <label>Data <input type="date" id="data"></label>
-  <button id="buscar">Buscar contagens</button>
+<nav id="lado" aria-label="Principal">
+  <b>Conferência de Estoque</b>
+  <a href="./">Início</a>
+  <a href="./#cadastros">Cadastros</a>
+  <a href="tratamento.html" aria-current="page">Conferência</a>
+  <a href="./#config">Configurações</a>
   <span id="quem"></span>
-  <a href="./">Voltar ao app</a>
-</header>
+</nav>
 <main>
+<div class="miolo">
+  <header class="linha"><h1>Conferência</h1><button type="button" id="bSetores" aria-pressed="false">Comparar setores</button></header>
+  <div class="linha filtros">
+    <select id="emp" aria-label="Empresa"></select>
+    <input type="date" id="data" aria-label="Data da contagem">
+    <select id="fSetor" aria-label="Setor" hidden></select>
+    <select id="fGrupo" aria-label="Grupo" hidden></select>
+    <button type="button" id="buscar">Atualizar</button>
+  </div>
   <div id="msg" role="status"></div>
-  <div id="corpo" hidden>
-    <nav class="linha" id="abas">
-      <button data-a="pend">Pendências</button><button data-a="aj">Ajustes no sistema</button><button data-a="set">Comparar setores</button><button data-a="fec">Fechamento</button><button data-a="ind">Indicadores</button>
+  <div id="corpo" class="miolo" hidden>
+    <nav id="passos" aria-label="Passos">
+      <button type="button" data-a="pend"><i>1</i>Conferir</button><button type="button" data-a="aj"><i>2</i>Ajustar</button><button type="button" data-a="fim"><i>3</i>Concluir</button>
     </nav>
-    <section id="pend">
-      <div class="cartoes" id="cartoes"></div>
-      <div class="linha">
-        <select id="fSetor" aria-label="Setor"></select><select id="fGrupo" aria-label="Grupo"></select><select id="fMot" aria-label="Motivo"></select><select id="fQuem" aria-label="Quem contou"></select>
+    <section id="pend" class="miolo">
+      <div class="linha filtros">
+        <select id="fSit" aria-label="Situação"></select>
+        <select id="fQuem" aria-label="Quem contou"></select>
         <input type="search" id="fBusca" placeholder="Buscar item ou código" aria-label="Buscar item ou código">
       </div>
+      <div class="resumo" id="resumo"></div>
       <div class="linha">
-        <button id="recontar">Pedir recontagem (0)</button>
-        <button id="ajustar" class="adm p">Marcar como ajustado (0)</button>
+        <button type="button" id="recontar">Pedir recontagem (0)</button>
         <select id="loteMot" class="adm" aria-label="Motivo para os selecionados"></select>
-        <button id="encerrar">Encerrar recontagens</button>
+        <button type="button" id="encerrar">Encerrar recontagens</button>
       </div>
       <div class="rolar" id="tPend"></div>
+      <div class="linha rodape"><button type="button" class="p fim" data-ir="aj">Avançar para Ajustar →</button></div>
     </section>
-    <section id="aj" hidden>
-      <p>Lance no sistema e marque o que já foi feito. Itens em conflito ou em recontagem não entram.</p>
-      <div class="linha"><button id="ajExcel">Baixar Excel dos ajustes</button></div>
+    <section id="aj" class="miolo" hidden>
+      <div class="linha">
+        <button type="button" class="p" id="copiar">Copiar para o OMIE IA</button>
+        <button type="button" id="ajTodos">Marcar todos como ajustados</button>
+        <button type="button" id="ajExcel">Baixar Excel</button>
+        <select id="ajVer" class="fim" aria-label="Mostrar"></select>
+      </div>
+      <p class="nota" id="ajFora"></p>
       <div class="rolar" id="tAj"></div>
+      <div id="copia"><b>O QUE SERÁ COPIADO</b><textarea id="copiaTxt" readonly rows="4" aria-label="O que será copiado"></textarea></div>
+      <div class="linha entre rodape"><button type="button" data-ir="pend">← Voltar</button><button type="button" class="p" data-ir="fim">Avançar para Concluir →</button></div>
     </section>
-    <section id="set" hidden>
-      <div class="linha"><label>Almoxarifado × <select id="sB"></select></label><label><input type="checkbox" id="sDif" checked> Só com diferença</label><button id="sExcel">Baixar Excel</button></div>
+    <section id="fim" class="miolo" hidden>
+      <div class="resumo" id="fResumo"></div>
+      <p class="nota" id="fAviso"></p>
+      <p class="nota">Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.</p>
+      <div class="linha"><button type="button" class="p" id="guardar">Concluir conferência</button><button type="button" id="excel">Baixar Excel do dia</button></div>
+      <div class="linha rodape"><button type="button" data-ir="aj">← Voltar</button></div>
+    </section>
+    <section id="set" class="miolo" hidden>
+      <div class="linha filtros"><label>Almoxarifado × <select id="sB"></select></label><label><input type="checkbox" id="sDif" checked> Só com diferença</label><button type="button" id="sExcel">Baixar Excel</button></div>
       <div class="rolar" id="tSet"></div>
     </section>
-    <section id="fec" hidden>
-      <h2>Fechamento do dia</h2>
-      <p id="fResumo"></p>
-      <div class="linha"><button class="p" id="guardar">Guardar no histórico</button><button id="excel">Baixar Excel do dia</button></div>
-      <h2>Fechamento do mês</h2>
-      <div class="linha"><input type="month" id="mes" aria-label="Mês"><button id="verMes">Ver mês</button><button id="mesExcel" hidden>Baixar Excel do mês</button></div>
-      <p>Entram os dias guardados no histórico.</p>
-      <div class="rolar" id="tMes" hidden></div>
-    </section>
-    <section id="ind" hidden>
-      <p id="iFonte"></p>
-      <h2>Por motivo</h2><div class="rolar" id="iMot"></div>
-      <h2>Itens que mais faltam</h2><div class="rolar" id="iItens"></div>
-      <h2>Setores com diferenças</h2><div class="rolar" id="iSet"></div>
-    </section>
   </div>
+</div>
 </main>
 <script src="core.js"></script>
 <script src="xlsx.js"></script>

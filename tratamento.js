@@ -1,4 +1,4 @@
-/* Tratamento no computador: usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
+/* Conferência no computador (Conferir, Ajustar, Concluir): usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
 (function () {
   'use strict';
   const C = window.Core, K = window.Comparar, KEY = 'conferencia-estoque-v1';
@@ -17,12 +17,12 @@
   const servidor = ler(KEY + '-servidor', null);
   let sessao = ''; try { sessao = sessionStorage.getItem(KEY + '-sessao'); } catch (e) { /* sem sessão */ }
   if (!estado || !servidor || sessao !== hoje() || !estado.usuario) {
-    msg('Abra o app neste computador, conecte ao Google e entre com o seu login. Depois use Menu → Tratamento.');
+    msg('Abra o app neste computador, conecte ao Google e entre com o seu login. Depois toque em Conferência.');
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
     return;
   }
   if (!C.permitido(estado, estado.usuario, 'consulta')) {
-    msg('O Tratamento não está liberado para o seu usuário. Fale com o administrador.');
+    msg('A Conferência não está liberada para o seu usuário. Fale com o administrador.');
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
     return;
   }
@@ -41,7 +41,7 @@
     return r;
   }
 
-  let base = null, atual = null, marcas = {}, pedido = null, comMarcas = true, etapaSel = 'divergente', aberto = '', vez = 0, mesDados = null;
+  let base = null, atual = null, marcas = {}, pedido = null, comMarcas = true, aberto = '', vez = 0;
   const selecionados = new Set();
   const empresa = () => estado.empresas.find(e => e.nome === $('emp').value);
   const pasta = () => C.nomeArq($('emp').value);
@@ -67,24 +67,29 @@
   }
   const difCel = d => ({ n: d === null ? '' : C.sinal(d), cls: d < 0 ? 'falta' : d > 0 ? 'sobra' : '' });
 
-  /* ---------- pendências ---------- */
-  const CARTOES = [['divergente', 'Divergentes'], ['recontagem', 'Em recontagem'], ['justificado', 'Justificados'], ['ajustado', 'Ajustados'], ['nao', 'Não contados'], ['todos', 'Todos']];
+  /* ---------- passo 1: conferir ---------- */
+  const DIFERENTE = l => ['falta', 'sobra', 'conflito'].includes(l.tipo) || K.etapa(l) === 'recontagem';
+  const SITUACOES = [['dif', 'Diferenças', DIFERENTE], ['falta', 'Faltas', l => l.tipo === 'falta'], ['sobra', 'Sobras', l => l.tipo === 'sobra'],
+    ['nao', 'Não contados', l => l.tipo === 'nao_contado'], ['recontagem', 'Em recontagem', l => K.etapa(l) === 'recontagem'],
+    ['justificado', 'Justificados', l => K.etapa(l) === 'justificado'], ['ajustado', 'Ajustados', l => K.etapa(l) === 'ajustado'], ['todos', 'Todas', () => true]];
+  /* Setor e grupo escolhidos no alto valem para Conferir e Ajustar. */
+  const noLugar = l => (!$('fSetor').value || l.local === $('fSetor').value) && (!$('fGrupo').value || l.familia === $('fGrupo').value);
   function filtrados() {
-    const q = C.norm($('fBusca').value), s = $('fSetor').value, g = $('fGrupo').value, m = $('fMot').value, u = $('fQuem').value;
-    return atual.linhas.filter(l => (etapaSel === 'todos' || K.etapa(l) === etapaSel)
-      && (!s || l.local === s) && (!g || l.familia === g)
-      && (!m || (m === '-' ? ['falta', 'sobra'].includes(l.tipo) && !(l.motivos || []).length : (l.motivos || []).some(x => x.m === m)))
-      && (!u || l.quem.includes(u + ':')) && (!q || C.norm(l.nome + ' ' + l.cod).includes(q)));
+    const q = C.norm($('fBusca').value), u = $('fQuem').value, sit = (SITUACOES.find(x => x[0] === $('fSit').value) || SITUACOES[0])[2];
+    return atual.linhas.filter(l => noLugar(l) && sit(l) && (!u || l.quem.includes(u + ':')) && (!q || C.norm(l.nome + ' ' + l.cod).includes(q)));
   }
   function contarSelecao() {
     $('recontar').textContent = 'Pedir recontagem (' + selecionados.size + ')';
-    $('ajustar').textContent = 'Marcar como ajustado (' + selecionados.size + ')';
-    for (const id of ['recontar', 'ajustar', 'loteMot']) $(id).disabled = !selecionados.size || (id !== 'recontar' && !comMarcas);
+    $('recontar').disabled = !selecionados.size;
+    $('loteMot').disabled = !selecionados.size || !comMarcas;
   }
+  const resumir = (destino, partes) => $(destino).replaceChildren(...partes.map(([t, v, cls]) => {
+    const e = el('span', '', t + ' '); e.append(el('strong', cls || '', String(v))); return e;
+  }));
 
   function detalhe(l) {
     const tr = el('tr', 'abre'), td = el('td');
-    td.colSpan = 11; tr.append(td);
+    td.colSpan = 9; tr.append(td);
     const obs = el('input'); obs.value = l.obsConf; obs.maxLength = 500; obs.placeholder = 'Observação'; obs.style.width = '100%'; obs.setAttribute('aria-label', 'Observação');
     const l1 = el('div', 'linha');
     l1.append(botao('Salvar observação', () => marcar([l], () => ({ obs: obs.value }), 'Observação salva.')));
@@ -121,13 +126,39 @@
     return tr;
   }
 
+  const abrir = chave => { aberto = aberto === chave ? '' : chave; mostrarPendencias(); };
+  function celMotivo(l) {
+    const td = el('td'), motivos = l.motivos || [], obs = [l.obs && 'Contagem: ' + l.obs, l.obsConf && l.obsPor + ': ' + l.obsConf].filter(Boolean);
+    const resto = l.dif ? C.semMotivo(motivos, l.dif) : 0;
+    let b;
+    if (!motivos.length && !obs.length) {
+      if (!l.dif) return td;
+      b = botao(admin ? '+ Informar motivo' : '+ Observação', () => abrir(l.chave), 'mini informar');
+      td.append(b);
+    } else {
+      const caixa = el('span', 'mot'), balao = el('span', 'balao');
+      const rotulo = [motivos.length ? motivos.length + (motivos.length > 1 ? ' motivos' : ' motivo') : '', obs.length ? 'obs.' : ''].filter(Boolean).join(' · ');
+      b = botao('ⓘ ' + rotulo, () => abrir(l.chave), 'mini');
+      balao.setAttribute('role', 'tooltip');
+      for (const x of motivos) balao.append(el('p', '', C.nomeMotivo(x.m) + ': ' + C.fmt(x.q)));
+      if (motivos.length) balao.append(el('p', '', 'Informado por ' + l.motPor));
+      for (const t of obs) balao.append(el('p', '', 'Obs. ' + t));
+      caixa.append(b, balao); td.append(caixa);
+      if (l.dif && resto) td.append(el('small', '', resto > 0 ? 'Sem motivo: ' + C.fmt(resto) : 'Motivos passam da diferença'));
+    }
+    b.setAttribute('aria-label', 'Motivo e observação de ' + l.nome);
+    b.setAttribute('aria-expanded', aberto === l.chave);
+    return td;
+  }
+  const nomeSituacao = l => (l.tipo === 'conflito' ? 'Conflito' : K.etapa(l) === 'divergente' ? K.ROTULO[l.tipo] : K.ETAPAS[K.etapa(l)])
+    + (l.resolvido ? ' · resolvido' : '') + (l.recontado ? ' · recontado' : '');
+
   function mostrarPendencias() {
-    $('cartoes').replaceChildren(...CARTOES.map(([id, nome]) => {
-      const b = botao('', () => { etapaSel = id; selecionados.clear(); aberto = ''; mostrarPendencias(); }, 'cartao' + (id === etapaSel ? ' sel' : ''));
-      b.setAttribute('aria-pressed', id === etapaSel);
-      b.append(el('b', '', atual.linhas.filter(l => id === 'todos' || K.etapa(l) === id).length), document.createTextNode(nome));
-      return b;
-    }));
+    const doLugar = atual.linhas.filter(noLugar), antes = $('fSit').value || 'dif';
+    $('fSit').replaceChildren(...SITUACOES.map(([id, nome, f]) => { const o = el('option', '', nome + ' (' + doLugar.filter(f).length + ')'); o.value = id; return o; }));
+    $('fSit').value = antes;
+    const n = t => doLugar.filter(l => l.tipo === t).length;
+    resumir('resumo', [['Faltas', n('falta'), 'f'], ['Sobras', n('sobra'), 's'], ['Não contados', n('nao_contado')], [dataBR(atual.data) + ' ·', atual.responsaveis.join(', ')]]);
     const ls = filtrados();
     for (const k of [...selecionados]) if (!ls.some(l => l.chave === k)) selecionados.delete(k);
     const todos = el('input'); todos.type = 'checkbox'; todos.setAttribute('aria-label', 'Marcar todos');
@@ -135,41 +166,70 @@
     todos.onchange = () => { for (const l of ls) if (todos.checked) selecionados.add(l.chave); else selecionados.delete(l.chave); mostrarPendencias(); };
     const linhas = [];
     for (const l of ls) {
+      const tr = el('tr', K.etapa(l) === 'recontagem' ? 'falta' : l.tipo === 'falta' || l.tipo === 'sobra' ? l.tipo : '');
+      const cel = (c, cls) => { const td = el('td', cls || ''); if (c instanceof Node) td.append(c); else td.textContent = c === undefined || c === null ? '' : String(c); tr.append(td); return td; };
       const sel = el('input'); sel.type = 'checkbox'; sel.checked = selecionados.has(l.chave); sel.setAttribute('aria-label', 'Selecionar ' + l.nome);
       sel.onchange = () => { if (sel.checked) selecionados.add(l.chave); else selecionados.delete(l.chave); contarSelecao(); };
-      const item = el('td'), nome = botao(l.nome, () => { aberto = aberto === l.chave ? '' : l.chave; mostrarPendencias(); }, 'nome');
+      cel(sel); cel(l.cod);
+      const nome = botao(l.nome, () => abrir(l.chave), 'nome');
       nome.setAttribute('aria-expanded', aberto === l.chave);
-      item.append(nome);
-      if (l.obs) item.append(el('small', '', 'Obs. da contagem: ' + l.obs));
-      if (l.obsConf) item.append(el('small', '', 'Obs. (' + l.obsPor + '): ' + l.obsConf));
+      const item = cel(nome);
+      item.append(el('small', '', l.local + ' · ' + l.familia + (l.quem ? ' · ' + l.quem : '')));
       if (l.corrigido) item.append(el('small', '', 'Corrigido por ' + l.corPor + '. Original: ' + num(l.contado) + '. ' + l.corMotivo));
-      const resto = l.dif ? C.semMotivo(l.motivos, l.dif) : 0;
-      const mot = el('td', '', C.textoMotivos(l.motivos));
-      if ((l.motivos || []).length) mot.append(el('small', '', 'Informado por ' + l.motPor));
-      if (l.dif && resto) mot.append(el('small', '', resto > 0 ? 'Sem motivo: ' + C.fmt(resto) : 'Motivos passam da diferença'));
-      linhas.push([sel, l.cod, item, l.local, l.familia, { n: num(l.saldo) }, { n: num(l.fisico) }, difCel(l.dif), mot,
-        l.tipo === 'conflito' ? 'Conflito' : K.ETAPAS[K.etapa(l)] + (l.resolvido ? ' · resolvido' : '') + (l.recontado ? ' · recontado' : ''), l.quem]);
+      cel(num(l.fisico), 'n'); cel(num(l.saldo), 'n'); cel(l.dif === null ? '' : C.sinal(l.dif), 'n').style.fontWeight = 700;
+      cel(nomeSituacao(l));
+      tr.append(celMotivo(l));
+      const re = DIFERENTE(l) && K.etapa(l) !== 'recontagem' && podeRecontar;
+      cel(re ? botao('Recontar', () => { if (confirm('Pedir recontagem de ' + l.nome + '? A contagem anterior é apagada nos aparelhos de contagem.')) recontagem([l.chave], 'Recontagem pedida.'); }, 'mini') : '');
+      linhas.push(tr);
       if (aberto === l.chave) linhas.push(detalhe(l));
     }
-    tabela('tPend', ['', 'Código', 'Item', 'Setor', 'Grupo', { n: 'Sistema' }, { n: 'Físico' }, { n: 'Diferença' }, 'Motivo', 'Etapa', 'Contado por'], linhas, 'Nenhum item nesta etapa com esses filtros.');
-    if (ls.length) { const th = $('tPend').querySelector('th'); th.append(todos); }
+    tabela('tPend', ['', 'Cód.', 'Produto', { n: 'Cont.' }, { n: 'Sist.' }, { n: 'Dif.' }, 'Situação', 'Motivo e observação', ''], linhas, 'Nenhum item nesta situação.');
+    if (ls.length) $('tPend').querySelector('th').append(todos);
     contarSelecao();
   }
 
-  /* ---------- ajustes ---------- */
+  /* ---------- passo 2: ajustar ---------- */
+  const aAjustar = () => K.ajustes(atual).filter(noLugar);
+  const jaAjustados = () => atual.linhas.filter(l => noLugar(l) && K.etapa(l) === 'ajustado');
+  /* O OMIE IA só precisa do nome e da diferença. */
+  const textoAjuste = ls => ls.map(l => l.nome + '  ' + C.sinal(l.dif)).join('\n');
   function mostrarAjustes() {
-    tabela('tAj', ['Feito', 'Código', 'Item', 'Setor', { n: 'Sistema' }, { n: 'Físico' }, { n: 'Ajuste' }, 'Motivo'], K.ajustes(atual).map(l => {
-      const c = el('input'); c.type = 'checkbox'; c.disabled = !admin || !comMarcas; c.setAttribute('aria-label', 'Ajustado: ' + l.nome);
-      c.onchange = () => marcar([l], () => ({ ajustado: true }), l.nome + ': marcado como ajustado.');
-      return [c, l.cod, l.nome, l.local, { n: num(l.saldo) }, { n: num(l.fisico) }, difCel(l.dif), C.textoMotivos(l.motivos) || 'sem motivo'];
-    }), 'Nenhum ajuste pendente.');
+    const falta = aAjustar(), feitos = jaAjustados(), ver = $('ajVer').value || 'falta';
+    $('ajVer').replaceChildren(...[['falta', 'A ajustar (' + falta.length + ')'], ['feitos', 'Já ajustados (' + feitos.length + ')']].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    $('ajVer').value = ver;
+    const fora = atual.linhas.filter(l => noLugar(l) && (K.etapa(l) === 'recontagem' || l.tipo === 'conflito'));
+    $('ajFora').textContent = fora.length ? 'Ficam de fora (recontagem ou conflito): ' + fora.map(l => l.nome).join(', ') + '.' : '';
+    const feito = ver === 'feitos';
+    tabela('tAj', ['Feito', 'Setor', 'Produto', { n: 'Diferença' }], (feito ? feitos : falta).map(l => {
+      const c = el('input'); c.type = 'checkbox'; c.checked = feito; c.disabled = !admin || !comMarcas; c.setAttribute('aria-label', 'Ajustado: ' + l.nome);
+      c.onchange = () => marcar([l], () => ({ ajustado: c.checked }), l.nome + (c.checked ? ': marcado como ajustado.' : ': marcação desfeita.'));
+      return [c, l.local, l.nome, difCel(l.dif)];
+    }), feito ? 'Nada marcado como ajustado.' : 'Nenhum ajuste pendente.');
+    $('copia').hidden = $('copiar').hidden = !falta.length;
+    $('copiaTxt').value = textoAjuste(falta);
+    $('copiaTxt').rows = Math.min(12, Math.max(2, falta.length));
+    $('ajTodos').hidden = !admin;
+    $('ajTodos').disabled = !falta.length || !comMarcas;
   }
+  $('ajVer').onchange = mostrarAjustes;
+  $('copiar').onclick = async () => {
+    const n = aAjustar().length;
+    try { await navigator.clipboard.writeText($('copiaTxt').value); }
+    catch (e) { $('copiaTxt').select(); if (!document.execCommand('copy')) return msg('Não consegui copiar. Selecione o texto da caixa e copie.'); }
+    msg(n + ' item(ns) copiados. Cole no OMIE IA.');
+  };
+  $('ajTodos').onclick = () => {
+    const ls = aAjustar();
+    if (ls.length && confirm('Confirma que ' + ls.length + ' item(ns) já foram lançados no sistema?')) marcar(ls, () => ({ ajustado: true }), ls.length + ' item(ns) marcados como ajustados.');
+  };
+
   const baixar = (nome, abas) => {
     const a = el('a'); a.href = URL.createObjectURL(new Blob([window.gerarXlsx(abas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   $('ajExcel').onclick = () => baixar('ajustes_' + pasta() + '_' + atual.data + '.xlsx', [{ nome: 'Ajustes', titulos: [0], larguras: [10, 36, 18, 10, 10, 10, 44],
-    linhas: [['Código', 'Item', 'Setor', 'Sistema', 'Físico', 'Ajuste', 'Motivo'], ...K.ajustes(atual).map(l => [l.cod, l.nome, l.local, l.saldo, l.fisico, l.dif, C.textoMotivos(l.motivos)])] }]);
+    linhas: [['Código', 'Item', 'Setor', 'Sistema', 'Físico', 'Ajuste', 'Motivo'], ...aAjustar().map(l => [l.cod, l.nome, l.local, l.saldo, l.fisico, l.dif, C.textoMotivos(l.motivos)])] }]);
 
   /* ---------- setores ---------- */
   const setoresB = () => $('sB').value ? K.setores(empresa(), atual, C.ALMOX, $('sB').value).filter(l => l.nosDois && (!$('sDif').checked || [l.a, l.b].some(s => s.dif || s.conflito))) : [];
@@ -182,72 +242,49 @@
   $('sB').onchange = $('sDif').onchange = mostrarSetores;
   $('sExcel').onclick = () => $('sB').value && baixar('comparacao_setores_' + pasta() + '_' + atual.data + '.xlsx', K.planilhaSetores($('emp').value, atual.data, C.ALMOX, $('sB').value, K.setores(empresa(), atual, C.ALMOX, $('sB').value)));
 
-  /* ---------- fechamento e indicadores ---------- */
-  function mostrarFechamento() {
-    const n = e => atual.linhas.filter(l => K.etapa(l) === e).length;
-    $('fResumo').textContent = dataBR(atual.data) + ' · ' + atual.resumo.total + ' itens · OK ' + atual.resumo.ok + ' · faltas ' + atual.resumo.falta + ' · sobras ' + atual.resumo.sobra
-      + ' · ainda divergentes ' + n('divergente') + ' · em recontagem ' + n('recontagem') + ' · justificados ' + n('justificado') + ' · ajustados ' + n('ajustado');
+  /* ---------- passo 3: concluir ---------- */
+  function mostrarFim() {
+    const n = e => atual.linhas.filter(l => K.etapa(l) === e).length, t = x => atual.linhas.filter(l => l.tipo === x).length;
+    resumir('fResumo', [[dataBR(atual.data) + ' · itens', atual.resumo.total], ['Faltas', t('falta'), 'f'], ['Sobras', t('sobra'), 's'], ['Ajustados', n('ajustado')], ['A ajustar', K.ajustes(atual).length], ['Em recontagem', n('recontagem')]]);
+    const avisos = [];
+    if (K.ajustes(atual).length) avisos.push('Ainda há ajustes para lançar no sistema.');
+    if (n('recontagem')) avisos.push('Há itens em recontagem.');
+    $('fAviso').textContent = avisos.join(' ');
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + '.xlsx', K.planilha($('emp').value, atual));
   $('guardar').onclick = async () => {
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const abertos = atual.linhas.filter(l => K.etapa(l) === 'recontagem').length;
-    if (abertos && !confirm(abertos + ' item(ns) ainda em recontagem entram com o número anterior. Guardar mesmo assim?')) return;
-    try { await pedir('salvarComparacao', { resultado: K.historico(atual) }); mesDados = null; msg('Guardado no histórico. Guardar de novo a mesma data substitui.'); }
+    if (abertos && !confirm(abertos + ' item(ns) ainda em recontagem entram com o número anterior. Concluir mesmo assim?')) return;
+    const falta = K.ajustes(atual).length;
+    if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Concluir mesmo assim?')) return;
+    $('guardar').disabled = true;
+    try { await pedir('salvarComparacao', { resultado: K.historico(atual) }); msg('Conferência concluída e guardada no histórico.'); }
     catch (e) { msg(e.message); }
+    $('guardar').disabled = false;
   };
-  const doMes = () => mesDados.resultados.filter(r => String(r.data).startsWith(mesDados.mes)).sort((a, b) => a.data.localeCompare(b.data));
-  const linhasMes = () => doMes().map(r => {
-    const f = r.itens.filter(i => i.dif < 0), s = r.itens.filter(i => i.dif > 0);
-    return [dataBR(r.data), f.length, s.length, r.itens.filter(i => (i.mot || []).length).length, r.itens.filter(i => i.aj).length];
-  });
-  const CAB_MES = ['Data', 'Itens com falta', 'Itens com sobra', 'Com motivo', 'Ajustados'];
-  async function carregarMes() {
-    const mes = $('mes').value;
-    if (!mes) return false;
-    if (!mesDados || mesDados.mes !== mes || mesDados.pasta !== pasta()) {
-      const p = pasta(), r = await pedir('comparacoes', { ano: mes.slice(0, 4) });
-      mesDados = { mes, pasta: p, resultados: r.resultados };
-    }
-    return true;
-  }
-  $('verMes').onclick = async () => {
-    try {
-      if (!await carregarMes()) return msg('Escolha o mês.');
-      msg(''); $('tMes').hidden = false; $('mesExcel').hidden = !doMes().length;
-      tabela('tMes', CAB_MES, linhasMes(), 'Nada guardado neste mês.');
-    } catch (e) { msg(e.message); }
-  };
-  $('mesExcel').onclick = () => baixar('fechamento_' + mesDados.pasta + '_' + mesDados.mes + '.xlsx', [
-    { nome: 'Por dia', titulos: [0], larguras: [14, 16, 16, 14, 12], linhas: [CAB_MES, ...linhasMes()] },
-    { nome: 'Diferenças', titulos: [0], larguras: [12, 10, 36, 18, 20, 12, 44, 10], linhas: [['Data', 'Código', 'Item', 'Setor', 'Grupo', 'Diferença', 'Motivo', 'Ajustado'],
-      ...doMes().flatMap(r => r.itens.map(i => [dataBR(r.data), i.cod, i.nome, i.local, i.familia, i.dif, C.textoMotivos(i.mot), i.aj ? 'Sim' : '']))] }]);
-
-  /* Indicadores: dias guardados do mês; contam ocorrências, porque as unidades são diferentes. */
-  async function mostrarIndicadores() {
-    $('iFonte').textContent = 'Buscando…';
-    try {
-      $('mes').value = $('mes').value || atual.data.slice(0, 7);
-      await carregarMes();
-    } catch (e) { $('iFonte').textContent = e.message; return; }
-    const dias = doMes(), itens = dias.flatMap(r => r.itens);
-    $('iFonte').textContent = 'Mês ' + dataBR(mesDados.mes) + ' · ' + dias.length + ' dia(s) guardado(s) no histórico. O mês é o escolhido em Fechamento.';
-    const motivos = C.MOTIVOS.map(([m, nome]) => [nome, itens.filter(i => (i.mot || []).some(x => x.m === m)).length]);
-    motivos.push(['Sem motivo informado', itens.filter(i => !(i.mot || []).length).length]);
-    tabela('iMot', ['Motivo', { n: 'Ocorrências' }], itens.length ? motivos.sort((a, b) => b[1] - a[1]).map(([a, b]) => [a, { n: b }]) : []);
-    tabela('iItens', ['Item', 'Setor', { n: 'Vezes que faltou' }, { n: 'Quantidade' }], K.ranking(dias, mesDados.mes).slice(0, 20).map(i => [i.nome, i.local, { n: i.vezes }, { n: C.fmt(i.quantidade) }]));
-    const setores = [...new Set(itens.map(i => i.local))].map(s => [s, dias.filter(r => r.itens.some(i => i.local === s)).length, itens.filter(i => i.local === s).length]);
-    tabela('iSet', ['Setor', { n: 'Dias com diferença' }, { n: 'Ocorrências' }], setores.sort((a, b) => b[2] - a[2]).map(([a, b, c]) => [a, { n: b }, { n: c }]));
-  }
 
   /* ---------- geral ---------- */
-  let abaAtual = 'pend';
+  let abaAtual = 'pend', passo = 'pend';
   function mostrarAba() {
-    for (const b of $('abas').children) { b.classList.toggle('p', b.dataset.a === abaAtual); $(b.dataset.a).hidden = b.dataset.a !== abaAtual; }
+    const ordem = ['pend', 'aj', 'fim'];
+    for (const id of [...ordem, 'set']) $(id).hidden = id !== abaAtual;
+    for (const b of $('passos').children) {
+      b.classList.toggle('feito', ordem.indexOf(b.dataset.a) < ordem.indexOf(abaAtual));
+      if (b.dataset.a === abaAtual) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    }
+    $('passos').hidden = abaAtual === 'set';
+    $('fSetor').hidden = $('fGrupo').hidden = !atual || abaAtual === 'set' || abaAtual === 'fim';
+    $('bSetores').textContent = abaAtual === 'set' ? '← Voltar à conferência' : 'Comparar setores';
+    $('bSetores').setAttribute('aria-pressed', abaAtual === 'set');
+    $('bSetores').hidden = !atual;
     if (!atual) return;
-    ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fec: mostrarFechamento, ind: mostrarIndicadores })[abaAtual]();
+    ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fim: mostrarFim })[abaAtual]();
   }
-  for (const b of $('abas').children) b.onclick = () => { abaAtual = b.dataset.a; mostrarAba(); };
+  const ir = a => { msg(''); abaAtual = a; if (a !== 'set') passo = a; mostrarAba(); window.scrollTo(0, 0); };
+  for (const b of $('passos').children) b.onclick = () => ir(b.dataset.a);
+  document.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ir(b.dataset.ir); });
+  $('bSetores').onclick = () => ir(abaAtual === 'set' ? passo : 'set');
   const recalcular = () => { atual = K.aplicarMarcas(base, marcas); mostrarAba(); };
 
   async function marcar(linhas, campos, aviso) {
@@ -271,7 +308,7 @@
   async function buscar() {
     const data = $('data').value, v = ++vez;
     if (!data) return msg('Escolha a data.');
-    msg('Buscando…'); base = atual = null; mesDados = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true;
+    msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; mostrarAba();
     try {
       const contagens = (await pedir('contagens', { data })).arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
       const lista = await chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' });
@@ -291,7 +328,6 @@
       $('sB').replaceChildren(...outros.map(l => el('option', '', l)));
       $('sB').value = outros.find(l => C.norm(l) === 'bar da piscina') || outros[0] || '';
       $('corpo').hidden = false;
-      $('mes').value = data.slice(0, 7); $('tMes').hidden = true; $('mesExcel').hidden = true;
       recalcular();
     } catch (e) { if (v === vez) msg(e.message); }
   }
@@ -309,11 +345,6 @@
   }
   $('recontar').onclick = () => { if (confirm('Pedir recontagem de ' + selecionados.size + ' item(ns)? A contagem anterior deles é apagada nos aparelhos de contagem.')) recontagem([...selecionados], 'Recontagem pedida.'); };
   $('encerrar').onclick = () => { if (confirm('Encerrar todas as recontagens pedidas desta empresa?')) recontagem([], 'Recontagens encerradas.'); };
-  $('ajustar').onclick = () => {
-    const ls = K.ajustes(atual).filter(l => selecionados.has(l.chave));
-    if (!ls.length) return msg('Os selecionados não têm ajuste pendente.');
-    if (confirm('Confirma que ' + ls.length + ' item(ns) já foram lançados no sistema?')) { selecionados.clear(); marcar(ls, () => ({ ajustado: true }), ls.length + ' item(ns) marcados como ajustados.'); }
-  };
   $('loteMot').onchange = () => {
     const m = $('loteMot').value; $('loteMot').value = '';
     if (!m) return;
@@ -326,13 +357,12 @@
   $('emp').replaceChildren(...estado.empresas.map(e => el('option', '', e.nome)));
   $('emp').value = (estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0]).nome;
   $('data').value = hoje();
-  opcoes('fMot', 'Todos os motivos', [['-', 'Sem motivo'], ...C.MOTIVOS]);
   opcoes('loteMot', 'Aplicar motivo aos selecionados…', C.MOTIVOS);
   $('buscar').onclick = buscar;
   $('emp').onchange = buscar;
   $('data').onchange = buscar;
-  $('verMes').disabled = false;
-  for (const id of ['fSetor', 'fGrupo', 'fMot', 'fQuem']) $(id).onchange = mostrarPendencias;
+  for (const id of ['fSit', 'fQuem']) $(id).onchange = mostrarPendencias;
+  for (const id of ['fSetor', 'fGrupo']) $(id).onchange = () => { selecionados.clear(); mostrarAba(); };
   $('fBusca').oninput = mostrarPendencias;
   mostrarAba();
   buscar();

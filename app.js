@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 58;
+  const VERSAO = 59;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1603,8 +1603,27 @@
     if (scrollY > Math.max(160, aPartirDe + 60)) recolher(true);
   }, { passive: true });
   $('mTrat').onclick = () => { location.href = 'tratamento.html'; };
+  /* Menu ao lado, no computador: Cadastros e Configurações abrem o menu só com a parte deles. */
+  function abrirSecao(secao) {
+    const d = $('dMenu');
+    if (!secao) return;
+    if (!identificado()) return pedirUsuario();
+    ajustarMenu();
+    if (secao === 'conf') {
+      if (!$('mTrat').hidden) return $('mTrat').click();
+      if (!$('mComp').hidden) return $('mComp').click();
+      return alert(servidor() ? 'A Conferência não está liberada para o seu usuário.' : 'Conecte ao Google em Configurações para usar a Conferência.');
+    }
+    d.dataset.secao = secao;
+    d.querySelector('.topo h3').textContent = secao === 'cad' ? 'Cadastros' : 'Configurações';
+    d.showModal();
+  }
+  document.querySelectorAll('#lado button').forEach(b => { b.onclick = () => abrirSecao(b.dataset.secao); });
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
+  /* Voltando da tela Conferência: o endereço diz qual parte abrir. */
+  const secaoPedida = { '#cadastros': 'cad', '#config': 'config' }[location.hash];
+  if (secaoPedida) { history.replaceState(null, '', location.pathname + location.search); if (identificado() && matchMedia('(min-width:1000px) and (pointer:fine)').matches) setTimeout(() => abrirSecao(secaoPedida)); }
   mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();
   document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + VERSAO; });
   document.querySelectorAll('.novaV button').forEach(b => { b.onclick = () => location.reload(); });
