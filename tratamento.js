@@ -248,14 +248,14 @@
     resumir('fResumo', [[dataBR(atual.data) + ' · itens', atual.resumo.total], ['Faltas', t('falta'), 'f'], ['Sobras', t('sobra'), 's'], ['Ajustados', n('ajustado')], ['A ajustar', K.ajustes(atual).length], ['Em recontagem', n('recontagem')]]);
     const avisos = [];
     if (K.ajustes(atual).length) avisos.push('Ainda há ajustes para lançar no sistema.');
-    if (n('recontagem')) avisos.push('Há itens em recontagem.');
+    if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só conclui quando a recontagem voltar. Depois toque em Atualizar.');
     $('fAviso').textContent = avisos.join(' ');
+    $('guardar').disabled = !!n('recontagem');
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + '.xlsx', K.planilha($('emp').value, atual));
   $('guardar').onclick = async () => {
+    if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
-    const abertos = atual.linhas.filter(l => K.etapa(l) === 'recontagem').length;
-    if (abertos && !confirm(abertos + ' item(ns) ainda em recontagem entram com o número anterior. Concluir mesmo assim?')) return;
     const falta = K.ajustes(atual).length;
     if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Concluir mesmo assim?')) return;
     $('guardar').disabled = true;

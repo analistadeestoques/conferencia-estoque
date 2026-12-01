@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [60, '01/12/2026', 'Computador: Cadastros e Configurações viraram telas. Conferência só conclui depois que a recontagem voltar.'],
   [59, '01/12/2026', 'No computador: menu ao lado e tela Conferência com os passos Conferir, Ajustar (copiar nome e diferença para o OMIE IA) e Concluir. Fechamento do mês e Indicadores saíram.'],
   [58, '01/12/2026', 'Importar Excel: Shangrila e motéis aceitam a planilha sem a coluna Minha Empresa. Os itens entram na empresa aberta, no setor do local de estoque.'],
   [57, '01/12/2026', 'Excluir vale só para o setor em que você está (em Itens e em Grupos). Em Itens, o botão Mover leva os marcados para outro grupo.'],

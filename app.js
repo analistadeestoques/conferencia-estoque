@@ -57,6 +57,7 @@
     $('filtro').querySelector('[value=div]').disabled = s.cego;
     lista();
     $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]);
+    dispatchEvent(new Event('conf:mudou'));
   }
 
   /* Contagens de hoje enviadas por outros aparelhos: só para mostrar, nunca entram na contagem deste. */
@@ -485,7 +486,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 59;
+  const VERSAO = 60;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -497,6 +498,7 @@
     $('resp').textContent = $('respC').textContent = (identificado() && estado.usuario) || '—';
     $('dataC').textContent = $('data').textContent;
     $('verC').textContent = VERSAO;
+    dispatchEvent(new Event('conf:mudou'));
   }
   /* Senha: evita contar no nome de outra pessoa por engano. Não é segurança forte. */
   const cadastrado = nome => (estado.usuarios || []).find(n => C.norm(n) === C.norm(nome));
@@ -1248,7 +1250,8 @@
   const pedir = (msg, atual) => (prompt(msg, atual || '') || '').trim();
   const gravar = () => { salvar(); tudo(); salvar(); };
   const mudou = () => { gravar(); fechar(); };
-  $('bMenu').onclick = () => { ajustarMenu(); $('dMenu').showModal(); };
+  /* No computador não há janela de menu: Cadastros e Configurações são telas. */
+  $('bMenu').onclick = () => { if (window.PC && window.PC.ativo()) return window.PC.pintar(); ajustarMenu(); $('dMenu').showModal(); };
   $('mNov').onclick = () => {
     let dia = '', cartao;
     $('nLista').textContent = '';
@@ -1307,7 +1310,7 @@
           estado.empresas = estado.empresas.filter(x => x !== e); return true; }, 'x']]])
     },
     nova: {
-      titulo: () => 'Nova conferência', porEmpresa: true, txt: 'Escolha o grupo. Zera contagens, saldo e observações dele em todos os setores; os itens ficam.',
+      titulo: () => 'Zerar um grupo', porEmpresa: true, txt: 'Escolha o grupo. Zera contagens, saldo e observações dele em todos os setores; os itens ficam.',
       linhas: () => emp().setores.map(s => [s.nome, [['Zerar', () => { if (!confirm('Zerar contagens, saldo e observações de “' + s.nome + '”?' + avisoZerar())) return false; zerarEnviando([s]); return true; }, 'x']]])
     },
     zerar: {
@@ -1441,6 +1444,13 @@
     $('iStat').textContent = n && !$('iLocal').value ? 'Para excluir, escolha um setor no filtro.' : resumo;
   }
   function emLote(fazer) { fazer(); marcados.clear(); gravar(); listaDeItens(); }
+  /* A tela Cadastros usa as mesmas ações em lote (e as mesmas perguntas) da janela de itens. */
+  function marcarDeFora(ids, local, grupo) {
+    const e = emp();
+    marcados.clear(); ids.forEach(k => marcados.add(k));
+    opcoes($('iLocal'), [['', 'Todos'], ...C.locaisDe(e).map(x => [x, x])], local);
+    opcoes($('iGrupo'), [['', 'Todos'], ...e.setores.map(x => [x.nome, x.nome])], grupo);
+  }
   $('iTodos').onchange = () => { marcados.clear(); if ($('iTodos').checked) visiveisNaBusca.forEach(k => marcados.add(k)); listaDeItens(); };
   $('iAtivar').onclick = () => {
     const l = desativadosMarcados(), e = emp();
@@ -1470,9 +1480,10 @@
     const r = C.moverParaGrupo(emp(), ativosMarcados(), $('mvDest').value), para = $('mvDest').value;
     $('dMover').close(); marcados.clear(); gravar();
     /* O filtro de grupo continua na origem: dá para marcar o próximo lote. */
-    listaDeItens();
+    listaDeItens(); tudo();
     alert(itensDe(r.movidos) + (r.movidos === 1 ? ' movido' : ' movidos') + ' para ' + para + '.' + bloco('Já existem nesse setor e não foram movidos', r.conflitos));
   };
+  let deFora = false; /* edição aberta pela tela Cadastros do computador */
   const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens'; };
   function abrirItem(s, it) {
     const e = emp();
@@ -1485,9 +1496,9 @@
     $('iExcluirUm').textContent = 'Excluir de ' + meu;
     telaDeItens(true);
   }
-  const fimDaEdicao = () => { telaDeItens(false); filtrar(); };
+  const fimDaEdicao = () => { if (deFora) { deFora = false; $('dItens').close(); return tudo(); } telaDeItens(false); filtrar(); };
   const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; opcoes($('iLocal'), [[loc(), loc()]], loc()); $('iGrupo').replaceChildren(); };
-  $('mItensEd').onclick = () => { fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
+  $('mItensEd').onclick = () => { deFora = false; fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
   /* Mudou o filtro: desmarca, para nada escondido ser apagado sem querer. */
   const filtrar = () => { marcados.clear(); listaDeItens(); };
   $('iQ').oninput = filtrar;
@@ -1603,27 +1614,15 @@
     if (scrollY > Math.max(160, aPartirDe + 60)) recolher(true);
   }, { passive: true });
   $('mTrat').onclick = () => { location.href = 'tratamento.html'; };
-  /* Menu ao lado, no computador: Cadastros e Configurações abrem o menu só com a parte deles. */
-  function abrirSecao(secao) {
-    const d = $('dMenu');
-    if (!secao) return;
-    if (!identificado()) return pedirUsuario();
-    ajustarMenu();
-    if (secao === 'conf') {
-      if (!$('mTrat').hidden) return $('mTrat').click();
-      if (!$('mComp').hidden) return $('mComp').click();
-      return alert(servidor() ? 'A Conferência não está liberada para o seu usuário.' : 'Conecte ao Google em Configurações para usar a Conferência.');
-    }
-    d.dataset.secao = secao;
-    d.querySelector('.topo h3').textContent = secao === 'cad' ? 'Cadastros' : 'Configurações';
-    d.showModal();
-  }
-  document.querySelectorAll('#lado button').forEach(b => { b.onclick = () => abrirSecao(b.dataset.secao); });
+  Object.assign(window.App, { loc, irPara, ajustarMenu,
+    novoNome: tela => { if (TELAS[tela].criar()) gravar(); },
+    novoSetorLocal: () => { const n = pedir('Nome do novo setor (ex.: Cozinha, Bar da piscina, PDV)'); if (!n) return;
+      try { const l = C.criarLocal(emp(), n); estado.sel.loc = l; } catch (e) { return alert(e.message); } gravar(); },
+    editarItem: id => { const s = emp().setores.find(x => x.itens.some(i => i.id === id)); if (!s) return;
+      deFora = true; abrirItem(s, s.itens.find(i => i.id === id)); $('dItens').showModal(); },
+    lote: (botao, ids, local, grupo) => { marcarDeFora(ids, local, grupo); $(botao).onclick(); } });
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
-  /* Voltando da tela Conferência: o endereço diz qual parte abrir. */
-  const secaoPedida = { '#cadastros': 'cad', '#config': 'config' }[location.hash];
-  if (secaoPedida) { history.replaceState(null, '', location.pathname + location.search); if (identificado() && matchMedia('(min-width:1000px) and (pointer:fine)').matches) setTimeout(() => abrirSecao(secaoPedida)); }
   mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();
   document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + VERSAO; });
   document.querySelectorAll('.novaV button').forEach(b => { b.onclick = () => location.reload(); });

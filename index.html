@@ -282,10 +282,37 @@ body{padding-left:200px}
 #lado button[aria-current]{background:#e6f1f8;font-weight:600}
 footer{left:200px}
 #bMenu{display:none}
-#dMenu[data-secao] #gRel{display:none}
-#dMenu[data-secao=cad] :is(#gAp,#gSeg,#gInv,#mNov,#mAdmTxt,.versao){display:none}
-#dMenu[data-secao=config] :is(#gItens,#gCad){display:none}
+#lado .quemPc{margin-top:auto;padding:12px 12px 0;font-size:13px;color:var(--mut)}
+body[data-pc] :is(header,#lista,#desfazer,#bImpConf){display:none!important}
+body[data-pc] #pc{display:block}
+body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 }
+#pc{display:none;max-width:1040px;margin:0 auto;padding:24px 32px 100px}
+#pc h1{font-size:24px;margin:0}
+#pc .topoPc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+#pc .topoPc h1{flex-basis:100%}
+#pc th:first-child,#pc td:first-child{width:44px}
+#pc label.filtro{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mut)}
+#pc label.filtro select{background:#f0f2f5;border-color:transparent;font-weight:600;color:var(--tx)}
+#pc .botao{border-radius:23px;min-height:44px;padding:8px 18px}
+#pc input.busca{min-width:220px;align-self:flex-end}
+#pc .topoPc>button{align-self:flex-end}
+#pc .caixa{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:4px 14px}
+#pc table{border-collapse:collapse;width:100%;font-size:15px}
+#pc th,#pc td{padding:9px 8px;border-bottom:1px solid #e6eaef;text-align:left}
+#pc th{font-size:13px;color:var(--mut)}#pc tr:last-child td{border-bottom:0}
+#pc td input[type=checkbox],#pc th input[type=checkbox]{min-height:0;width:20px;height:20px}
+#pc .liga{border:0;background:none;padding:0;min-height:0;color:#005a8c;font-weight:600;text-decoration:underline}
+#pc .lote{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 8px;border-bottom:1px solid var(--bd)}
+#pc .lote strong{margin-right:8px}#pc .lote button{min-height:36px;padding:4px 14px}
+#pc .links{display:flex;gap:22px;flex-wrap:wrap;margin-top:16px}
+#pc .colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px 24px;align-items:start}
+#pc h2{margin:0 0 6px;font-size:13px;letter-spacing:.04em}
+#pc section.bloco{margin-bottom:18px}
+#pc .linhaCfg{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #e6eaef}
+#pc .linhaCfg:last-child{border-bottom:0}
+#pc .linhaCfg div{flex:1;min-width:0}#pc .linhaCfg small{display:block;color:var(--mut)}
+#pc .nota{color:var(--mut);font-size:14px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -296,7 +323,9 @@ footer{left:200px}
   <button type="button" data-secao="cad">Cadastros</button>
   <button type="button" data-secao="conf">Conferência</button>
   <button type="button" data-secao="config">Configurações</button>
+  <div class="quemPc"><b id="pcQuem" style="display:block;padding:0"></b><button type="button" id="pcTrocar" class="liga" style="padding:4px 0">Trocar usuário</button></div>
 </nav>
+<div id="pc"></div>
 <div id="aviso"></div>
 <div class="novaV" id="vNova" role="status" hidden><span>Há uma versão nova do app.</span><button type="button">Atualizar</button></div>
 <header>
@@ -466,8 +495,8 @@ footer{left:200px}
 <button type="button" class="opc" id="mLocais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12M9 21v-7h6v7"/></svg><b>Setores</b><small>Setores de cada empresa e seus grupos</small></button>
 <button type="button" class="opc" id="mSetores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3z"/></svg><b>Grupos</b><small>Criar, renomear ou excluir</small></button>
 <button type="button" class="opc" id="mEmpresas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h10v18M15 9h5v12M3 21h18M8 7h4M8 11h4M8 15h4"/></svg><b>Empresas</b><small>Criar, renomear ou excluir</small></button></div></section>
-<section class="grupo" id="gInv"><h4>Inventário</h4><div class="cartao"><button type="button" class="opc" id="mNova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.200M17 2v4h4"/></svg><b>Nova conferência</b><small>Você escolhe o setor que será zerado</small></button>
-<button type="button" class="opc x" id="mZerar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14"/></svg><b>Zerar saldos</b><small>Você escolhe a empresa. Baixa um backup antes</small></button></div></section>
+<section class="grupo" id="gInv"><h4>Inventário</h4><div class="cartao"><button type="button" class="opc" id="mNova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.200M17 2v4h4"/></svg><b>Zerar um grupo</b><small>Apaga contagens, saldo e observações do grupo</small></button>
+<button type="button" class="opc x" id="mZerar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14"/></svg><b>Zerar saldos da empresa</b><small>Você escolhe a empresa. Baixa um backup antes</small></button></div></section>
 <section class="grupo" id="gAp"><h4>Aparelhos e usuários</h4><div class="cartao"><button type="button" class="opc" id="mSouAdm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><b>Definir-me como administrador</b><small>Libera o cadastro de usuários</small></button>
 <button type="button" class="opc" id="mLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><b>Enviar link de conexão</b><small>Para ligar outro celular ou tablet</small></button>
 <button type="button" class="opc" id="mLista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg><b>Enviar lista de itens</b><small>Os aparelhos recebem itens e saldo</small></button>
@@ -561,6 +590,7 @@ footer{left:200px}
 <script src="motel.js"></script>
 <script src="novidades.js"></script>
 <script src="app.js"></script>
+<script src="pc.js"></script>
 <script src="tela-comparar.js"></script>
 <script src="tela-motel.js"></script>
 </body>
