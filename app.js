@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 54;
+  const VERSAO = 55;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1020,8 +1020,7 @@
     return r;
   }
   /* Digitação ainda não somada: não mexe na tela agora. */
-  const digitando = () => [...document.querySelectorAll('.it .valor:not(.ponto)')].some(i => i.value.trim()) ||
-    !!(document.activeElement && document.activeElement.classList.contains('valor'));
+  const digitando = () => [...document.querySelectorAll('.it .valor')].some(i => i.value.trim());
   let sincLista = null;
   function sincronizarLista() {
     if (!sincLista) sincLista = (async () => {
@@ -1032,15 +1031,16 @@
       const r = await chamar('lista', { versao: mesmo ? info.versao : '' });
       gravarInfo({ url: cfg.url });
       if (!r.versao) return;
-      gravarInfo({ quando: r.quando || '' });
       if (r.origem === idAparelho()) {
-        gravarInfo({ origem: true, recontagens: r.recontagens || {} });
+        gravarInfo({ quando: r.quando || '', origem: true, recontagens: r.recontagens || {} });
         avisos();
         if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) await enviarLista(true);
         return;
       }
       gravarInfo({ origem: false });
+      /* Número digitado e ainda não gravado: tenta depois. O horário do saldo só muda quando ele é aplicado. */
       if (digitando()) return;
+      gravarInfo({ quando: r.quando || '' });
       let mudou = false;
       if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1 }); mudou = true; }
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
