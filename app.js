@@ -61,7 +61,7 @@
   }
 
   /* Contagens de hoje enviadas por outros aparelhos: só para mostrar, nunca entram na contagem deste. */
-  let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [];
+  let recebidas = { emp: '', data: '', quando: 0, mapa: new Map() }, recebendo = false, pintores = [], avisoConf = null;
   /* Bar da piscina: o mesmo item é contado em três pontos. As quantidades preenchidas continuam em cont (que é o que se soma e envia);
      estado.pontos só guarda de qual ponto veio cada uma. */
   const PONTOS = ['Restaurante', 'Bar piscina', 'Bar molhado'];
@@ -218,14 +218,15 @@
   function pintarTopo(n) {
     const grupo = grupos().length ? setor().nome : 'Nenhum grupo', onde = loc() + ' · ' + grupo;
     const conf = confDe(emp(), loc(), setor().nome);
-    $('ondeEmp').textContent = $('fxEmp').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome;
-    $('ondeLoc').textContent = $('fxLoc').textContent = onde;
+    $('fxEmp').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome;
+    $('fxLoc').textContent = onde;
     const total = n[''], feitos = total - n.nao_contado, largura = (total ? 100 * feitos / total : 0) + '%';
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
     $('progBarra').style.width = $('fxBarra').style.width = largura;
     $('progN').textContent = feitos + ' de ' + total + (visao ? ' · ' + visao : '');
     $('fxN').textContent = feitos + '/' + total + (visao ? ' · ' + visao : '');
     $('fxRec').hidden = !n.recont;
+    $('bPronto').hidden = !(total && !n.nao_contado);
     const quando = infoLista().quando ? new Date(infoLista().quando) : null;
     const dia = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
     const velho = !!quando && quando.toDateString() !== new Date().toDateString();
@@ -234,6 +235,12 @@
     $('progSaldo').classList.toggle('velho', velho);
     $('fxVelho').textContent = velho ? saldo : '';
     $('fxVelho').hidden = !velho;
+    pintarConf();
+    $('bRecont').hidden = !n.recont;
+    $('bRecont').setAttribute('aria-pressed', $('filtro').value === 'recont');
+    if (!n.recont && $('filtro').value === 'recont') { $('filtro').value = ''; lista(); }
+    $('bRecontN').textContent = n.recont;
+    $('bRecont').setAttribute('aria-label', 'Recontagem pedida: ' + n.recont + (n.recont === 1 ? ' item' : ' itens'));
   }
 
   function linha(it) {
@@ -243,9 +250,9 @@
     titulo.append(el('span', 'desc', it.nome));
     if (it.un) titulo.append(el('span', 'un', it.un));
     nm.append(titulo);
-    const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), add = el('button', 'p', '+'), chips = el('div', 'chips');
+    const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), chips = el('div', 'chips');
     inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'enter';
-    add.title = 'Somar'; ent.append(inp, add); cont.append(ent);
+    ent.append(inp); cont.append(ent);
     let abertas = false; /* parcelas à mostra */
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
@@ -265,7 +272,7 @@
     obs.addEventListener('blur', () => { obs.hidden = true; pintar(); });
     bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
-    menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do +, para o título usar a largura toda */
+    menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do campo, para o título usar a largura toda */
     let aberto = -1; /* ponto com os lançamentos à mostra */
     const lancados = el('div', 'lancados');
     const pIni = pontosDe(s, it);
@@ -428,7 +435,6 @@
     });
     /* Valor digitado e não confirmado também conta ao sair do campo. */
     inp.addEventListener('change', somar);
-    add.onclick = () => { somar(); inp.focus(); };
     pintar();
     pintores.push(pintar);
     return d;
@@ -487,7 +493,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 64;
+  const VERSAO = 65;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -728,38 +734,64 @@
       }
     }
     gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }) });
-    $('dRec').close();
+    fecharLocal(); avisoConf = null;
     $('q').value = ''; $('filtro').value = '';
     irPara(e.id, c.local, its[0].s.id);
     scrollTo(0, 0);
   }
-  function listarRecebidas() {
-    const lista = recebidasConf();
-    $('recLista').replaceChildren(...lista.map(c => {
-      const e = Q.empresaDe(estado.empresas, c.empresa), s = situacaoConf(c), b = el('button', 'rec'), t = el('span');
-      b.type = 'button';
-      t.append(el('b', '', Q.idTxt(c.id)), el('strong', '', c.local + ' · ' + Q.nomeGrupo(e, c.grupo)),
-        el('small', '', e.nome + ' · ' + s.itens + (s.itens === 1 ? ' item' : ' itens')));
-      b.append(t, el('em', s.recontar ? 'recontar' : s.enviada ? 'enviada' : '', s.recontar ? 'Recontar ' + s.recontar : s.enviada ? 'Enviada' : 'Para contar'));
+  /* Aguardando: ainda não iniciada, ou com recontagem pedida. */
+  const pendente = c => { const s = situacaoConf(c); return s.recontar > 0 || (!s.enviada && !(infoLista().iniciadas || {})[c.id]); };
+  /* Iniciar só com a autorização de quem conta; conferência já iniciada abre direto. */
+  function iniciarConf(c) {
+    const e = Q.empresaDe(estado.empresas, c.empresa), s = situacaoConf(c), iniciada = !!(infoLista().iniciadas || {})[c.id] || s.recontar > 0;
+    const outra = e.id !== emp().id;
+    if (!iniciada) {
+      let msg = 'Iniciar a contagem?\n\n' + Q.idTxt(c.id) + ' ' + Q.nomeGrupo(e, c.grupo) + '\n' + e.nome + ' · ' + c.local + ' · ' + s.itens + (s.itens === 1 ? ' item' : ' itens');
+      if (outra) msg += '\n\nVocê está contando no ' + emp().nome + '. Ao iniciar, o celular passa para o ' + e.nome + '. O que já foi contado fica guardado.';
+      if (!confirm(msg)) return;
+    } else if (outra && !confirm('Trocar para o ' + e.nome + '? O que já foi contado no ' + emp().nome + ' fica guardado.')) return;
+    abrirConf(c);
+  }
+  /* Caixa do topo: empresa e número de conferências aguardando; azul quando chega uma nova. Linha de IDs logo abaixo. */
+  function pintarConf() {
+    const todas = recebidasConf(), pend = todas.filter(pendente), e = emp(), ini = infoLista().iniciadas || {};
+    if (avisoConf && !pend.length) avisoConf = null;
+    const novo = avisoConf, outra = novo && novo.empresa !== e.nome;
+    const texto = novo ? (novo.recontagem ? 'Recontagem a realizar' : 'Nova conferência' + (outra ? ' · ' + novo.empresa : ' a realizar')) : e.nome;
+    $('onde').classList.toggle('novo', !!novo);
+    $('ondeSino').hidden = !novo;
+    $('ondeEmp').textContent = '';
+    $('ondeLoc').textContent = texto;
+    $('ondeN').hidden = !pend.length; $('ondeN').textContent = pend.length;
+    $('onde').setAttribute('aria-label', texto + (pend.length ? ' — ' + pend.length + (pend.length === 1 ? ' aguardando' : ' aguardando') : '') + '. Tocar para ver as conferências.');
+    const aqui = todas.filter(c => c.empresa === C.nomeArq(e.nome) && (ini[c.id] || situacaoConf(c).recontar) && !situacaoConf(c).enviada);
+    const atual = grupos().length ? confDe(e, loc(), setor().nome) : null;
+    if (atual && !aqui.some(x => x.id === atual.id) && (ini[atual.id] || situacaoConf(atual).recontar)) aqui.push(atual);
+    const chips = aqui.map(c => {
+      const b = el('button', '', Q.idTxt(c.id));
+      b.type = 'button'; b.setAttribute('aria-pressed', !!atual && atual.id === c.id);
       b.onclick = () => abrirConf(c);
       return b;
-    }));
-    if (!lista.length) $('recLista').append(el('p', '', 'Nenhuma conferência recebida.'));
+    });
+    $('chipsConf').hidden = !chips.length;
+    $('chipsConf').replaceChildren(...chips);
   }
   const vistas = new Set();
-  /* Abre sozinha, uma vez, quando chega algo para contar ou recontar. */
+  /* Quando chega algo para contar ou recontar, a caixa do topo avisa (sem abrir janela por cima da contagem). */
   function mostrarRecebidas() {
     if (!toque() || !identificado()) return;
-    if ($('dRec').open) return listarRecebidas();
-    if (document.querySelector('dialog[open]') || digitando() || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
-    let novo = false;
+    const ini = infoLista().iniciadas || {};
+    let novo = null;
     for (const c of recebidasConf()) {
       const s = situacaoConf(c), k = c.id + '|' + s.recontar;
-      if (!s.enviada && !vistas.has(k)) { vistas.add(k); novo = true; }
+      if (!s.enviada && !vistas.has(k)) {
+        vistas.add(k);
+        const e = Q.empresaDe(estado.empresas, c.empresa), recont = s.recontar > 0 && !!ini[c.id];
+        if (!novo || (novo.recontagem && !recont)) novo = { empresa: e.nome, recontagem: recont };
+      }
     }
-    if (novo) { listarRecebidas(); $('dRec').showModal(); }
+    if (novo) { avisoConf = novo; pintarConf(); }
   }
-  const abrirRecebidas = () => { listarRecebidas(); $('dRec').showModal(); sincronizarLista(); };
 
   /* Quando o saldo de cada grupo foi informado neste computador (para a situação na tela Início). */
   const KSALDOEM = KEY + '-saldo-em';
@@ -952,7 +984,7 @@
   /* O relatório leva quem contou o setor; se ninguém contou ainda, quem está usando. */
   $('q').oninput = $('filtro').onchange = lista;
   $('bFiltros').onclick = () => { const abrir = $('menuF').hidden; fecharMenus(); $('menuF').hidden = !abrir; $('bFiltros').setAttribute('aria-expanded', abrir); };
-  $('menuF').addEventListener('click', e => { if (e.target.closest('button')) fecharMenus(); });
+  $('menuF').addEventListener('click', e => { if (e.target.closest('button')) { fecharMenus(); fecharLocal(); } });
 
   /* Telas do menu escolhem empresa, setor e grupo nelas mesmas; a tela de contagem acompanha. */
   const irPara = (empresaId, local, setorId) => { estado.sel = { emp: empresaId, set: setorId || '', loc: local }; salvar(); tudo(); salvar(); };
@@ -1338,7 +1370,6 @@
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
   /* Celular aberto: procura conferência nova ou recontagem de tempos em tempos. */
   setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
-  $('recSem').onclick = () => $('dRec').close();
 
   /* O que a tela de conferência das contagens usa. */
   window.App = { emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
@@ -1666,7 +1697,7 @@
   /* Topo do celular. */
   const topo = document.querySelector('header');
   let aPartirDe = 0;
-  function fecharLocal() { $('pLocal').hidden = true; topo.classList.remove('escolhendo'); $('onde').setAttribute('aria-expanded', 'false'); }
+  function fecharLocal() { $('pLocal').hidden = true; $('menuF').hidden = true; topo.classList.remove('escolhendo'); $('onde').setAttribute('aria-expanded', 'false'); }
   function fecharBusca() {
     topo.classList.remove('buscando');
     $('bLupa').setAttribute('aria-expanded', 'false');
@@ -1678,9 +1709,10 @@
     /* A posição é lida depois do desenho: a rolagem se ajusta sozinha quando o topo cresce. */
     if (!sim) { aPartirDe = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { aPartirDe = scrollY; })); }
   }
-  function pintarLocal() {
-    const partes = [['Empresa', 'emp'], ['Setor', 'loc'], ['Grupo', 'set']].flatMap(([titulo, id]) => {
-      const caixa = el('div');
+  /* Empresa, setor e grupo à mão (para contar fora de uma conferência). */
+  function escolhaManual() {
+    return [['Empresa', 'emp'], ['Setor', 'loc'], ['Grupo', 'set']].flatMap(([titulo, id]) => {
+      const caixa = el('div', 'seg');
       for (const o of $(id).options) {
         const b = el('button', '', o.textContent);
         b.type = 'button';
@@ -1694,22 +1726,44 @@
       }
       return [el('h5', '', titulo), caixa];
     });
-    if (recebidasConf().length) {
-      const b = el('button', 'recAbrir', 'Conferências recebidas (' + recebidasConf().length + ')');
-      b.type = 'button'; b.onclick = () => { fecharLocal(); abrirRecebidas(); };
-      partes.unshift(b);
+  }
+  /* Ao tocar na caixa do topo: as conferências por empresa (uma linha cada) e, embaixo, as abas da lista e Finalizar. */
+  function pintarLocal() {
+    const todas = recebidasConf(), ini = infoLista().iniciadas || {}, aqui = C.nomeArq(emp().nome);
+    const atual = grupos().length ? confDe(emp(), loc(), setor().nome) : null;
+    const partes = [];
+    const nomes = [...new Set(todas.map(c => c.empresa))].sort((a, b) => (b === aqui) - (a === aqui));
+    for (const nome of nomes) {
+      const e = Q.empresaDe(estado.empresas, nome), lista = todas.filter(c => c.empresa === nome), n = lista.filter(pendente).length;
+      const cab = el('h5'); cab.append(el('strong', '', e.nome), ' · ' + (n ? n + ' aguardando' : 'nenhuma aguardando'));
+      const seg = el('div', 'lista');
+      for (const c of lista) {
+        const s = situacaoConf(c), b = el('button', 'cl'), t = el('span');
+        b.type = 'button';
+        t.append(el('b', '', Q.idTxt(c.id)), Q.nomeGrupo(e, c.grupo));
+        b.append(t, el('em', s.recontar ? 'recontar' : s.enviada ? 'enviada' : ini[c.id] ? 'contando' : '', s.recontar ? 'Recontar ' + s.recontar : s.enviada ? 'Enviada' : ini[c.id] ? 'Contando' : 'Para contar'));
+        b.setAttribute('aria-pressed', !!atual && atual.id === c.id);
+        b.onclick = () => iniciarConf(c);
+        seg.append(b);
+      }
+      partes.push(cab, seg);
     }
+    if (!todas.length) partes.push(el('p', 'nada', 'Nenhuma conferência recebida.'));
+    /* Sem conferência recebida, a contagem só se escolhe à mão. */
+    if (!todas.length) partes.push(...escolhaManual());
     $('pLocal').replaceChildren(...partes);
   }
   $('onde').onclick = () => {
     const abrir = $('pLocal').hidden;
     fecharMenus(); fecharBusca(); fecharLocal();
     if (!abrir) return;
+    avisoConf = null; pintarConf();
     pintarLocal();
     $('pLocal').hidden = false;
     topo.classList.add('escolhendo');
     $('onde').setAttribute('aria-expanded', 'true');
   };
+  $('bPronto').onclick = () => $('bFim').onclick();
   $('bLupa').onclick = () => {
     const abrir = !topo.classList.contains('buscando');
     fecharLocal();
@@ -1719,6 +1773,11 @@
     $('q').focus();
   };
   $('bFiltros').addEventListener('click', () => { fecharLocal(); fecharBusca(); });
+  /* Recontagem pedida: mostra só esses itens; tocar de novo volta a todos. */
+  $('bRecont').onclick = () => {
+    $('filtro').value = $('filtro').value === 'recont' ? '' : 'recont'; $('q').value = ''; lista();
+    window.scrollTo({ top: 0 });
+  };
   $('faixa').onclick = () => recolher(false);
   $('prog').onclick = () => { fecharBusca(); recolher(true); };
   addEventListener('scroll', () => {

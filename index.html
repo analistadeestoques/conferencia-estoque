@@ -87,7 +87,7 @@ footer:not(:has(button:not([hidden]))){display:none}
 #desfazer[hidden]{display:none}
 .mot{display:flex;gap:8px;margin-bottom:8px}.mot button{flex:1;text-align:left}.mot input{width:6.5em}
 #motResto{font-weight:700}#motResto.erro{color:var(--tx-falta)}
-.soCel,#onde,#bLupa,#pLocal,#prog,#faixa{display:none}
+.soCel,#onde,#bLupa,#pLocal,#prog,#faixa,#chipsConf,#bRecont,#bPronto{display:none}
 button.rec{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
 button.rec span{min-width:0}button.rec b,button.rec strong,button.rec small{display:block;overflow-wrap:anywhere}button.rec b{color:#005a8c}button.rec small{font-weight:400;color:var(--mut)}
 button.rec em{flex:none;font-style:normal;font-size:13px;font-weight:700;color:#005a8c;background:#e3f0f8;border-radius:99px;padding:4px 10px}
@@ -101,21 +101,47 @@ header svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;s
 header .cab{flex-wrap:nowrap}header .ident{flex:1;min-width:0;font-size:13px;line-height:1.4}header .ident b{font-size:14px}
 header .cab button,#bLupa,header .funil .icone{flex:none;width:48px;min-width:48px;min-height:48px;padding:0;display:grid;place-items:center;color:var(--tx)}
 header .cab .fim{margin:0}
+header .cab button{background:transparent;border:0;color:#fff;box-shadow:none;width:44px;min-width:44px;min-height:44px}
 #onde{display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;gap:6px;padding:4px 12px;min-height:48px;text-align:left;line-height:1.3}
 #onde>span{min-width:0}#onde small,#onde b{display:block;overflow-wrap:anywhere}#onde small{font-size:12px;font-weight:400;color:var(--mut)}#onde b{font-size:15px}#onde svg{flex:none}
 #bLupa{display:grid}
+#onde:not(.novo):not([aria-expanded=true]),#bLupa:not([aria-expanded=true]){background:transparent;border:0;box-shadow:none;color:#fff}
+#onde:not(.novo):not([aria-expanded=true]) small{color:#dcebf6}
+#bPronto:not([hidden]){display:grid;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;place-items:center;background:transparent;border:0}
+#onde small:empty{display:none}#onde b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#onde .num{flex:none;min-width:24px;height:24px;border-radius:12px;background:#c0392b;color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+#onde .num[hidden],#onde svg[hidden]{display:none}
+#onde.novo{background:#e3f0f8;border-color:#7fb4d8;color:#005a8c;justify-content:flex-start}#onde.novo>span:not(.num){flex:1}#onde.novo b{font-size:14px}#onde.novo>svg:last-child{display:none}
+#chipsConf:not([hidden]){display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
+#chipsConf button{flex:none;min-height:36px;padding:2px 12px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--tx)}
+#chipsConf button[aria-pressed=true]{background:#06395c;border-color:#06395c;color:#fff}
+.it.destaque{outline:3px solid #e8760c;outline-offset:-3px}
+#bRecont:not([hidden]){position:relative;display:grid;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;place-items:center;background:transparent;border:0}
+#bRecont[aria-pressed=true]{background:rgba(255,255,255,.28);border-radius:10px}
+#bRecont .num{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#c0392b;border:2px solid var(--ac);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 3px;box-sizing:content-box}
 #onde[aria-expanded=true],#bLupa[aria-expanded=true],header .funil .icone[aria-expanded=true]{background:#06395c;border-color:#06395c;color:#fff}#onde[aria-expanded=true] small{color:#cfe3f5}
 .linhaQ #q{display:none;order:5;flex-basis:100%}header.buscando .linhaQ #q{display:block}
-header .funil{display:contents}
+header .funil{display:none!important}
 header #menuF{position:static;order:6;flex-basis:100%;width:100%;max-width:none;padding:10px;box-shadow:none}
 header #menuF #abas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;padding:0}
 header #menuF #abas button{border:1px solid var(--bd);text-align:center;font-size:14px}
 header #menuF #abas button.p{background:var(--ac);border-color:var(--ac);color:#fff}header #menuF #abas button.p::after{content:none}
 header #menuF #bFim{margin-top:10px}
 #pLocal:not([hidden]){display:block;background:var(--card);color:var(--tx);border-radius:10px;padding:10px;margin-bottom:8px}
-#pLocal button.recAbrir{width:100%;margin-bottom:4px;color:#005a8c}
+#pLocal .lista{display:grid;gap:6px}
+#pLocal button.cl{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;min-height:44px;padding:4px 12px}
+#pLocal button.cl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pLocal button.cl b{color:#005a8c;margin-right:6px}
+#pLocal button.cl em{flex:none;font-style:normal;font-size:12px;font-weight:700;color:#005a8c;background:#e3f0f8;border-radius:99px;padding:3px 9px}
+#pLocal button.cl em.recontar{background:#fbeadf;color:#a34700}#pLocal button.cl em.enviada,#pLocal button.cl em.contando{background:var(--bg);color:var(--mut)}
+#pLocal button.cl[aria-pressed=true] b{color:#fff}#pLocal button.cl[aria-pressed=true] em{background:rgba(255,255,255,.22);color:#fff}
+#pLocal button.mao{width:100%;margin-top:10px;text-align:left;font-weight:600;color:#005a8c;background:none;border:1px dashed var(--bd)}
+#pLocal p.nada{margin:0 0 6px;color:var(--mut)}
+#pLocal #menuF{position:static;display:block;width:100%;max-width:none;margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--bd);border-radius:0;box-shadow:none;background:none}
+#pLocal #menuF[hidden]{display:none}
+#pLocal #bFim{width:100%}
+header #pLocal #menuF #abas{display:none}
 #pLocal h5{margin:10px 0 4px;font-size:12px;font-weight:400;color:var(--mut)}#pLocal h5:first-child{margin-top:0}
-#pLocal div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pLocal .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #pLocal button{font-size:14px;min-height:44px;padding:4px 6px;overflow-wrap:anywhere}
 #pLocal button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
 header.escolhendo{max-height:100vh;max-height:100dvh;overflow-y:auto}
@@ -426,8 +452,10 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
     <select id="set" aria-label="Grupo"></select>
   </div>
   <div class="row linhaQ">
-    <button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"><span><small id="ondeEmp"></small><b id="ondeLoc"></b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"><svg id="ondeSino" hidden viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.500 4.500 0 0 0-9 0v4zM10 20h4"/></svg><span><small id="ondeEmp"></small><b id="ondeLoc"></b></span><span id="ondeN" class="num" hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <button type="button" id="bLupa" aria-expanded="false" aria-label="Buscar item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM21 20l-6.5-6.5"/></svg></button>
+    <button type="button" id="bRecont" hidden aria-label="Recontagem pedida"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8760c" stroke="none"/><path d="M16.500 9.500A5 5 0 0 0 8 8.500M7.500 14.500A5 5 0 0 0 16 15.500M8 5.500v3h3M16 18.500v-3h-3" stroke="#fff" stroke-width="1.800"/></svg><span class="num" id="bRecontN"></span></button>
+    <button type="button" id="bPronto" hidden aria-label="Finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff" stroke="none"/><path d="M7.500 12.500l3 3 6-7" stroke="#0072B2" stroke-width="2.500"/></svg></button>
     <input id="q" type="search" placeholder="Buscar item ou código…">
     <span class="funil">
       <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
@@ -437,6 +465,7 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
       </div>
     </span>
   </div>
+  <div id="chipsConf" hidden></div>
   <div class="row" id="painelF" hidden>
     <select id="filtro" aria-label="Situação">
       <option value="">Todos</option><option value="nao_contado">Não contados</option><option value="div">Divergências</option><option value="recont" hidden>Recontagem pedida</option>
@@ -523,12 +552,6 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
     <div id="nMsg" role="alert"></div>
     <div class="row"><button type="submit" class="p" id="nOk">Criar</button><button type="button" data-fechar>Cancelar</button></div>
   </form>
-</dialog>
-
-<dialog id="dRec">
-  <h3>Conferências recebidas</h3>
-  <div id="recLista"></div>
-  <div class="row"><button type="button" id="recSem">Contar sem conferência</button></div>
 </dialog>
 
 <dialog id="dFim">
