@@ -46,14 +46,13 @@
     const daqui = itens(empresa, local);
     return ls.map(l => {
       const { q, local: daLinha } = C.saldoDaLinha(l, coluna);
-      const x = { linha: l, cod: l[0] || '', nome: l[1] || l[0] || '', un: '', q, s: null, it: null, estado: 'pronto' };
+      const x = { linha: l, omie: C.nomeDaLinha(l) || l[0] || '', cod: l[0] || '', nome: C.nomeDaLinha(l) || l[0] || '', un: '', q, s: null, it: null, estado: 'pronto' };
       if (q === null) x.estado = 'invalido';
       else if (daLinha && C.chaveLocal(daLinha) !== C.chaveLocal(local)) { x.estado = 'outro'; x.local = daLinha; }
       else {
-        const porCod = daqui.filter(y => y.it.cod && C.chaveCod(y.it.cod) === C.chaveCod(l[0]));
-        const achado = porCod.length === 1 ? porCod[0] : porCod.length ? null : daqui.find(y => C.norm(y.it.nome) === C.norm(l[0]));
-        if (achado) Object.assign(x, { s: achado.s, it: achado.it, cod: achado.it.cod || '', nome: achado.it.nome, un: achado.it.un || '' });
-        else x.estado = porCod.length ? 'repetido' : 'novo';
+        const r = C.casarSaldo(daqui, l);
+        x.estado = r.estado; x.candidatos = r.candidatos;
+        if (r.achado) Object.assign(x, { s: r.achado.s, it: r.achado.it, cod: r.achado.it.cod || '', nome: r.achado.it.nome, un: r.achado.it.un || '' });
       }
       return x;
     });

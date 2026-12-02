@@ -226,13 +226,13 @@
   };
 
   /* ---------- Informar saldo ---------- */
-  const sal = { id: '', texto: '', mostrar: 'todos' };
+  const sal = { id: '', texto: '', mostrar: 'todos', escolhas: {} };
   function abrirSaldo(c) {
     sal.id = c ? String(c.id) : '';
     if (c) A.irPara(A.emp().id, c.local);
     P.ir('saldo');
   }
-  const SITUACAO = { pronto: '✓ Pronto', novo: 'Item novo', outro: 'É de outro setor', invalido: 'Sem quantidade', repetido: 'Código repetido' };
+  const SITUACAO = { pronto: '✓ Pronto', novo: 'Item novo', outro: 'É de outro setor', invalido: 'Sem quantidade', repetido: 'Código repetido', confirmar: 'Confirmar' };
   P.telas.saldo = raiz => {
     carregar();
     const e = A.emp(), local = A.loc();
@@ -248,14 +248,24 @@
       filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { sal.id = ''; A.irPara(e.id, v); }),
       filtro('Mostrar', [['todos', 'Todas as linhas'], ['pronto', 'Só prontas'], ['fora', 'Só as que não entram']], sal.mostrar, v => { sal.mostrar = v; P.pintar(); }));
     const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
+    /* Linha em dúvida: vale o item que a pessoa escolheu; "pular" tira a linha da gravação. */
     function linhasColadas() {
-      const l = Q.lerSaldo(e, local, sal.texto);
+      const l = Q.lerSaldo(e, local, sal.texto).map((x, n) => {
+        x.n = n;
+        const c = sal.escolhas[n];
+        if (x.estado === 'confirmar' && c === 'pular') x.estado = 'pulada';
+        else if (x.estado === 'confirmar' && c) {
+          const y = x.candidatos.find(k => k.it.id === c);
+          if (y) Object.assign(x, { s: y.s, it: y.it, cod: y.it.cod || '', nome: y.it.nome, un: y.it.un || '', estado: 'pronto', manual: true });
+        }
+        return x;
+      });
       return alvo ? l.filter(x => !x.s || Q.casa(x.s.nome, alvo.grupo)) : l;
     }
     function desenhar() {
       if (!sal.texto.trim()) {
         const t = el('textarea'); t.id = 'pcColar'; t.placeholder = 'Copie as linhas no OMIE e cole aqui (Ctrl+V)'; t.setAttribute('aria-label', 'Linhas copiadas do OMIE');
-        t.oninput = () => { if (t.value.trim()) { sal.texto = t.value; desenhar(); } };
+        t.oninput = () => { if (t.value.trim()) { sal.texto = t.value; sal.escolhas = {}; desenhar(); } };
         faixa.replaceChildren(t);
         bGravar.disabled = true;
         return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e quantidade) ou as linhas copiadas do OMIE.'));
@@ -264,17 +274,31 @@
       const n = Q.lerSaldo(e, local, sal.texto).length;
       const resumoFaixa = el('span'); resumoFaixa.append(el('strong', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do OMIE'),
         el('span', 'nota', ' · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas') + ' · para trocar, aperte Ctrl+V'));
-      faixa.replaceChildren(resumoFaixa, botao('Limpar', () => { sal.texto = ''; desenhar(); }, 'btn peq'));
-      bGravar.disabled = !prontas.length || !A.pode('importar');
+      faixa.replaceChildren(resumoFaixa, botao('Limpar', () => { sal.texto = ''; sal.escolhas = {}; desenhar(); }, 'btn peq'));
+      const duvidas = todas.filter(x => x.estado === 'confirmar').length;
+      if (duvidas) resumoFaixa.append(el('strong', 'nota', ' · ' + duvidas + (duvidas === 1 ? ' linha para confirmar' : ' linhas para confirmar')));
+      bGravar.disabled = !prontas.length || duvidas > 0 || !A.pode('importar');
       const ver = todas.filter(x => sal.mostrar === 'todos' || (sal.mostrar === 'pronto') === (x.estado === 'pronto'));
       const nos = [tabela(['Cód.', 'Produto', 'Unid.', { t: 'Saldo', cls: 'n' }, 'Vai para', 'Situação'], ver.map(x => {
         const tr = el('tr'), grupo = x.s ? C.nomeArq(x.s.nome) : '';
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
-        celula(tr, x.cod); celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome)) tdNome.append(el('div', 'nota', 'No OMIE: ' + x.omie));
         celula(tr, x.q === null ? '' : C.fmt(x.q), 'n neg');
         const vai = celula(tr, '');
-        if (x.s) { if (c) vai.append(el('strong', 'id', Q.idTxt(c.id)), ' '); vai.append(x.s.nome); }
-        celula(tr, el('span', 'sit' + (x.estado === 'pronto' ? ' ok' : ' pilula falta'), x.estado === 'outro' ? 'É do setor ' + x.local : SITUACAO[x.estado]));
+        if (x.estado === 'confirmar') {
+          const sel = el('select'); sel.setAttribute('aria-label', 'Qual item é: ' + x.nome);
+          sel.append(new Option('Escolha o item…', ''));
+          for (const y of x.candidatos) sel.append(new Option(y.it.nome + (y.it.cod ? ' (' + y.it.cod + ')' : '') + ' · ' + y.s.nome, y.it.id));
+          sel.append(new Option('Não usar esta linha', 'pular'));
+          sel.onchange = () => { if (sel.value) sal.escolhas[x.n] = sel.value; else delete sal.escolhas[x.n]; desenhar(); };
+          vai.append(sel);
+        } else if (x.manual || x.estado === 'pulada') {
+          if (x.estado === 'pulada') vai.append('Linha não usada ');
+          else { if (c) vai.append(el('strong', 'id', Q.idTxt(c.id)), ' '); vai.append(x.s.nome + ' (escolhido) '); }
+          vai.append(botao('Mudar', () => { delete sal.escolhas[x.n]; desenhar(); }, 'btn peq'));
+        } else if (x.s) { if (c) vai.append(el('strong', 'id', Q.idTxt(c.id)), ' '); vai.append(x.s.nome); }
+        celula(tr, el('span', 'sit' + (x.estado === 'pronto' ? ' ok' : ' pilula falta'), x.estado === 'outro' ? 'É do setor ' + x.local : x.estado === 'pulada' ? 'Não usada' : SITUACAO[x.estado]));
         return tr;
       }))];
       if (todas.some(x => x.estado === 'novo')) nos.push(el('p', 'nota', 'Item novo não entra: cadastre em Cadastros ou importe o Excel do sistema.'));
@@ -284,9 +308,9 @@
     bGravar.onclick = () => {
       const prontas = linhasColadas().filter(x => x.estado === 'pronto');
       if (!prontas.length) return;
-      A.gravarSaldo(e.id, local, [...new Set(prontas.map(x => x.s.id))], sal.texto);
+      A.gravarSaldo(e.id, local, prontas.map(x => ({ sid: x.s.id, id: x.it.id, q: x.q })));
       avisoInicio = 'Saldo gravado em ' + prontas.length + (prontas.length === 1 ? ' item.' : ' itens.') + ' Toque em Enviar para o celular.';
-      sal.texto = ''; sal.id = '';
+      sal.texto = ''; sal.id = ''; sal.escolhas = {};
       P.ir('inicio');
     };
     desenhar();
@@ -296,7 +320,7 @@
   addEventListener('paste', ev => {
     if (!P.desk() || P.pagina() !== 'saldo' || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || document.querySelector('dialog[open]')) return;
     const t = ev.clipboardData && ev.clipboardData.getData('text');
-    if (t && t.trim()) { ev.preventDefault(); sal.texto = t; P.pintar(); }
+    if (t && t.trim()) { ev.preventDefault(); sal.texto = t; sal.escolhas = {}; P.pintar(); }
   });
 
   /* ---------- Requisição ---------- */

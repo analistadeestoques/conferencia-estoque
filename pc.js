@@ -166,6 +166,9 @@
     const filtroSetor = () => filtro('Setor', C.locaisDe(e).map(x => [x, x]), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); });
 
     if (passoCad < 3) {
+      const topo = el('div', 'topoPc linha');
+      if (passoCad >= 1) topo.append(filtroEmp());
+      if (passoCad >= 2) topo.append(filtroSetor());
       const lista = el('div', 'listaCad');
       if (passoCad === 0) {
         const linhas = A.cad.linhas('empresas');
@@ -192,7 +195,7 @@
           lista.append(linhaCad(s.nome, itensDe(s.itens.filter(it => C.localItem(it) === l).length, 'no setor ' + l), acoes));
         });
       }
-      raiz.replaceChildren(titulo(), barra, lista);
+      raiz.replaceChildren(titulo(), barra, ...(passoCad ? [topo] : []), lista);
       return;
     }
 

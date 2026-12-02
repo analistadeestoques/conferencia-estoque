@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [64, '02/12/2026', 'Informar saldo agora casa pelo NOME do produto (o código é só uma pista): "Água mineral sem gás" encontra "Água sem gás", mas nunca "com gás", "zero" ou outro tamanho. Linhas em dúvida pedem que você escolha o item antes de gravar. Cadastros: filtros de Empresa, Setor e Grupo também nos passos Setor e Grupo.'],
   [63, '02/12/2026', 'Computador: Cadastros em 4 passos (Empresa, Setor, Grupo, Itens) e botão Novo cadastro, com o destino sempre à vista e opção de desfazer. Nova empresa pode copiar os grupos de outra. Código à esquerda do item. Telas Início, Informar saldo e Requisição no novo visual.'],
   [62, '02/12/2026', 'A conferência volta a ser por grupo original (Cervejas, Doses, Bebidas não alcoólicas…), sem juntar. Sobremesas passou a se chamar Di Pietra, separado de Paletitas.'],
   [61, '01/12/2026', 'Cada conferência ganha um ID. No computador: Início com as conferências de hoje, Informar saldo e Requisição. No celular: conferências recebidas e o ID no alto da contagem.'],

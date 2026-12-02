@@ -487,7 +487,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 63;
+  const VERSAO = 64;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -772,9 +772,10 @@
     try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); } catch (e) { /* só afeta a situação na tela */ }
   }
   /* Tela Informar saldo: grava o que foi colado nos grupos escolhidos. */
-  function gravarSaldo(empresaId, local, setorIds, texto) {
+  /* pares = [{ sid: grupo, id: item, q: quantidade }], já conferidos na tela. */
+  function gravarSaldo(empresaId, local, pares) {
     const aplicar = est => { const e = est.empresas.find(x => x.id === empresaId);
-      for (const id of setorIds) C.importarSaldo(e.setores.find(s => s.id === id), texto, local); };
+      for (const sid of new Set(pares.map(p => p.sid))) C.gravarSaldoPares(e.setores.find(s => s.id === sid), local, pares.filter(p => p.sid === sid)); };
     const vindos = saldoVindo(aplicar), enviar = comSaldo(() => aplicar(estado), vindos);
     salvar(); tudo(); salvar();
     setTimeout(enviar, 0);

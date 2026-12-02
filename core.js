@@ -304,6 +304,77 @@
     if (!(i > 0)) i = custo > 1 ? custo - 1 : l.length - 1;
     return { q: l.length > 1 && i < l.length ? numSistema(l[i]) : null, local };
   }
+
+  /* ---- Saldo colado: casa pelo NOME; o código é só uma pista ---- */
+  const FRACAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'mineral', 'un', 'und', 'unid', 'unidade']);
+  const MEDIDA = /(\d+(?:[.,]\d+)?)\s*(ml|cl|lts?|l|litros?|kg|gr?)(?![a-z])/g;
+  function fichaNome(t) {
+    let s = ' ' + norm(t).replace(/\bs\/\s*/g, 'sem ').replace(/\bc\/\s*/g, 'com ') + ' ';
+    const tam = new Set();
+    s = s.replace(MEDIDA, (_, n, u) => {
+      const v = parseFloat(n.replace(',', '.'));
+      tam.add(/^(l|lts?|litros?)$/.test(u) ? Math.round(v * 1000) + 'ml' : u === 'cl' ? Math.round(v * 10) + 'ml' : u === 'kg' ? Math.round(v * 1000) + 'g' : u === 'ml' ? Math.round(v) + 'ml' : Math.round(v) + 'g');
+      return ' ';
+    });
+    const toks = s.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean), cont = [], qual = new Set();
+    for (let i = 0; i < toks.length; i++) {
+      const w = toks[i];
+      if ((w === 'sem' || w === 'com') && toks[i + 1]) { qual.add(w + ':' + toks[i + 1]); i++; }
+      else if (w === 'zero' || w === 'light' || w === 'diet') qual.add(w);
+      else if (!FRACAS.has(w)) cont.push(w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+    }
+    return { cont, qual, tam };
+  }
+  /* 0 a 1: quanto dois nomes de produto se parecem. "sem gás" x "com gás", "zero" e tamanhos diferentes zeram. */
+  function parecido(a, b) {
+    if (norm(a) === norm(b)) return 1;
+    const x = fichaNome(a), y = fichaNome(b);
+    for (const q of x.qual) { if (/^(zero|light|diet)$/.test(q) && !y.qual.has(q)) return 0; const [k, v] = q.split(':'); if (v && y.qual.has((k === 'sem' ? 'com' : 'sem') + ':' + v)) return 0; }
+    for (const q of y.qual) if (/^(zero|light|diet)$/.test(q) && !x.qual.has(q)) return 0;
+    if (x.tam.size && y.tam.size && ![...x.tam].some(t => y.tam.has(t))) return 0;
+    if (!x.cont.length || !y.cont.length) return 0;
+    const usados = new Set(); let inter = 0;
+    for (const w of x.cont) {
+      const j = y.cont.findIndex((v, k) => !usados.has(k) && (v === w || (Math.min(v.length, w.length) >= 4 && (v.startsWith(w) || w.startsWith(v)))));
+      if (j >= 0) { usados.add(j); inter++; }
+    }
+    let p = 2 * inter / (x.cont.length + y.cont.length);
+    p -= 0.25 * [...x.qual].filter(q => !y.qual.has(q)).length + 0.25 * [...y.qual].filter(q => !x.qual.has(q)).length;
+    if ((x.tam.size === 0) !== (y.tam.size === 0)) p -= 0.15;
+    return Math.max(0, Math.round(p * 100) / 100);
+  }
+  /* O nome vem logo depois do código; sem nome, só vale o código (ou o nome na primeira coluna). */
+  function nomeDaLinha(l) {
+    const c = (l[1] || '').trim();
+    return c && numSistema(c) === null && !/^\s*-?\s*R\$/.test(c) ? c : '';
+  }
+  /* cands = [{ it, … }]. Devolve { estado: pronto | confirmar | novo | repetido, achado, candidatos }. */
+  function casarSaldo(cands, l) {
+    const cod = (l[0] || '').trim(), nome = nomeDaLinha(l);
+    const porCod = cod ? cands.filter(y => y.it.cod && chaveCod(y.it.cod) === chaveCod(cod)) : [];
+    if (!nome) {
+      if (porCod.length === 1) return { estado: 'pronto', achado: porCod[0], candidatos: [] };
+      if (porCod.length > 1) return { estado: 'repetido', achado: null, candidatos: porCod };
+      const igual = cands.filter(y => norm(y.it.nome) === norm(l[0]));
+      return igual.length === 1 ? { estado: 'pronto', achado: igual[0], candidatos: [] } : { estado: igual.length ? 'confirmar' : 'novo', achado: null, candidatos: igual };
+    }
+    const ordem = cands.map(y => ({ y, p: parecido(nome, y.it.nome) })).filter(r => r.p > 0).sort((a, b) => b.p - a.p);
+    const codOk = porCod.length === 1 ? porCod[0] : null, topo = ordem[0];
+    const lista = ordem.slice(0, 5).map(r => r.y);
+    if (codOk && !lista.includes(codOk)) lista.push(codOk);
+    if (!topo || topo.p < 0.5) return codOk ? { estado: 'confirmar', achado: null, candidatos: lista } : { estado: ordem.length ? 'confirmar' : 'novo', achado: null, candidatos: lista };
+    const unico = !ordem[1] || topo.p - ordem[1].p >= 0.1;
+    if (unico && topo.p === 1 && (!codOk || codOk === topo.y)) return { estado: 'pronto', achado: topo.y, candidatos: [] };
+    if (unico && topo.p >= 0.8 && codOk === topo.y) return { estado: 'pronto', achado: topo.y, candidatos: [] };
+    return { estado: 'confirmar', achado: null, candidatos: lista };
+  }
+  /* Grava o saldo de pares { id, q } nos itens deste local do grupo; substitui o saldo anterior dos itens do local. */
+  function gravarSaldoPares(setor, local, pares) {
+    const itens = setor.itens.filter(i => !local || localItem(i) === local), meus = new Set(itens.map(i => i.id)), sys = {};
+    for (const p of pares) if (meus.has(p.id)) sys[p.id] = p.id in sys ? arred(sys[p.id] + p.q) : p.q;
+    if (Object.keys(sys).length) setor.sys = Object.assign(Object.fromEntries(Object.entries(setor.sys).filter(([id]) => !meus.has(id))), sys);
+    return Object.keys(sys).length;
+  }
   function importarSaldo(setor, texto, local) {
     const itens = setor.itens.filter(i => !local || localItem(i) === local);
     let ls = linhas(texto);
@@ -315,9 +386,10 @@
       const { q, local: daLinha } = saldoDaLinha(l, coluna);
       if (q === null) { invalidos.push(l.join(' | ')); continue; }
       if (local && daLinha && chaveLocal(daLinha) !== chaveLocal(local)) { naoEncontrados.push(l.join(' | ') + ' (é do setor ' + daLinha + ')'); continue; }
-      const iguais = itens.filter(x => x.cod && chaveCod(x.cod) === chaveCod(l[0]));
-      if (iguais.length > 1) { naoEncontrados.push(l.join(' | ') + ' (código repetido no setor: use Importar Excel do sistema)'); continue; }
-      const it = achar({ itens }, l[0]) || itens.find(x => norm(x.nome) === norm(l[0]));
+      const r = casarSaldo(itens.map(it => ({ it })), l);
+      if (r.estado === 'repetido') { naoEncontrados.push(l.join(' | ') + ' (código repetido no setor: use Importar Excel do sistema)'); continue; }
+      if (r.estado === 'confirmar') { naoEncontrados.push(l.join(' | ') + ' (nome em dúvida: use a tela Informar saldo no computador)'); continue; }
+      const it = r.achado && r.achado.it;
       if (!it) { naoEncontrados.push(l.join(' | ')); continue; }
       if (it.id in sys) { somados.push(it.nome); sys[it.id] = arred(sys[it.id] + q); }
       else sys[it.id] = q;
@@ -905,6 +977,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
