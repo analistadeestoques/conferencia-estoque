@@ -493,7 +493,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 65;
+  const VERSAO = 66;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -752,6 +752,8 @@
     } else if (outra && !confirm('Trocar para o ' + e.nome + '? O que já foi contado no ' + emp().nome + ' fica guardado.')) return;
     abrirConf(c);
   }
+  /* Conferência que já virou filtro no topo: iniciada ou com recontagem pedida, e ainda não enviada. */
+  const emAndamento = (c, ini) => !!(ini[c.id] || situacaoConf(c).recontar) && !situacaoConf(c).enviada;
   /* Caixa do topo: empresa e número de conferências aguardando; azul quando chega uma nova. Linha de IDs logo abaixo. */
   function pintarConf() {
     const todas = recebidasConf(), pend = todas.filter(pendente), e = emp(), ini = infoLista().iniciadas || {};
@@ -764,7 +766,7 @@
     $('ondeLoc').textContent = texto;
     $('ondeN').hidden = !pend.length; $('ondeN').textContent = pend.length;
     $('onde').setAttribute('aria-label', texto + (pend.length ? ' — ' + pend.length + (pend.length === 1 ? ' aguardando' : ' aguardando') : '') + '. Tocar para ver as conferências.');
-    const aqui = todas.filter(c => c.empresa === C.nomeArq(e.nome) && (ini[c.id] || situacaoConf(c).recontar) && !situacaoConf(c).enviada);
+    const aqui = todas.filter(c => c.empresa === C.nomeArq(e.nome) && emAndamento(c, ini));
     const atual = grupos().length ? confDe(e, loc(), setor().nome) : null;
     if (atual && !aqui.some(x => x.id === atual.id) && (ini[atual.id] || situacaoConf(atual).recontar)) aqui.push(atual);
     const chips = aqui.map(c => {
@@ -1737,7 +1739,8 @@
       const e = Q.empresaDe(estado.empresas, nome), lista = todas.filter(c => c.empresa === nome), n = lista.filter(pendente).length;
       const cab = el('h5'); cab.append(el('strong', '', e.nome), ' · ' + (n ? n + ' aguardando' : 'nenhuma aguardando'));
       const seg = el('div', 'lista');
-      for (const c of lista) {
+      /* Conferência já iniciada (ou para recontar) vira filtro no topo e sai desta lista. */
+      for (const c of lista.filter(c => !emAndamento(c, ini))) {
         const s = situacaoConf(c), b = el('button', 'cl'), t = el('span');
         b.type = 'button';
         t.append(el('b', '', Q.idTxt(c.id)), Q.nomeGrupo(e, c.grupo));
@@ -1779,7 +1782,7 @@
     window.scrollTo({ top: 0 });
   };
   $('faixa').onclick = () => recolher(false);
-  $('prog').onclick = () => { fecharBusca(); recolher(true); };
+  $('prog').onclick = () => { fecharBusca(); recolher(!topo.classList.contains('recolhido')); };
   addEventListener('scroll', () => {
     if (!matchMedia('(max-width:720px)').matches || topo.classList.contains('recolhido')) return;
     /* Não esconde enquanto a pessoa está escolhendo, buscando ou com o funil aberto. */
