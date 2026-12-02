@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 69;
+  const VERSAO = 70;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1636,7 +1636,12 @@
     itemAberto = it.id;
     $('iNome').value = it.nome; $('iCod').value = it.cod || ''; $('iUn').value = it.un || ''; $('iErro').textContent = '';
     const meu = C.localItem(it);
-    opcoes($('iCat'), C.locaisDe(e).map(l => [l === meu ? it.cat || '' : C.catPara(e, l), l]), it.cat || '');
+    $('iSetoresL').replaceChildren(...C.locaisDe(e).map(l => {
+      const tem = e.setores.some(x => x.itens.some(i => C.localItem(i) === l && C.norm(i.nome) === C.norm(it.nome) && (i.cod || '') === (it.cod || '')));
+      const off = !tem && (e.desligados || []).some(d => C.localItem(d) === l && C.norm(d.nome) === C.norm(it.nome) && (d.cod || '') === (it.cod || ''));
+      const lab = el('label', 'marca'), cx = el('input'); cx.type = 'checkbox'; cx.value = l; cx.checked = tem; cx.disabled = off; cx.dataset.tinha = tem ? '1' : '';
+      lab.append(cx, document.createTextNode(' ' + l + (off ? ' (desativado)' : ''))); return lab;
+    }));
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
     $('iDesligar').textContent = 'Desativar em ' + meu;
     $('iExcluirUm').textContent = 'Excluir de ' + meu;
@@ -1654,7 +1659,10 @@
   $('iCancela').onclick = fimDaEdicao;
   $('iForm').onsubmit = ev => {
     ev.preventDefault();
-    try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, cat: $('iCat').value, setor: $('iSet').value }); }
+    const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
+    if (!marcados_.length) { $('iErro').textContent = 'Marque pelo menos um setor.'; return; }
+    if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nApaga o saldo e a contagem dele nesse setor.')) return;
+    try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, setor: $('iSet').value }); C.controlarEm(emp(), itemAberto, marcados_); }
     catch (e) { $('iErro').textContent = e.message; return; }
     gravar(); fimDaEdicao();
   };

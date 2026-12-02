@@ -211,6 +211,21 @@
     }
     return { movidos, conflitos };
   }
+  /* Setores em que o item aparece: cria a cópia nos marcados e tira dos desmarcados (com saldo e contagem do setor tirado). */
+  function controlarEm(empresa, id, locais) {
+    if (!locais.length) throw new Error('Marque pelo menos um setor.');
+    const { s, it } = procurar(empresa, id), p = retrato(s, it), r = { adicionados: [], removidos: [] };
+    const modelo = { cod: it.cod || '', nome: it.nome, un: it.un || '' };
+    for (const l of locaisDe(empresa)) {
+      const achados = empresa.setores.flatMap(x => x.itens.filter(i => localItem(i) === l && mesmoProduto(retrato(x, i), p)));
+      if (locais.includes(l)) {
+        if (achados.length || (empresa.desligados || []).some(d => localItem(d) === l && mesmoProduto(d, p))) continue;
+        s.itens.push(Object.assign({ id: novoId(), cat: catPara(empresa, l) }, modelo)); r.adicionados.push(l);
+      } else for (const i of achados) { excluirItem(empresa, i.id); r.removidos.push(l); }
+    }
+    return r;
+  }
+
   /* Copia os itens para outro setor, no mesmo grupo. Saldo e contagem não vão: a cópia começa zerada. */
   function copiarParaSetor(empresa, ids, local) {
     const r = { copiados: 0, conflitos: [] };
@@ -990,6 +1005,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
