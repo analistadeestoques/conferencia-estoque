@@ -1,0 +1,125 @@
+/* Guia de uso (botão "?" no celular e seção Ajuda no computador).
+   Para mudar um texto, edite aqui: cada seção tem um título e uma lista de passos.
+   Ao publicar uma versão nova, mude o número em sw.js e acrescente a linha em novidades.js. */
+window.AJUDA = {
+  cel: {
+    titulo: 'Como usar no celular ou tablet',
+    intro: 'Este aparelho serve para contar. Cadastros, saldo do sistema e demais configurações são feitos no computador.',
+    secoes: [
+      ['1. Receber e iniciar uma conferência', [
+        'A caixa no topo mostra a empresa e, em vermelho, quantas conferências estão aguardando. Quando chega uma nova, a caixa fica azul com “Nova conferência a realizar”.',
+        'Toque na caixa para ver as conferências de cada empresa. Cada uma tem um ID (#0001), o grupo e a situação: Para contar, Contando, Recontar ou Enviada.',
+        'Toque numa conferência “Para contar” e confirme o início. O que já foi contado em outra empresa fica guardado.',
+        'Depois de iniciada, a conferência sai da lista e vira um filtro (#0001, #0002…) logo abaixo da caixa. Toque no filtro para ir de uma conferência a outra.'
+      ]],
+      ['2. Contar os itens', [
+        'Cada item mostra o Físico (o que você contou), o Sistema (saldo) e a Diferença.',
+        'Digite a quantidade contada. O OK do teclado grava e passa para o próximo campo.',
+        'Em locais com mais de um ponto (como o Bar da piscina), cada ponto tem o seu campo e o Físico é a soma deles.',
+        'Para apagar uma quantidade lançada por engano, toque nela onde aparece o Físico e confirme.'
+      ]],
+      ['3. Andamento, filtros e busca', [
+        'A barra abaixo dos filtros mostra quantos itens já foram contados (por exemplo, 1 de 21).',
+        'Ao rolar a lista, o topo some e ficam só os filtros #0001, #0002… e a barra de andamento. Toque na barra para mostrar o topo de novo.',
+        'No funil, escolha o que ver: Contar (todos), Não contados, Divergências ou Recontagem.',
+        'A lupa busca um item pelo nome ou pelo código.'
+      ]],
+      ['4. Motivo, observação e recontagem', [
+        'Em cada item há um ícone com o menu: motivo da diferença, observação e pedido de recontagem.',
+        'Quando o computador pede recontagem, aparece um ícone laranja com o número de itens. Toque nele para ver só esses itens e toque de novo para voltar a todos.',
+        'Recontar é contar de novo o item pedido e conferir se a diferença mudou.'
+      ]],
+      ['5. Finalizar e enviar', [
+        'Quando todos os itens estiverem contados, aparece o ✔ no topo. Também dá para finalizar pelo funil, em “Finalizar contagem”.',
+        'Escolha o grupo, confira o resumo e confirme o envio. A mensagem “Salvo no Drive” indica que deu certo; a contagem continua no aparelho.',
+        'Sem internet, a contagem fica PENDENTE e é enviada quando a conexão voltar, com o app aberto.',
+        'Se o app pedir conexão, abra o link de conexão que o administrador enviou.'
+      ]],
+      ['6. Cuidados', [
+        'Cada aparelho guarda as próprias contagens. Limpar os “dados do site” no Chrome apaga tudo o que não foi enviado.',
+        'Depois de uma atualização, abra o app com internet duas vezes. A versão aparece no topo (por exemplo, v.67).',
+        'Dúvida ou erro de saldo: avise o responsável pelo computador. O saldo vem de lá.'
+      ]]
+    ]
+  },
+  pc: {
+    titulo: 'Como usar no computador',
+    intro: 'O computador comanda: cadastra, envia a lista e a conferência para os celulares e depois confere o que foi contado.',
+    secoes: [
+      ['1. Início: as conferências do dia', [
+        'Mostra as conferências da data escolhida, com ID, local, grupo, responsável, itens e situação. Troque a data e a empresa nos filtros.',
+        '“Nova conferência” cria uma conferência; “Enviar para o celular” entrega as criadas aos aparelhos.',
+        '“Excluir” só vale para conferência ainda não concluída, e o número dela não é usado de novo.',
+        '“Contar neste computador” abre a tela de contagem, igual à do celular.'
+      ]],
+      ['2. Cadastros: Empresa, Setor, Grupo e Itens', [
+        'O cadastro segue sempre esta ordem: Empresa → Setor → Grupo → Itens. Use o botão “Novo cadastro” e escolha o que criar.',
+        'A janela mostra o destino escrito e colorido (cada empresa tem a sua cor). Confira se está na empresa e no setor certos antes de confirmar.',
+        'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
+        'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
+        'Depois de cadastrar ou excluir, aparece a opção Desfazer.'
+      ]],
+      ['3. Informar saldo', [
+        'Cole duas colunas (código e quantidade) ou as linhas copiadas do OMIE.',
+        'O app casa pelo nome do produto; o código é só uma pista. “Água sem gás” não é confundida com “com gás”, “zero” ou outro tamanho.',
+        'Item novo não entra: cadastre-o antes, em Cadastros, ou importe o Excel do sistema.',
+        'Ao gravar, o saldo novo substitui o anterior dos grupos mostrados na tela, neste setor. Os celulares recebem o saldo sozinhos.'
+      ]],
+      ['4. Conferência: Conferir, Ajustar e Concluir', [
+        'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho.',
+        'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA.',
+        'Concluir: só é possível depois que todas as recontagens pedidas voltarem.',
+        'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
+      ]],
+      ['5. Requisição', [
+        'Preencha o estoque ideal de cada item em “Todos os itens”.',
+        'A tela mostra o que precisa ser requisitado, e você copia a lista para usar onde for preciso.'
+      ]],
+      ['6. Configurações', [
+        'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, enviar o link de conexão para um celular ou tablet novo, enviar a lista de itens e conectar ao Google.',
+        'Segurança dos dados: baixar backup e restaurar. Guarde o arquivo de backup fora do computador.',
+        'Zerar (cuidado): apaga contagens, saldo e observações de um grupo, ou o saldo de uma empresa. O app baixa um backup antes.'
+      ]],
+      ['7. Cuidados', [
+        'Faça um backup com frequência. Os dados ficam no navegador de cada aparelho.',
+        'Não publique planilhas, saldos ou backups no GitHub: o repositório é público.',
+        'O link de conexão leva a chave de acesso: envie só para quem vai usar.'
+      ]]
+    ]
+  }
+};
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+
+  /* Monta o guia: uma lista de seções que abrem e fecham. */
+  function guia(g, abertas) {
+    const raiz = el('div', 'guia');
+    if (g.intro) raiz.append(el('p', 'guiaIntro', g.intro));
+    g.secoes.forEach(([titulo, passos], i) => {
+      const d = el('details', 'guiaSecao'), s = el('summary', '', titulo), ol = el('ol');
+      if (abertas || i === 0) d.open = true;
+      for (const p of passos) ol.append(el('li', '', p));
+      d.append(s, ol); raiz.append(d);
+    });
+    return raiz;
+  }
+
+  /* Celular e tablet: o botão "?" abre o guia da contagem. */
+  const bAjuda = $('bAjuda');
+  if (bAjuda) bAjuda.onclick = () => {
+    const corpo = $('ajudaCorpo');
+    corpo.replaceChildren(guia(window.AJUDA.cel, false));
+    $('dAjuda').showModal();
+  };
+
+  /* Computador: a seção Ajuda do menu lateral traz os dois guias. */
+  if (window.PC) window.PC.telas.ajuda = raiz => {
+    const topo = el('div', 'topoPc');
+    topo.append(el('h1', '', 'Ajuda'));
+    const a = guia(window.AJUDA.pc, false), b = guia(window.AJUDA.cel, false);
+    const t1 = el('h2', 'guiaTitulo', window.AJUDA.pc.titulo), t2 = el('h2', 'guiaTitulo', window.AJUDA.cel.titulo);
+    raiz.replaceChildren(topo, t1, a, t2, b);
+  };
+})();

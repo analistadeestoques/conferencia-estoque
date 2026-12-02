@@ -227,14 +227,6 @@
     $('fxN').textContent = feitos + '/' + total + (visao ? ' · ' + visao : '');
     $('fxRec').hidden = !n.recont;
     $('bPronto').hidden = !(total && !n.nao_contado);
-    const quando = infoLista().quando ? new Date(infoLista().quando) : null;
-    const dia = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-    const velho = !!quando && quando.toDateString() !== new Date().toDateString();
-    const saldo = !quando ? '' : 'Saldo ' + (velho ? dia(quando) : quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-    $('progSaldo').textContent = saldo;
-    $('progSaldo').classList.toggle('velho', velho);
-    $('fxVelho').textContent = velho ? saldo : '';
-    $('fxVelho').hidden = !velho;
     pintarConf();
     $('bRecont').hidden = !n.recont;
     $('bRecont').setAttribute('aria-pressed', $('filtro').value === 'recont');
@@ -493,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 66;
+  const VERSAO = 68;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
