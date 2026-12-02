@@ -22,8 +22,8 @@
   }
   function converter() {
     const antes = JSON.stringify(estado);
-    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado), setores = C.ajustarSetores(estado), unidades = C.limparUnidades(estado), valores = C.tirarValores(estado);
-    if (!familias && !empresas && !setores) { if (unidades || valores) salvar(); return; }
+    const familias = C.reorganizarPorFamilia(estado), empresas = C.separarEmpresas(estado), setores = C.ajustarSetores(estado), unidades = C.limparUnidades(estado), valores = C.tirarValores(estado), nomes = C.renomearFamilias(estado);
+    if (!familias && !empresas && !setores) { if (unidades || valores || nomes) salvar(); return; }
     /* Guarda uma cópia da organização anterior antes de gravar a nova. */
     try { localStorage.setItem(KEY + '-antes-familias', antes); } catch (e) { /* sem espaço: segue */ }
   }
@@ -81,7 +81,7 @@
   function pontosDoGrupo(nome) {
     const g = C.norm(nome);
     if (/^cervejas?$|^doses?$/.test(g)) return [1, 2];
-    if (/^paletitas?$|^sobremesas?$|^vinhos? e espumantes?$/.test(g)) return [1];
+    if (/^paletitas?$|^sobremesas?$|^di pietra$|^vinhos? e espumantes?$/.test(g)) return [1];
     return [0, 1, 2];
   }
   /* Um ponto fora da tabela só aparece se já tiver quantidade, para nada ser somado sem estar à vista. */
@@ -217,7 +217,7 @@
   /* Topo do celular: caixa do local, barra de andamento e a faixa que sobra quando o topo se recolhe. */
   function pintarTopo(n) {
     const grupo = grupos().length ? setor().nome : 'Nenhum grupo', onde = loc() + ' · ' + grupo;
-    const conf = confDe(emp(), loc(), C.grupoDe(setor().nome));
+    const conf = confDe(emp(), loc(), setor().nome);
     $('ondeEmp').textContent = $('fxEmp').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome;
     $('ondeLoc').textContent = $('fxLoc').textContent = onde;
     const total = n[''], feitos = total - n.nao_contado, largura = (total ? 100 * feitos / total : 0) + '%';
@@ -487,7 +487,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 61;
+  const VERSAO = 62;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -694,9 +694,9 @@
   const toque = () => matchMedia('(pointer: coarse)').matches;
   const recebidasConf = () => (infoLista().conferencias || []).filter(c => Q.empresaDe(estado.empresas, c.empresa));
   const chaveGrupo = (empresaId, local, grupo) => [empresaId, local, grupo].join('|');
-  /* A conferência que vale para o grupo aberto: a primeira ainda não enviada. */
-  function confDe(empresa, local, grupo) {
-    const l = recebidasConf().filter(c => c.empresa === C.nomeArq(empresa.nome) && c.local === local && c.grupo === grupo);
+  /* A conferência que vale para a família aberta (passe o nome dela): a primeira ainda não enviada. */
+  function confDe(empresa, local, familia) {
+    const l = recebidasConf().filter(c => c.empresa === C.nomeArq(empresa.nome) && c.local === local && Q.casa(familia, c.grupo));
     const env = infoLista().enviadas || {};
     return l.find(c => !env[c.id]) || l[l.length - 1] || null;
   }
@@ -767,7 +767,7 @@
   function carimbarSaldo(vindos) {
     const m = saldoEm(), dia = hoje();
     for (const e of estado.empresas) for (const s of e.setores) for (const i of s.itens) {
-      if (vindos.has(C.chaveSaldo({ e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome }))) m[chaveGrupo(e.id, C.localItem(i), C.grupoDe(s.nome))] = dia;
+      if (vindos.has(C.chaveSaldo({ e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome }))) m[chaveGrupo(e.id, C.localItem(i), C.nomeArq(s.nome))] = dia;
     }
     try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); } catch (e) { /* só afeta a situação na tela */ }
   }
@@ -1077,14 +1077,15 @@
     })().finally(() => { enviando = null; mostrarPendentes(); });
     return enviando;
   }
+  const famNome = chave => (emp().setores.find(s => C.nomeArq(s.nome) === chave) || { nome: chave }).nome;
   const agora = () => new Date().toTimeString().slice(0, 8).replace(':', 'h').replace(':', '-');
   const localAtual = () => loc();
   function montar() {
-    const data = hoje(), hora = agora(), grupo = $('fGrupo').value;
-    const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora);
-    const meta = { usuario: estado.usuario, aparelho: idAparelho(), data, hora };
+    const data = hoje(), hora = agora(), fam = $('fGrupo').value, grupo = C.grupoDe(famNome(fam));
+    const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora, fam);
+    const meta = { usuario: estado.usuario, aparelho: idAparelho(), data, hora, familia: fam };
     if (pedido()) meta.recontagem = pedido().id;
-    const conf = confDe(emp(), localAtual(), grupo);
+    const conf = confDe(emp(), localAtual(), famNome(fam));
     if (conf) { meta.conferencia = conf.id; f.conf = conf; }
     f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(K.contagemDe(estado, emp().id, grupo, localAtual(), meta)) });
     return f;
@@ -1092,12 +1093,12 @@
   function resumoFim() {
     $('fMsg').textContent = '';
     const r = montar().total;
-    const cego = emp().setores.some(s => s.cego && C.grupoDe(s.nome) === $('fGrupo').value);
-    const conf = confDe(emp(), localAtual(), $('fGrupo').value);
+    const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
+    const conf = confDe(emp(), localAtual(), famNome($('fGrupo').value));
     $('fOnde').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
     $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
       + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
-    const parciais = emp().setores.filter(s => C.grupoDe(s.nome) === $('fGrupo').value)
+    const parciais = emp().setores.filter(s => C.nomeArq(s.nome) === $('fGrupo').value)
       .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && emBranco(s, i)).length, 0);
     if (parciais) $('fMsg').textContent = 'Atenção: ' + parciais + (parciais === 1 ? ' item está' : ' itens estão') + ' com ponto em branco. A diferença vai considerar só o que foi digitado.';
     $('fOk').disabled = !r.contados;
@@ -1105,11 +1106,11 @@
   }
   $('bFim').onclick = () => {
     if (!identificado()) return pedirUsuario();
-    const grupos = C.gruposDe(emp());
-    if (!grupos.length) return alert('Esta empresa ainda não tem itens.');
+    const fams = emp().setores.filter(s => s.itens.length && !C.semGrupo(s.nome, localAtual())).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+    if (!fams.length) return alert('Esta empresa ainda não tem itens.');
     if (!servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return abrirServidor(); }
-    const atual = C.grupoDe(setor().nome);
-    opcoes($('fGrupo'), grupos.map(g => [g, g.replace(/_/g, ' ')]), grupos.includes(atual) ? atual : grupos[0]);
+    const atual = C.nomeArq(setor().nome), chaves = fams.map(s => C.nomeArq(s.nome));
+    opcoes($('fGrupo'), fams.map(s => [C.nomeArq(s.nome), s.nome]), chaves.includes(atual) ? atual : chaves[0]);
     resumoFim();
     $('dFim').showModal();
   };
@@ -1119,7 +1120,7 @@
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
-    if (f.conf) { marcarEnviada(f.conf, $('fGrupo').value); avisos(); }
+    if (f.conf) { marcarEnviada(f.conf, f.conf.grupo); avisos(); }
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();

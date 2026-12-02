@@ -7,10 +7,12 @@
 
   const idTxt = id => '#' + String(id).padStart(4, '0');
   const grupoTxt = g => { const t = String(g || '').replace(/_/g, ' '); return t.charAt(0) + t.slice(1).toLowerCase(); };
-  const familias = (empresa, grupo) => empresa.setores.filter(s => C.grupoDe(s.nome) === grupo);
-  const itens = (empresa, local, grupo) => empresa.setores.filter(s => !grupo || C.grupoDe(s.nome) === grupo)
+  /* O grupo de uma conferência é a família do sistema (Cervejas, Doses…). Conferências antigas guardavam o grupo do Drive e ainda valem. */
+  const casa = (familia, grupo) => C.nomeArq(familia) === grupo || C.grupoDe(familia) === grupo;
+  const familias = (empresa, grupo) => empresa.setores.filter(s => casa(s.nome, grupo));
+  const itens = (empresa, local, grupo) => empresa.setores.filter(s => !grupo || casa(s.nome, grupo))
     .flatMap(s => s.itens.filter(it => C.localItem(it) === local).map(it => ({ s, it })));
-  const gruposDoLocal = (empresa, local) => [...new Set(itens(empresa, local).map(x => C.grupoDe(x.s.nome)))].sort();
+  const gruposDoLocal = (empresa, local) => [...new Set(itens(empresa, local).map(x => C.nomeArq(x.s.nome)))].sort((a, b) => nomeGrupo(empresa, a).localeCompare(nomeGrupo(empresa, b), 'pt-BR'));
   /* Nome do grupo como aparece na tela: o da família, quando há só uma. */
   function nomeGrupo(empresa, grupo) {
     const f = empresa ? familias(empresa, grupo) : [];
@@ -26,11 +28,11 @@
   }
   /* Com ID, vale o ID. Sem ID (aparelho antigo ou contagem avulsa), valem data, setor e grupo. */
   const daConferencia = (conf, contagens) => contagens.filter(c => c && (c.conferencia ? c.conferencia === conf.id
-    : c.data === conf.data && c.grupo === conf.grupo && (!c.local || c.local === conf.local)));
+    : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local)));
 
   function resultado(empresa, conf, contagens, pedido) {
     const r = K.comparar(empresa, daConferencia(conf, contagens), { data: conf.data, pedido, todas: true });
-    const linhas = r.linhas.filter(l => l.local === conf.local && C.grupoDe(l.familia) === conf.grupo);
+    const linhas = r.linhas.filter(l => l.local === conf.local && casa(l.familia, conf.grupo));
     const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
     for (const l of linhas) { resumo.total++; resumo[l.tipo]++; }
     return Object.assign(r, { linhas, resumo });
@@ -64,6 +66,6 @@
     return Math.max(0, C.arred(v.reduce((a, b) => a + b, 0) - contado));
   }
 
-  const api = { idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
+  const api = { casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);

@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [62, '02/12/2026', 'A conferência volta a ser por grupo original (Cervejas, Doses, Bebidas não alcoólicas…), sem juntar. Sobremesas passou a se chamar Di Pietra, separado de Paletitas.'],
   [61, '01/12/2026', 'Cada conferência ganha um ID. No computador: Início com as conferências de hoje, Informar saldo e Requisição. No celular: conferências recebidas e o ID no alto da contagem.'],
   [60, '01/12/2026', 'Computador: Cadastros e Configurações viraram telas. Conferência só conclui depois que a recontagem voltar.'],
   [59, '01/12/2026', 'No computador: menu ao lado e tela Conferência com os passos Conferir, Ajustar (copiar nome e diferença para o OMIE IA) e Concluir. Fechamento do mês e Indicadores saíram.'],

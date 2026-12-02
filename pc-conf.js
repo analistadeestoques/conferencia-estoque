@@ -234,7 +234,7 @@
     const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
     function linhasColadas() {
       const l = Q.lerSaldo(e, local, sal.texto);
-      return alvo ? l.filter(x => !x.s || C.grupoDe(x.s.nome) === alvo.grupo) : l;
+      return alvo ? l.filter(x => !x.s || Q.casa(x.s.nome, alvo.grupo)) : l;
     }
     function desenhar() {
       if (!sal.texto.trim()) {
@@ -251,7 +251,7 @@
       bGravar.disabled = !prontas.length || !A.pode('importar');
       const ver = todas.filter(x => sal.mostrar === 'todos' || (sal.mostrar === 'pronto') === (x.estado === 'pronto'));
       const nos = [tabela(['Cód.', 'Produto', 'Unid.', { t: 'Saldo', cls: 'n' }, 'Vai para', 'Situação'], ver.map(x => {
-        const tr = el('tr'), grupo = x.s ? C.grupoDe(x.s.nome) : '';
+        const tr = el('tr'), grupo = x.s ? C.nomeArq(x.s.nome) : '';
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
         celula(tr, x.cod); celula(tr, x.nome); celula(tr, x.un);
         celula(tr, x.q === null ? '' : C.fmt(x.q), 'n');

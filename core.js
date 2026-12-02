@@ -335,7 +335,8 @@
      Mantém contagens e observações dos itens já existentes. */
   const FAMILIAS = { 'BEBIDAS ALCOOLICAS': 'Bebidas alcoólicas', 'BEBIDAS NAO ALCOOLICAS': 'Bebidas não alcoólicas', 'CEREAIS E DIVERSOS': 'Cereais diversos',
     'ESCRITORIO E ASSEMELHADOS': 'Escritório e assemelhados', 'FRIOS E EMBUTIDOS': 'Frios e embutidos', 'MATERIAL DE LIMPEZA': 'Material de limpeza',
-    'PORCOES': 'Porções', 'PROTEINAS': 'Proteínas', 'VINHO E ESPUMANTES': 'Vinhos e espumantes' };
+    'PORCOES': 'Porções', 'PROTEINAS': 'Proteínas', 'VINHO E ESPUMANTES': 'Vinhos e espumantes',
+    'SOBREMESA': 'Di Pietra', 'SOBREMESAS': 'Di Pietra' };
   const EMPRESAS = { 'PORTAL BEACH HOTEL': 'Hotel', 'PORTAL A & B SERVICOS E EVENTOS': 'A&B' };
   const inicial = t => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
@@ -593,7 +594,7 @@
     CEREAIS_E_DIVERSOS: ['cereais e diversos', 'cereais diversos'],
     LIMPEZA_USO_E_CONSUMO: ['material de limpeza', 'limpeza', 'uso e consumo'],
     ESCRITORIO_E_LAZER: ['escritorio e assemelhados', 'esporte e lazer'],
-    SOBREMESAS_E_PALETITAS: ['sobremesa', 'sobremesas', 'paletitas']
+    SOBREMESAS_E_PALETITAS: ['sobremesa', 'sobremesas', 'di pietra', 'paletitas']
   };
   const nomeArq = t => norm(t).toUpperCase().replace(/[^A-Z0-9&]+/g, '_').replace(/^_+|_+$/g, '') || 'SEM_NOME';
   /* Família fora da tabela vira um grupo com o próprio nome. */
@@ -671,6 +672,18 @@
     for (const g of Object.values(empresa.vinculos || {})) g.forEach((x, i) => { if (x === grupo.nome) g[i] = nome; });
     grupo.nome = nome;
   }
+  /* A família "Sobremesa(s)" passou a se chamar "Di Pietra", como na planilha dos picolés. */
+  function renomearFamilias(estado) {
+    let mudou = false;
+    for (const e of estado.empresas) {
+      const s = e.setores.find(x => /^sobremesas?$/.test(norm(x.nome)));
+      if (!s || e.setores.some(x => norm(x.nome) === 'di pietra')) continue;
+      renomearGrupo(e, s, 'Di Pietra');
+      e.setores.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+      mudou = true;
+    }
+    return mudou;
+  }
   /* Categoria gravada num item novo daquele setor: segue o formato já usado na empresa. */
   function catPara(empresa, local) {
     for (const s of empresa.setores) for (const i of s.itens) if (i.cat && localItem(i) === local) return i.cat;
@@ -727,16 +740,16 @@
     return JSON.stringify(o);
   }
   /* Monta o que vai para o Drive ao finalizar um grupo. local '' = todos. */
-  function finalizacao(estado, empresaId, grupo, local, usuario, data, hora) {
+  function finalizacao(estado, empresaId, grupo, local, usuario, data, hora, familia) {
     const empresa = estado.empresas.find(e => e.id === empresaId);
-    const setores = empresa.setores.filter(s => grupoDe(s.nome) === grupo)
+    const setores = empresa.setores.filter(s => grupoDe(s.nome) === grupo && (!familia || nomeArq(s.nome) === familia))
       .map(s => Object.assign({}, s, { itens: s.itens.filter(i => (!local || localItem(i) === local) && !semGrupo(s.nome, localItem(i))), data, resp: s.resp || usuario }))
       .filter(s => s.itens.length);
     const total = { total: 0, contados: 0, nao_contado: 0, sem_saldo: 0, ok: 0, sobra: 0, falta: 0 };
     for (const s of setores) { const r = resumo(s); for (const k in total) total[k] += r[k]; }
     const linhas = setores.flatMap((s, i) => csv(empresa.nome, s).split('\r\n').slice(i ? 1 : 0));
     const pasta = nomeArq(empresa.nome);
-    const nome = [data, hora, local ? nomeArq(local) : 'TODOS_LOCAIS', pasta, grupo, nomeArq(usuario)].join('_');
+    const nome = [data, hora, local ? nomeArq(local) : 'TODOS_LOCAIS', pasta, grupo].concat(familia && familia !== grupo ? [familia] : [], nomeArq(usuario)).join('_');
     return {
       total,
       pacote: { id: nome, empresa: pasta, grupo, ano: data.slice(0, 4), arquivos: [
@@ -892,6 +905,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);
