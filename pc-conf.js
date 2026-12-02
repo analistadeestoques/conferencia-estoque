@@ -57,9 +57,23 @@
     topo.append(el('h1', '', titulo), ...nos);
     return topo;
   }
+  /* Título com a ação principal à direita; os filtros vêm numa linha abaixo, sem rótulo (como no desenho). */
+  function cabecaAcao(titulo, acao, voltar, sub) {
+    const c = el('div', 'cabPc'), t = el('div');
+    if (voltar) t.append(botao('← Conferências de hoje', () => P.ir('inicio'), 'liga volta'));
+    t.append(el('h1', '', titulo));
+    if (sub) t.append(el('div', 'sub', sub));
+    c.append(t); if (acao) c.append(acao);
+    return c;
+  }
+  const filtros = (...nos) => { const f = el('div', 'topoPc linha semRotulo'); f.append(...nos); return f; }
+  const SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const diaCurto = d => SEM[new Date(d + 'T12:00:00').getDay()] + ', ' + curta(d);
+  const NOMES = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const diaLongo = d => NOMES[new Date(d + 'T12:00:00').getDay()] + ', ' + dataBR(d);
   const empresaFiltro = mudar => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), A.emp().id, v => { if (mudar) mudar(); A.irPara(v, A.loc()); });
   function tabela(cabecalho, linhas) {
-    const t = el('table'), h = el('tr');
+    const t = el('table', 'tab14'), h = el('tr');
     for (const c of cabecalho) h.append(el('th', typeof c === 'object' ? c.cls : '', typeof c === 'object' ? c.t : c));
     t.append(h, ...linhas);
     return t;
@@ -71,16 +85,16 @@
   let dia = '', avisoInicio = '';
   function situacao(c) {
     const e = A.emp(), ver = '' + c.id;
-    const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'liga');
+    const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo');
     if (c.concluida) return { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
     if (!c.enviada) {
-      return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'liga') }
-        : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'liga') };
+      return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'btn fixo') }
+        : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'btn fixo p') };
     }
     const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
-    return { texto: 'No celular', cls: '', acao: null, r };
+    return { texto: 'No celular', cls: 'nada', acao: null, r };
   }
   function ultima(c) {
     const antes = daEmpresa().filter(x => x.concluida && x.id !== c.id && x.local === c.local && x.grupo === c.grupo)
@@ -112,14 +126,16 @@
     const data = el('input'); data.type = 'date'; data.value = dia;
     data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };
     const rotulo = el('label', 'filtro', 'Data'); rotulo.append(data);
-    const topo = cabeca(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }));
-    raiz.replaceChildren(topo);
+    const acoes = el('div', 'acoesPc');
+    const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), acoes, false, diaLongo(dia) + ' · ' + A.emp().nome);
+    const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }));
+    raiz.replaceChildren(topo, filtrosInicio);
     if (!A.servidor()) { semServidor(raiz); return rodape(raiz); }
     if (pode()) {
-      const bEnviar = botao('Enviar para o celular', () => enviar(bEnviar), 'botao');
-      bEnviar.id = 'pcEnviar'; bEnviar.classList.add('fim');
-      const bNova = botao('Nova conferência', nova, 'botao p'); bNova.id = 'pcNova';
-      topo.append(bEnviar, bNova);
+      const bNova = botao('Nova conferência', nova, 'btn'); bNova.id = 'pcNova';
+      const bEnviar = botao('Enviar para o celular', () => enviar(bEnviar), 'btn p');
+      bEnviar.id = 'pcEnviar';
+      acoes.append(bNova, bEnviar);
     }
     carregar();
     if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
@@ -131,14 +147,15 @@
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
         celula(tr, Q.idTxt(c.id), 'id');
-        celula(tr, c.local); celula(tr, Q.nomeGrupo(e, c.grupo)); celula(tr, curta(c.data));
+        celula(tr, c.local, 'neg'); celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); celula(tr, diaCurto(c.data), 'sem-quebra');
         celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
         celula(tr, Q.itens(e, c.local, c.grupo).length, 'n');
         celula(tr, ultima(c));
-        celula(tr, el('span', 'sit ' + s.cls, s.texto));
-        const td = celula(tr, '', 'acoes');
-        if (s.acao) td.append(s.acao);
-        if (!c.concluida && pode()) td.append(botao('Excluir', () => excluir(c), 'liga'));
+        celula(tr, el('span', 'sit pilula ' + s.cls, s.texto));
+        const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
+        if (s.acao) cel.append(s.acao);
+        if (!c.concluida && pode()) cel.append(botao('Excluir', () => excluir(c), 'liga peq'));
+        td.append(cel);
         return tr;
       })));
     }
@@ -221,16 +238,15 @@
     const e = A.emp(), local = A.loc();
     const alvo = abertas().find(c => String(c.id) === sal.id);
     if (sal.id && dados.conferencias && !alvo) sal.id = '';
-    const volta = botao('‹ Conferências', () => P.ir('inicio'), 'liga volta');
-    const bGravar = botao('Gravar saldo', null, 'botao p'); bGravar.id = 'pcGravar'; bGravar.classList.add('fim');
-    const topo = cabeca('Informar saldo',
-      filtro('ID', [['', 'Todas as abertas'], ...abertas().map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo)])], sal.id, v => {
+    const bGravar = botao('Gravar saldo', null, 'botao p'); bGravar.id = 'pcGravar';
+    const cab = cabecaAcao('Informar saldo', bGravar, true);
+    const topo = filtros(
+      filtro('ID', [['', 'Todos os IDs'], ...abertas().map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo)])], sal.id, v => {
         sal.id = v; const c = abertas().find(x => String(x.id) === v); if (c) A.irPara(e.id, c.local); P.pintar();
       }),
       empresaFiltro(() => { sal.id = ''; dados.quando = 0; }),
       filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { sal.id = ''; A.irPara(e.id, v); }),
-      filtro('Mostrar', [['todos', 'Todas as linhas'], ['pronto', 'Só prontas'], ['fora', 'Só as que não entram']], sal.mostrar, v => { sal.mostrar = v; P.pintar(); }),
-      bGravar);
+      filtro('Mostrar', [['todos', 'Todas as linhas'], ['pronto', 'Só prontas'], ['fora', 'Só as que não entram']], sal.mostrar, v => { sal.mostrar = v; P.pintar(); }));
     const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
     function linhasColadas() {
       const l = Q.lerSaldo(e, local, sal.texto);
@@ -246,17 +262,19 @@
       }
       const todas = linhasColadas(), prontas = todas.filter(x => x.estado === 'pronto');
       const n = Q.lerSaldo(e, local, sal.texto).length;
-      faixa.replaceChildren(el('span', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do OMIE · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas')),
-        botao('Limpar', () => { sal.texto = ''; desenhar(); }, 'liga'));
+      const resumoFaixa = el('span'); resumoFaixa.append(el('strong', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do OMIE'),
+        el('span', 'nota', ' · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas') + ' · para trocar, aperte Ctrl+V'));
+      faixa.replaceChildren(resumoFaixa, botao('Limpar', () => { sal.texto = ''; desenhar(); }, 'btn peq'));
       bGravar.disabled = !prontas.length || !A.pode('importar');
       const ver = todas.filter(x => sal.mostrar === 'todos' || (sal.mostrar === 'pronto') === (x.estado === 'pronto'));
       const nos = [tabela(['Cód.', 'Produto', 'Unid.', { t: 'Saldo', cls: 'n' }, 'Vai para', 'Situação'], ver.map(x => {
         const tr = el('tr'), grupo = x.s ? C.nomeArq(x.s.nome) : '';
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
-        celula(tr, x.cod); celula(tr, x.nome); celula(tr, x.un);
-        celula(tr, x.q === null ? '' : C.fmt(x.q), 'n');
-        celula(tr, !x.s ? '' : (c ? Q.idTxt(c.id) + ' ' : '') + x.s.nome);
-        celula(tr, el('span', 'sit ' + (x.estado === 'pronto' ? 'ok' : 'falta'), x.estado === 'outro' ? 'É do setor ' + x.local : SITUACAO[x.estado]));
+        celula(tr, x.cod); celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        celula(tr, x.q === null ? '' : C.fmt(x.q), 'n neg');
+        const vai = celula(tr, '');
+        if (x.s) { if (c) vai.append(el('strong', 'id', Q.idTxt(c.id)), ' '); vai.append(x.s.nome); }
+        celula(tr, el('span', 'sit' + (x.estado === 'pronto' ? ' ok' : ' pilula falta'), x.estado === 'outro' ? 'É do setor ' + x.local : SITUACAO[x.estado]));
         return tr;
       }))];
       if (todas.some(x => x.estado === 'novo')) nos.push(el('p', 'nota', 'Item novo não entra: cadastre em Cadastros ou importe o Excel do sistema.'));
@@ -272,7 +290,7 @@
       P.ir('inicio');
     };
     desenhar();
-    raiz.replaceChildren(volta, topo, faixa, caixa);
+    raiz.replaceChildren(cab, faixa, topo, caixa);
   };
   /* Ctrl+V fora de um campo também vale. */
   addEventListener('paste', ev => {
@@ -326,8 +344,9 @@
 
   P.telas.req = raiz => {
     const e = A.emp(), local = A.loc();
-    const topo = cabeca('Requisição');
-    raiz.replaceChildren(topo);
+    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar';
+    const cab = cabecaAcao('Requisição', bCopiar, true), topo = filtros();
+    raiz.replaceChildren(cab, topo);
     if (!A.servidor()) { topo.append(empresaFiltro()); return semServidor(raiz); }
     carregar(); carregarIdeais();
     const escolhida = daEmpresa().find(c => String(c.id) === req.id && c.local === local);
@@ -337,7 +356,6 @@
     if (req.grupo && !grupos.includes(req.grupo)) req.grupo = '';
     const verGrupos = req.grupo ? [req.grupo] : grupos;
     const confs = escolhida ? [escolhida] : verGrupos.map(g => enviadas(local).find(c => c.grupo === g)).filter(Boolean);
-    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar'; bCopiar.classList.add('fim');
     topo.append(
       filtro('ID', [['', 'Última de cada grupo'], ...daEmpresa().filter(c => c.enviada || c.concluida).sort((a, b) => b.id - a.id)
         .map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo) + ' ' + curta(c.data)])], req.id, v => {
@@ -348,8 +366,7 @@
       empresaFiltro(() => { req.id = ''; req.grupo = ''; dados.quando = 0; }),
       filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { req.id = ''; req.grupo = ''; A.irPara(e.id, v); }),
       filtro('Grupo', [['', 'Todos'], ...grupos.map(g => [g, Q.nomeGrupo(e, g)])], req.grupo, v => { req.grupo = v; req.id = ''; P.pintar(); }),
-      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }),
-      bCopiar);
+      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }));
     if (dados.erro || ideais.erro) raiz.append(el('p', 'nota', dados.erro || ideais.erro));
     if (!dados.conferencias || !ideais.v) return raiz.append(el('p', 'nota', dados.erro || ideais.erro ? 'Nada para mostrar.' : 'Buscando…'));
     if (confs.length) carregarContados(confs);
@@ -379,18 +396,18 @@
       try { await navigator.clipboard.writeText(texto); avisar('Lista copiada (' + aPedir().length + ').'); }
       catch (x) { prompt('Copie a lista:', texto); }
     };
-    const lote = el('div', 'lote');
+    const lote = el('div', 'lote plano');
     lote.append(resumo, el('span', 'nota', confs.length ? 'Contagem: ' + confs.map(c => Q.idTxt(c.id)).join(', ') + (extras.pronto ? '' : ' (buscando…)') : 'Nenhuma conferência enviada neste setor.'), salvo);
 
     const ver = linhas.filter(l => req.mostrar === 'todos' || pedirDe(l) > 0);
     const t = el('table'), h1 = el('tr'), h2 = el('tr');
     const th = (texto, cls, linhasTh, colunas) => { const c = el('th', cls || '', texto); if (linhasTh) c.rowSpan = linhasTh; if (colunas) c.colSpan = colunas; return c; };
-    h1.append(th('Cód.', '', 2), th('Produto', '', 2), th('Ideal', 'c', 0, 3), th('Contado', 'n', 2), th('Requisitar', 'n', 2));
+    h1.append(th('Cód.', '', 2), th('Produto', '', 2), th('Ideal', 'c grupoIdeal', 0, 3), th('Contado', 'n', 2), th('Requisitar', 'n', 2));
     h2.append(th('Restaurante', 'n'), th('Bar da Piscina', 'n'), th('Bar Molhado', 'n'));
     t.append(h1, h2);
     for (const l of ver) {
       const tr = el('tr');
-      celula(tr, l.it.cod); celula(tr, l.it.nome);
+      celula(tr, l.it.cod); celula(tr, l.it.nome, 'semi');
       const campos = ['Restaurante', 'Bar da Piscina', 'Bar Molhado'].map((ponto, i) => {
         const c = el('input', 'ideal'), v = (ideais.v[l.k] || [])[i];
         c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
@@ -400,7 +417,10 @@
       });
       celula(tr, l.contado === null ? '—' : C.fmt(l.contado), 'n');
       const pedirTd = celula(tr, '', 'n pedir');
-      const mostrarPedir = () => { const q = pedirDe(l); pedirTd.textContent = q === null ? '' : C.fmt(q); };
+      const mostrarPedir = () => {
+        const q = pedirDe(l);
+        pedirTd.replaceChildren(...(q === null ? [] : [el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q))]));
+      };
       campos.forEach(c => {
         c.onchange = () => {
           const novos = campos.map(x => { if (!x.value.trim()) return null; const n = C.numsContagem(x.value); return n ? C.arred(n.reduce((a, b) => a + b, 0)) : undefined; });
@@ -415,7 +435,8 @@
       t.append(tr);
     }
     const caixa = el('div', 'caixa rolar');
-    caixa.append(lote, ver.length ? t : el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha o ideal em “Todos os itens”.' : 'Nenhum item neste setor.'));
+    raiz.append(lote);
+    caixa.append(ver.length ? t : el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha o ideal em “Todos os itens”.' : 'Nenhum item neste setor.'));
     raiz.append(caixa);
     contar();
   };

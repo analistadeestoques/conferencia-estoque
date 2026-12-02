@@ -288,7 +288,7 @@ body{padding-left:200px}
 footer{left:200px}
 #bMenu{display:none}
 #lado .quemPc{margin-top:auto;padding:12px 12px 0;font-size:13px;color:var(--mut)}
-body[data-pc] :is(header,#lista,#desfazer,#bImpConf){display:none!important}
+body[data-pc] :is(header,#lista,#bImpConf){display:none!important}
 body[data-pc] #pc{display:block}
 body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 }
@@ -333,6 +333,66 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .linhaCfg:last-child{border-bottom:0}
 #pc .linhaCfg div{flex:1;min-width:0}#pc .linhaCfg small{display:block;color:var(--mut)}
 #pc .nota{color:var(--mut);font-size:14px}
+#pc{font-size:15px}#pc button,#pc select,#pc input{font-size:15px}
+#pc .topoPc.linha{align-items:flex-end;gap:8px;margin-bottom:16px}
+#pc .topoPc.linha>*{flex:0 0 auto}
+#pc .topoPc.linha label.filtro{flex:1 1 130px;max-width:220px}
+#pc .topoPc.linha label.filtro select{background:#fff;border-color:#c9d1da;border-radius:8px;min-height:44px;font-weight:400}
+#pc .topoPc.linha .botao{border-radius:8px;padding:0 14px;white-space:nowrap}
+#pc .topoPc.linha .botao.lupa{width:44px;padding:0;display:grid;place-items:center;color:var(--tx)}
+#pc .topoPc.linha input.busca{flex:1 1 200px;min-width:160px;min-height:44px;border-radius:8px}
+#pc .topoPc.linha input.busca[hidden]{display:none}
+#pc .caixa{border-radius:10px}
+#pc .cabPc{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px}
+#pc .cabPc h1{margin:2px 0 0}#pc .cabPc .sub{color:#667282;font-size:14px}
+#pc .acoesPc{display:flex;flex-wrap:wrap;gap:8px}
+#pc .cadTitulo{font-size:26px;margin:0 0 6px}
+#pc .passos{display:flex;align-items:flex-end;gap:28px;border-bottom:1px solid #dfe4ea;margin-bottom:16px}
+#pc .passo{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 0 11px;font-size:15px;color:var(--mut);cursor:pointer;min-height:0}
+#pc .passo.on{color:var(--tx);font-weight:600;border-bottom-color:#0069a6}
+#pc .passo b{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#eef1f4;font-size:12px;text-align:center;margin-right:7px;color:var(--tx)}
+#pc .passo.on b{background:#0069a6;color:#fff}
+#pc .novoBox{position:relative;margin:0 0 7px 28px}
+#pc .novoCad{border-radius:999px;height:38px;padding:0 18px}
+#pc .menuCad{position:absolute;top:calc(100% + 6px);left:0;width:300px;background:#fff;border:1px solid #c9d1da;border-radius:12px;padding:6px;z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+#pc .menuCad[hidden]{display:none}
+#pc .itemCad{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:9px 12px;font-size:15px;min-height:0;cursor:pointer;color:var(--tx)}
+#pc .itemCad:hover{background:#f0f2f5}
+#pc .itemCad small{display:block;color:var(--mut);font-size:12px}
+#pc .menuCad hr{border:0;border-top:1px solid #eceff3;margin:4px 0}
+#pc .linhaCad{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #eceff3;font-size:15px}
+#pc .linhaCad .n{flex:1;font-weight:500}
+#pc .linhaCad.atual .n{color:#0069a6}
+#pc .linhaCad:not(.atual) .n{cursor:pointer}
+#pc .linhaCad small{color:var(--mut);font-size:13px;margin-right:6px}
+#pc .tagEmp{display:inline-block;margin-left:12px;padding:3px 14px;border:1px solid;border-radius:999px;font-size:15px;font-weight:600;vertical-align:middle}
+#pc .btn.peq.x{color:#b3261e}
+.dNovoCad{width:min(560px,94vw)}
+.dNovoCad .faixaDest{border:1px solid;border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.dNovoCad .faixaDest strong{font-size:16px}
+.dNovoCad .campoCad{display:flex;flex-direction:column;gap:4px;margin:10px 0;font-size:14px}
+.dNovoCad .campoCad input,.dNovoCad .campoCad select{min-height:42px;border-radius:8px}
+.dNovoCad .marcaCad{display:block;margin:12px 0 0;font-size:14px}
+.dNovoCad .erroCad{color:#b3261e;font-size:14px;min-height:18px;margin-top:8px}
+.dNovoCad .acoesCad{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.dNovoCad .btn{height:42px;min-height:0;padding:0 18px;border:1px solid #0069a6;border-radius:8px;font-weight:600;background:#fff;color:#0069a6;cursor:pointer}
+.dNovoCad .btn.p{background:#0069a6;color:#fff}
+#pc .btn{height:42px;min-height:0;padding:0 18px;border:1px solid #0069a6;border-radius:8px;font-weight:600;background:#fff;color:#0069a6}
+#pc .btn.p{background:#0069a6;color:#fff}#pc .btn.fixo{width:132px;height:40px;padding:0}
+#pc .btn.peq{height:36px;padding:0 14px;border-color:#dfe4ea;color:var(--tx);font-weight:400;font-size:14px}
+#pc .topoPc.linha.semRotulo label.filtro{font-size:0;flex:1 1 150px;max-width:260px}
+#pc .topoPc.linha.semRotulo label.filtro select{background:#f0f2f5;border-color:transparent;border-radius:10px;min-height:46px;font-weight:600;font-size:15px}
+#pc table.tab14{font-size:14px}#pc table.tab14 th{background:#f7f9fb;font-size:12px;padding:10px 12px}#pc table.tab14 td{padding:14px 12px}
+#pc td.neg{font-weight:700}#pc td.semi{font-weight:600}#pc td.sem-quebra{white-space:nowrap}
+#pc .pilula{display:inline-block;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+#pc .pilula.falta{background:#fff2d6;color:#8a5a00}#pc .pilula.pronto{background:#e6f1f8;color:#005a8c}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
+#pc .acaoCel{display:flex;flex-direction:column;align-items:flex-end;gap:4px}#pc .acaoCel .liga.peq{font-size:13px;font-weight:400;color:#5d6877}
+#pc .topoPc.linha label.filtro input[type=date]{background:#fff;border:1px solid #c9d1da;border-radius:8px;min-height:44px;font-weight:400}
+#pc .faixa{border:2px dashed #b9c6d3;background:#f7f9fb}
+#pc .lote.plano{border:0;padding:4px 2px;margin-bottom:6px}#pc .lote.plano strong{color:#0069a6}
+#pc th.grupoIdeal{background:#f0f2f5;border-radius:8px 8px 0 0}
+#pc input.ideal{width:70px}#pc td.pedir .pedirN{font-size:18px;color:#0069a6}#pc td.pedir .zero{color:#8a94a3;font-weight:400}
+#pc .links.peq{gap:16px;font-size:14px}#pc .links.peq .liga{font-size:14px;font-weight:400;text-decoration:none}#pc .links.peq .liga:hover{text-decoration:underline}
 [hidden]{display:none!important}
 </style>
 </head>

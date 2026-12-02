@@ -487,7 +487,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 62;
+  const VERSAO = 63;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1727,7 +1727,45 @@
     if (scrollY > Math.max(160, aPartirDe + 60)) recolher(true);
   }, { passive: true });
   $('mTrat').onclick = () => { location.href = 'tratamento.html'; };
-  Object.assign(window.App, { loc, irPara, ajustarMenu,
+  /* Cadastros do computador: criar, renomear e excluir, sempre com a opção de desfazer. */
+  const empPor = id => estado.empresas.find(e => e.id === id);
+  const comDesfazer = (texto, fazer) => {
+    const antes = JSON.stringify(estado);
+    try { fazer(); } catch (e) { return { erro: e.message }; }
+    gravar();
+    oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); });
+    return { ok: true };
+  };
+  const limpo = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const cad = {
+    criarEmpresa: (nome, copiarDe) => comDesfazer('Empresa criada.', () => {
+      nome = limpo(nome); if (!nome) throw new Error('Informe o nome da empresa.');
+      if (estado.empresas.some(e => C.norm(e.nome) === C.norm(nome))) throw new Error('Já existe a empresa “' + nome + '”.');
+      const modelo = copiarDe && empPor(copiarDe);
+      const e = C.novaEmpresa(nome, modelo ? modelo.setores.map(s => s.nome) : ['Geral']);
+      if (!modelo) C.vincular(e, C.ALMOX, 'Geral', true);
+      estado.empresas.push(e); estado.sel = { emp: e.id, set: e.setores[0].id };
+    }),
+    criarSetor: (empId, nome) => comDesfazer('Setor criado.', () => { const e = empPor(empId); const l = C.criarLocal(e, nome); estado.sel = { emp: e.id, set: '', loc: l }; }),
+    criarGrupo: (empId, local, nome) => comDesfazer('Grupo criado.', () => {
+      const e = empPor(empId); nome = limpo(nome); if (!nome) throw new Error('Informe o nome do grupo.');
+      if (e.setores.some(s => C.norm(s.nome) === C.norm(nome))) throw new Error('Esta empresa já tem o grupo “' + nome + '”.');
+      const s = C.novoSetor(nome); e.setores.push(s); C.vincular(e, local, nome, true); estado.sel = { emp: e.id, set: s.id, loc: local };
+    }),
+    criarItem: (empId, local, grupoId, d) => comDesfazer('Item criado.', () => {
+      const e = empPor(empId), s = e.setores.find(x => x.id === grupoId); if (!s) throw new Error('Escolha o grupo.');
+      const nome = limpo(d.nome); if (!nome) throw new Error('Informe o nome do item.');
+      const linha = (d.cod || d.un) ? [limpo(d.cod), nome, limpo(d.un)].join('\t') : nome;
+      const r = C.importarCadastro(s, linha, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
+      if (!r.novos) throw new Error(r.atualizados ? 'Este item já existe neste setor.' : 'Não foi possível criar o item.');
+      estado.sel = { emp: e.id, set: s.id, loc: local };
+    }),
+    renomearSetor: (empId, local) => { const n = pedir('Novo nome do setor', local); if (!n || n === local) return; return comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }); },
+    excluirSetor: (empId, local) => { if (!confirm('Excluir o setor “' + local + '” da empresa “' + empPor(empId).nome + '”?')) return; return comDesfazer('Setor excluído.', () => { C.excluirLocal(empPor(empId), local); estado.sel = { emp: empId, set: '', loc: C.ALMOX }; }); },
+    linhas: t => TELAS[t].linhas(),
+    executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
+  };
+  Object.assign(window.App, { cad, loc, irPara, ajustarMenu,
     novoNome: tela => { if (TELAS[tela].criar()) gravar(); },
     novoSetorLocal: () => { const n = pedir('Nome do novo setor (ex.: Cozinha, Bar da piscina, PDV)'); if (!n) return;
       try { const l = C.criarLocal(emp(), n); estado.sel.loc = l; } catch (e) { return alert(e.message); } gravar(); },

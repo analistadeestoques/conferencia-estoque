@@ -24,11 +24,107 @@
   function filtro(rotulo, opcoes, valor, mudar) {
     const l = el('label', 'filtro', rotulo), s = el('select');
     s.replaceChildren(...opcoes.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
-    s.value = valor; s.onchange = () => mudar(s.value);
+    s.value = valor; s.setAttribute('aria-label', rotulo); s.onchange = () => mudar(s.value);
     l.append(s); return l;
   }
 
   /* ---------- Cadastros ---------- */
+  let passoCad = 3;
+  const PASSOS = ['Empresa', 'Setor', 'Grupo', 'Itens'];
+  const MATIZES = [210, 150, 28, 280, 350, 185, 55];
+  /* Cada empresa tem a sua cor: quem cadastra vê na faixa se está na empresa certa. */
+  function corDe(empresaId) {
+    const i = Math.max(0, A.empresas().findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
+    return 'background:hsl(' + h + ' 75% 90%);color:hsl(' + h + ' 70% 20%);border-color:hsl(' + h + ' 55% 60%)';
+  }
+  const corSuave = empresaId => {
+    const i = Math.max(0, A.empresas().findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
+    return 'background:hsl(' + h + ' 70% 94%)';
+  };
+  document.addEventListener('click', () => { const m = document.querySelector('#pc .menuCad'); if (m) m.hidden = true; });
+
+  const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+  function campo(rotulo, no) { const l = el('label', 'campoCad', rotulo); l.append(no); return l; }
+  function seletor(opcoes, valor) {
+    const s = el('select');
+    s.replaceChildren(...opcoes.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    if (opcoes.some(([v]) => v === valor)) s.value = valor;
+    return s;
+  }
+
+  /* Janela de cadastro: o destino aparece escrito, colorido e repetido no botão. */
+  function novoCadastro(tipo) {
+    const empresas = A.empresas(), atual = A.emp(), sel0 = A.estado().sel;
+    const d = el('dialog', 'dNovoCad'), f = el('form'), erro = el('div', 'erroCad');
+    erro.setAttribute('role', 'alert');
+    const titulo = { empresa: 'Nova empresa', setor: 'Novo setor', grupo: 'Novo grupo', item: 'Novo item' }[tipo];
+    const faixa = el('div', 'faixaDest');
+    const nome = el('input'); nome.autocomplete = 'off'; nome.required = true;
+    const cod = el('input'); cod.autocomplete = 'off';
+    const un = el('input'); un.autocomplete = 'off';
+    const selEmp = seletor(empresas.map(x => [x.id, x.nome]), atual.id);
+    const selLoc = el('select'), selGrp = el('select');
+    const copia = el('input'); copia.type = 'checkbox';
+    const copiaDe = seletor(empresas.map(x => [x.id, x.nome]), atual.id); copiaDe.disabled = true;
+    copia.onchange = () => { copiaDe.disabled = !copia.checked; };
+    const ok = el('button', 'btn p'); ok.type = 'submit';
+    const cancela = botao('Cancelar', () => d.close(), 'btn');
+    const empAtual = () => empresas.find(x => x.id === selEmp.value);
+    function encher(s, opcoes, valor) {
+      s.replaceChildren(...opcoes.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+      if (opcoes.some(([v]) => v === valor)) s.value = valor;
+    }
+    function atualizar() {
+      const e = empAtual();
+      encher(selLoc, C.locaisDe(e).map(x => [x, x]), selLoc.value || A.loc());
+      encher(selGrp, e.setores.map(x => [x.id, x.nome]), selGrp.value || sel0.set);
+      const nomeSetor = selLoc.value;
+      const destino = tipo === 'setor' ? [e.nome] : [e.nome, nomeSetor].concat(tipo === 'item' && selGrp.value ? [(e.setores.find(x => x.id === selGrp.value) || {}).nome] : []);
+      if (tipo === 'empresa') { faixa.hidden = true; ok.textContent = 'Criar empresa'; return; }
+      faixa.hidden = false; faixa.style.cssText = corDe(e.id);
+      faixa.replaceChildren(el('span', '', 'Cadastrando em'), el('strong', '', destino.join(' › ')));
+      const cedo = tipo === 'setor' ? e.nome : e.nome + (tipo === 'grupo' || tipo === 'item' ? ' › ' + nomeSetor : '');
+      ok.textContent = 'Criar ' + { setor: 'setor', grupo: 'grupo', item: 'item' }[tipo] + ' em ' + cedo;
+    }
+    selEmp.onchange = () => { selLoc.value = ''; selGrp.value = ''; atualizar(); };
+    selLoc.onchange = atualizar; selGrp.onchange = atualizar;
+    f.append(el('h3', '', titulo), faixa);
+    if (tipo !== 'empresa') f.append(campo('Empresa', selEmp));
+    if (tipo === 'grupo' || tipo === 'item') f.append(campo('Setor', selLoc));
+    if (tipo === 'item') f.append(campo('Grupo', selGrp));
+    f.append(campo(tipo === 'item' ? 'Nome do item' : 'Nome', nome));
+    if (tipo === 'item') f.append(campo('Código (opcional)', cod), campo('Unidade (opcional)', un));
+    if (tipo === 'empresa') {
+      const l = el('label', 'marcaCad'); l.append(copia, document.createTextNode(' Copiar os grupos de outra empresa (sem setores e sem itens)'));
+      f.append(l, campo('Copiar de', copiaDe));
+    }
+    const acoes = el('div', 'acoesCad'); acoes.append(cancela, ok);
+    f.append(erro, acoes);
+    f.onsubmit = ev => {
+      ev.preventDefault(); erro.textContent = '';
+      let r;
+      if (tipo === 'empresa') r = A.cad.criarEmpresa(nome.value, copia.checked ? copiaDe.value : '');
+      else if (tipo === 'setor') r = A.cad.criarSetor(selEmp.value, nome.value);
+      else if (tipo === 'grupo') r = A.cad.criarGrupo(selEmp.value, selLoc.value, nome.value);
+      else r = A.cad.criarItem(selEmp.value, selLoc.value, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+      if (r && r.erro) { erro.textContent = r.erro; return; }
+      d.close(); grupo = '';
+      passoCad = { empresa: 0, setor: 1, grupo: 2, item: 3 }[tipo]; pintar();
+      if (tipo === 'empresa' && confirm('Empresa criada. Quer adicionar o primeiro setor dela agora?')) novoCadastro('setor');
+    };
+    d.append(f); document.body.append(d);
+    d.addEventListener('close', () => d.remove());
+    atualizar(); d.showModal(); nome.focus();
+  }
+
+  function linhaCad(titulo, sub, acoes, cor) {
+    const r = el('div', 'linhaCad');
+    if (cor) { r.style.cssText = cor; r.classList.add('sombra'); }
+    r.append(el('span', 'n', titulo), el('small', '', sub || ''));
+    for (const [t, fn, cls] of acoes) r.append(botao(t, fn, 'btn peq' + (cls === 'x' ? ' x' : '')));
+    return r;
+  }
+
   function cadastros(raiz) {
     const e = A.emp(), l = A.loc(), todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     /* As mesmas liberações do menu: o botão escondido lá fica escondido aqui. */
@@ -37,17 +133,80 @@
     const doLocal = todos.filter(x => C.localItem(x.it) === l);
     const grupos = C.gruposNoLocal(e, l);
     if (grupo && !grupos.some(g => g.nome === grupo)) grupo = '';
-    const topo = el('div', 'topoPc');
-    topo.append(el('h1', '', 'Cadastros'));
-    topo.append(filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), e.id, v => { grupo = ''; marcados.clear(); A.irPara(v, l); }));
-    topo.append(filtro('Setor', C.locaisDe(e).map(x => [x, x + ' (' + todos.filter(t => C.localItem(t.it) === x).length + ')']), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); }));
+    const titulo = () => el('h1', 'cadTitulo', 'Cadastros');
+    const itensDe = (n, s) => n + (n === 1 ? ' item' : ' itens') + (s ? ' · ' + s : '');
+
+    /* Barra dos passos + Novo cadastro */
+    const barra = el('div', 'passos'), menu = el('div', 'menuCad');
+    PASSOS.forEach((nome, i) => {
+      const b = botao('', () => { passoCad = i; marcados.clear(); pintar(); }, 'passo' + (i === passoCad ? ' on' : ''));
+      b.append(document.createTextNode(nome));
+      barra.append(b);
+    });
+    const entradas = [];
+    if (pode('mEmpresas')) entradas.push(['Nova empresa', '', () => novoCadastro('empresa')]);
+    if (pode('mLocais')) entradas.push(['Novo setor', 'em ' + e.nome, () => novoCadastro('setor')]);
+    if (pode('mSetores')) entradas.push(['Novo grupo', 'em ' + e.nome + ' › ' + l, () => novoCadastro('grupo')]);
+    if (pode('bItens')) entradas.push(['Novo item', 'em ' + e.nome + ' › ' + l, () => novoCadastro('item')]);
+    const imp = [];
+    if (pode('bExcel')) imp.push(['Importar Excel do sistema', '', () => $('bExcel').click()]);
+    if (pode('mMotel')) imp.push(['Importar planilha do motel', '', () => $('mMotel').click()]);
+    const monta = (lista) => lista.forEach(([t, s, fn]) => {
+      const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
+      it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
+    });
+    monta(entradas); if (entradas.length && imp.length) menu.append(el('hr')); monta(imp);
+    if (entradas.length || imp.length) {
+      const novo = botao('+ Novo cadastro', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn p novoCad');
+      menu.hidden = true; menu.onclick = ev => ev.stopPropagation();
+      const caixaNovo = el('span', 'novoBox'); caixaNovo.append(novo, menu); barra.append(caixaNovo);
+    }
+
+    const filtroEmp = () => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), e.id, v => { grupo = ''; marcados.clear(); A.irPara(v, C.ALMOX); });
+    const filtroSetor = () => filtro('Setor', C.locaisDe(e).map(x => [x, x]), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); });
+
+    if (passoCad < 3) {
+      const lista = el('div', 'listaCad');
+      if (passoCad === 0) {
+        const linhas = A.cad.linhas('empresas');
+        A.empresas().forEach((x, i) => {
+          const acoes = pode('mEmpresas') ? linhas[i][1].map(([t, fn, cls]) => [t, () => A.cad.executar(fn, t === 'Excluir' ? 'Empresa excluída.' : 'Empresa renomeada.'), cls]) : [];
+          const sel = x.id === e.id;
+          const r = linhaCad(x.nome, plural(C.locaisDe(x).length, 'setor', 'setores') + ' · ' + plural(x.setores.length, 'grupo', 'grupos'), acoes);
+          if (sel) r.classList.add('atual'); else r.querySelector('.n').onclick = () => { A.abrirEmpresa(x.id); };
+          lista.append(r);
+        });
+      } else if (passoCad === 1) {
+        for (const x of C.locaisDe(e)) {
+          const n = todos.filter(t => C.localItem(t.it) === x).length;
+          const fixo = x === C.ALMOX;
+          const acoes = !pode('mLocais') || fixo ? [] : [['Renomear', () => A.cad.renomearSetor(e.id, x)], ['Excluir', () => A.cad.excluirSetor(e.id, x), 'x']];
+          const r = linhaCad(x, itensDe(n, fixo ? 'padrão da empresa' : ''), acoes);
+          if (x === l) r.classList.add('atual'); else r.querySelector('.n').onclick = () => { A.irPara(e.id, x); };
+          lista.append(r);
+        }
+      } else {
+        const linhas = A.cad.linhas('setores');
+        e.setores.forEach((s, i) => {
+          const acoes = pode('mSetores') ? linhas[i][1].map(([t, fn, cls]) => [t, () => A.cad.executar(fn, t === 'Renomear' ? 'Grupo renomeado.' : t === 'Excluir itens' ? 'Itens excluídos.' : 'Grupo excluído.'), cls]) : [];
+          lista.append(linhaCad(s.nome, itensDe(s.itens.filter(it => C.localItem(it) === l).length, 'no setor ' + l), acoes));
+        });
+      }
+      raiz.replaceChildren(titulo(), barra, lista);
+      return;
+    }
+
+    const topo = el('div', 'topoPc linha');
+    topo.append(filtroEmp(), filtroSetor());
     topo.append(filtro('Grupo', [['', 'Todos (' + doLocal.length + ')'], ...grupos.map(g => [g.nome, g.nome + ' (' + doLocal.filter(x => x.s === g).length + ')'])], grupo, v => { grupo = v; marcados.clear(); pintar(); }));
     const q = el('input', 'busca'); q.type = 'search'; q.id = 'pcBusca'; q.value = busca; q.placeholder = 'Buscar item ou código'; q.setAttribute('aria-label', 'Buscar item ou código');
     q.oninput = () => { busca = q.value; marcados.clear(); tabela(); };
-    topo.append(q);
-    if (pode('bItens')) topo.append(botao('+ Novo item', () => { A.irPara(e.id, l, (e.setores.find(s => s.nome === grupo) || {}).id); $('bItens').click(); }, 'botao p'));
-    if (pode('mLocais')) topo.append(botao('+ Novo setor', () => { grupo = ''; A.novoSetorLocal(); }, 'botao'));
-    if (pode('mSetores')) topo.append(botao('+ Novo grupo', () => A.novoNome('setores'), 'botao'));
+    const lupa = botao('', () => { q.hidden = !q.hidden; if (!q.hidden) q.focus(); }, 'botao lupa');
+    lupa.setAttribute('aria-label', 'Buscar item ou código');
+    lupa.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>';
+    q.hidden = !busca;
+    topo.append(lupa, q);
+    if (pode('mItensEd')) topo.append(botao('Itens desativados', () => $('mItensEd').click(), 'btn peq'));
     const caixa = el('div', 'caixa');
     function tabela() {
       const t = C.norm(busca);
@@ -63,14 +222,14 @@
       marcarTodos.checked = achados.every(x => marcados.has(x.it.id));
       marcarTodos.onchange = () => { marcados.clear(); if (marcarTodos.checked) achados.forEach(x => marcados.add(x.it.id)); tabela(); };
       const th0 = el('th'); if (edita) th0.append(marcarTodos);
-      h.append(th0, ...['Item', 'Código', 'Unidade', 'Grupo', ''].map(c => el('th', '', c)));
+      h.append(th0, ...['Código', 'Item', 'Unidade', 'Grupo', ''].map(c => el('th', '', c)));
       tab.append(h);
       for (const { s, it } of achados.slice(0, limite)) {
         const tr = el('tr'), c = el('input'); c.type = 'checkbox'; c.checked = marcados.has(it.id); c.setAttribute('aria-label', 'Marcar ' + it.nome);
         c.onchange = () => { if (c.checked) marcados.add(it.id); else marcados.delete(it.id); tabela(); };
         const td0 = el('td'), tdE = el('td');
         if (edita) { td0.append(c); tdE.append(botao('Editar', () => A.editarItem(it.id), 'liga')); }
-        tr.append(td0, el('td', '', it.nome), el('td', '', it.cod || ''), el('td', '', it.un || ''), el('td', '', s.nome), tdE);
+        tr.append(td0, el('td', '', it.cod || ''), el('td', '', it.nome), el('td', '', it.un || ''), el('td', '', s.nome), tdE);
         tab.append(tr);
       }
       const nos = [lote, tab];
@@ -78,16 +237,7 @@
       caixa.replaceChildren(...nos);
     }
     tabela();
-    const links = el('div', 'links');
-    const liga = (id, texto) => { if (pode(id)) links.append(botao(texto, () => $(id).click(), 'liga')); };
-    liga('bExcel', 'Importar Excel do sistema');
-    liga('bSaldo', 'Colar o saldo do sistema');
-    liga('mLocais', 'Renomear ou excluir setores');
-    liga('mSetores', 'Renomear ou excluir grupos');
-    liga('mItensEd', 'Itens desativados');
-    liga('mEmpresas', 'Gerenciar empresas');
-    liga('mMotel', 'Importar planilha do motel');
-    raiz.replaceChildren(topo, caixa, links);
+    raiz.replaceChildren(titulo(), barra, topo, caixa);
   }
 
   /* ---------- Configurações ---------- */
