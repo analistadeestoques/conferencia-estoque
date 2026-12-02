@@ -73,7 +73,7 @@ window.AJUDA = {
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],
       ['5. Comparar setores', [
-        'No menu lateral, abaixo de Conferência. Escolha a empresa, a data, o Setor A e o Setor B (quaisquer dois setores; o botão ⇄ troca os lados).',
+        'É uma ferramenta à parte, no menu lateral. Escolha a empresa, a data, o Setor A e o Setor B (quaisquer dois setores; o botão ⇄ troca os lados).',
         'A tabela mostra, lado a lado, o sistema, o contado e a diferença de cada produto que existe nos dois setores. Quando um setor tem falta e o outro tem sobra, aparece “Possível transferência não lançada”.',
         'Passe o mouse no nome do setor para ver quando o saldo dele foi informado. O ⚠ avisa que o saldo não é do dia escolhido ou que falta saldo.',
         'Os dois setores precisam ter contagem na data e saldo informado em Informar saldo.'
