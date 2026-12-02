@@ -217,7 +217,7 @@
         .sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
       const lote = el('div', 'lote'), n = marcados.size;
       const agir = b => () => A.lote(b, [...marcados], l, grupo);
-      if (n) lote.append(el('strong', '', n + (n === 1 ? ' marcado' : ' marcados')), botao('Mover', agir('iMover')), botao('Desativar', agir('iDesativar')), botao('Excluir do ' + l, agir('iExcluir'), 'x'));
+      if (n) lote.append(el('strong', '', n + (n === 1 ? ' marcado' : ' marcados')), botao('Mover', agir('iMover')), botao('Copiar', agir('iCopiar')), botao('Desativar', agir('iDesativar')), botao('Excluir do ' + l, agir('iExcluir'), 'x'));
       else lote.append(el('span', 'nota', achados.length + (achados.length === 1 ? ' item' : ' itens') + ' no setor ' + l));
       if (!achados.length) return caixa.replaceChildren(lote, el('p', 'nota', 'Nenhum item aqui.'));
       const tab = el('table', 'marca'), h = el('tr');

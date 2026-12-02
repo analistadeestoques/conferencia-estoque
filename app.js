@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 68;
+  const VERSAO = 69;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1573,6 +1573,7 @@
     $('iAtivar').disabled = !desativadosMarcados().length;
     $('iDesativar').disabled = !ativosMarcados().length;
     $('iMover').disabled = !ativosMarcados().length;
+    $('iCopiar').disabled = !ativosMarcados().length;
     /* Excluir só com um setor escolhido, para não apagar de vários sem querer. */
     $('iExcluir').disabled = !n || !$('iLocal').value;
     $('iStat').textContent = n && !$('iLocal').value ? 'Para excluir, escolha um setor no filtro.' : resumo;
@@ -1609,6 +1610,17 @@
     const outro = e.setores.find(x => x.nome !== $('iGrupo').value);
     if (outro) $('mvDest').value = outro.nome;
     $('dMover').showModal();
+  };
+  $('iCopiar').onclick = () => {
+    const ids = ativosMarcados(), e = emp(), locais = C.locaisDe(e);
+    $('cpT').textContent = 'Copiar ' + itensDe(ids.length);
+    opcoes($('cpDest'), locais.map(l => [l, l]), locais.find(l => l !== $('iLocal').value) || locais[0]);
+    $('dCopiar').showModal();
+  };
+  $('cpOk').onclick = () => {
+    const para = $('cpDest').value, r = C.copiarParaSetor(emp(), ativosMarcados(), para);
+    $('dCopiar').close(); marcados.clear(); gravar(); listaDeItens(); tudo();
+    alert(itensDe(r.copiados) + (r.copiados === 1 ? ' copiado' : ' copiados') + ' para ' + para + '.' + bloco('Já existem nesse setor e não foram copiados', r.conflitos));
   };
   $('mvOk').onclick = () => {
     const r = C.moverParaGrupo(emp(), ativosMarcados(), $('mvDest').value), para = $('mvDest').value;

@@ -686,13 +686,19 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
   <p>Contagem, saldo e observação vão junto.</p>
   <div class="row"><button type="button" class="p" id="mvOk">Mover</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
+<dialog id="dCopiar">
+  <h3 id="cpT"></h3>
+  <label>Copiar para o setor<select id="cpDest"></select></label>
+  <p>Fica no mesmo grupo. O saldo e a contagem não vão junto: a cópia começa zerada.</p>
+  <div class="row"><button type="button" class="p" id="cpOk">Copiar</button><button type="button" data-fechar>Cancelar</button></div>
+</dialog>
 <dialog id="dItens">
   <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><button data-fechar>Fechar</button></div>
   <div id="iBusca">
     <div class="row onde"><label>Empresa<select id="iEmp"></select></label><label>Setor<select id="iLocal"></select></label><label>Grupo<select id="iGrupo"></select></label></div>
     <div class="row"><input type="search" id="iQ" placeholder="Buscar nome ou código"></div>
     <p id="iStat" role="status"></p>
-    <div class="row" id="iSel"><label class="marca"><input type="checkbox" id="iTodos"> <span id="iTodosT">Marcar todos</span></label><button type="button" id="iAtivar">Ativar</button><button type="button" id="iDesativar">Desativar</button><button type="button" id="iMover">Mover</button><button type="button" class="x" id="iExcluir">Excluir</button></div>
+    <div class="row" id="iSel"><label class="marca"><input type="checkbox" id="iTodos"> <span id="iTodosT">Marcar todos</span></label><button type="button" id="iAtivar">Ativar</button><button type="button" id="iDesativar">Desativar</button><button type="button" id="iMover">Mover</button><button type="button" id="iCopiar">Copiar</button><button type="button" class="x" id="iExcluir">Excluir</button></div>
     <div class="cartao" id="iLista"></div>
   </div>
   <form id="iForm" hidden>

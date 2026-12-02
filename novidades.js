@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [69, '02/12/2026', 'Itens: novo botão Copiar, ao lado de Mover. Marque os itens, escolha o setor de destino (por exemplo PDV) e o app cria a cópia no mesmo grupo, com saldo e contagem zerados. Itens que já existem no setor não são copiados de novo.'],
   [68, '02/12/2026', 'Botão “?” com o guia de uso no lugar do menu (celular) e seção Ajuda no menu lateral (computador). Saiu o saldo ao lado da barra de progresso.'],
   [67, '02/12/2026', 'Celular: saiu o horário do saldo ao lado da barra de progresso.'],
   [66, '02/12/2026', 'Celular: conferência iniciada sai da lista do local e vira filtro (#0001…). Ao rolar, só some o que está acima dos filtros.'],
