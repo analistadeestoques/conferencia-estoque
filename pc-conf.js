@@ -323,6 +323,66 @@
     if (t && t.trim()) { ev.preventDefault(); sal.texto = t; sal.escolhas = {}; P.pintar(); }
   });
 
+  /* ---------- Colar itens ---------- */
+  const ci = { texto: '', grupo: '' };
+  P.telas.itens = raiz => {
+    const e = A.emp(), local = A.loc();
+    if (!e.setores.some(s => s.id === ci.grupo)) ci.grupo = (e.setores[0] || {}).id || '';
+    const grupo = e.setores.find(s => s.id === ci.grupo);
+    const bGravar = botao('Gravar itens', null, 'botao p'); bGravar.id = 'pcGravar';
+    const cab = el('div', 'cabPc'), t = el('div');
+    t.append(botao('← Cadastros', () => P.ir('cad'), 'liga volta'), el('h1', '', 'Colar lista de itens'), el('div', 'sub', e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '')));
+    cab.append(t, bGravar);
+    const topo = filtros(empresaFiltro(() => { ci.grupo = ''; }),
+      filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => A.irPara(e.id, v)),
+      filtro('Grupo', e.setores.map(s => [s.id, s.nome]), ci.grupo, v => { ci.grupo = v; P.pintar(); }));
+    const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
+    const chave = s => C.norm(String(s || '').trim());
+    function lidas() {
+      let ls = C.linhas(ci.texto);
+      if (ls.length && C.ehCabecalho(ls[0])) ls = ls.slice(1);
+      const aqui = e.setores.flatMap(s => s.itens.filter(i => C.localItem(i) === local));
+      return ls.map(l => {
+        const [cod, nome, un] = l.length === 1 ? ['', l[0], ''] : l;
+        const nomeOk = String(nome || '').trim();
+        const existe = aqui.some(i => (cod && chave(i.cod) === chave(cod)) || chave(i.nome) === chave(nomeOk));
+        return { cod: cod || '', nome: nomeOk, un: C.numSistema(un) === null ? (un || '') : '', estado: !nomeOk ? 'invalido' : existe ? 'existe' : 'novo' };
+      });
+    }
+    function desenhar() {
+      if (!ci.texto.trim()) {
+        const x = el('textarea'); x.id = 'pcColarItens'; x.placeholder = 'Copie a lista (código e nome) e cole aqui (Ctrl+V)'; x.setAttribute('aria-label', 'Lista de itens');
+        x.oninput = () => { if (x.value.trim()) { ci.texto = x.value; desenhar(); } };
+        faixa.replaceChildren(x); bGravar.disabled = true;
+        return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e nome) ou só o nome. A unidade pode vir numa terceira coluna.'));
+      }
+      const todas = lidas(), novos = todas.filter(x => x.estado === 'novo').length, existem = todas.filter(x => x.estado === 'existe').length;
+      const resumo = el('span'); resumo.append(el('strong', '', todas.length + (todas.length === 1 ? ' linha colada' : ' linhas coladas')),
+        el('span', 'nota', ' · ' + novos + (novos === 1 ? ' nova' : ' novas') + ' · ' + existem + (existem === 1 ? ' já existe' : ' já existem') + ' · para trocar, aperte Ctrl+V'));
+      faixa.replaceChildren(resumo, botao('Limpar', () => { ci.texto = ''; desenhar(); }, 'btn peq'));
+      bGravar.disabled = !grupo || !(novos + existem) || !A.pode('importar');
+      const SIT = { novo: 'Item novo', existe: 'Já existe (atualiza)', invalido: 'Sem nome' };
+      caixa.replaceChildren(tabela(['Cód.', 'Item', 'Unid.', 'Situação'], todas.map(x => {
+        const tr = el('tr'); celula(tr, x.cod); celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        celula(tr, el('span', 'sit' + (x.estado === 'novo' ? ' ok' : ' pilula falta'), SIT[x.estado])); return tr;
+      })), el('p', 'nota', 'Vai para ' + e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '') + '. Itens que já existem só têm o nome, a unidade e o código atualizados; o saldo e a contagem ficam.'));
+    }
+    bGravar.onclick = () => {
+      if (!grupo || !ci.texto.trim()) return;
+      const r = A.colarItens(e.id, local, grupo.id, ci.texto);
+      ci.texto = '';
+      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + '\n\nToque em Enviar para o celular para levar a lista.');
+      P.ir('cad');
+    };
+    desenhar();
+    raiz.replaceChildren(cab, faixa, topo, caixa);
+  };
+  addEventListener('paste', ev => {
+    if (!P.desk() || P.pagina() !== 'itens' || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || document.querySelector('dialog[open]')) return;
+    const t = ev.clipboardData && ev.clipboardData.getData('text');
+    if (t && t.trim()) { ev.preventDefault(); ci.texto = t; P.pintar(); }
+  });
+
   /* ---------- Requisição ---------- */
   const req = { id: '', grupo: '', mostrar: 'todos' };
   const ideais = { empresa: '', v: null, erro: '', pendentes: {}, estado: '' };

@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 70;
+  const VERSAO = 71;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -805,6 +805,14 @@
     const vindos = saldoVindo(aplicar), enviar = comSaldo(() => aplicar(estado), vindos);
     salvar(); tudo(); salvar();
     setTimeout(enviar, 0);
+  }
+
+  /* Tela Colar itens: cadastra a lista colada no setor e grupo escolhidos. */
+  function colarItens(empresaId, local, setorId, texto) {
+    const e = estado.empresas.find(z => z.id === empresaId), s = e.setores.find(z => z.id === setorId);
+    const r = C.importarCadastro(s, texto, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
+    salvar(); tudo(); salvar();
+    return r;
   }
 
   /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
@@ -1376,7 +1384,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), mandarSaldos: () => mandarSaldos(), gravarSaldo, saldoEm,
+    podeEnviar, enviarLista: auto => enviarLista(auto), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm,
     empresas: () => estado.empresas, chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
@@ -1837,6 +1845,7 @@
     }),
     renomearSetor: (empId, local) => { const n = pedir('Novo nome do setor', local); if (!n || n === local) return; return comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }); },
     excluirSetor: (empId, local) => { if (!confirm('Excluir o setor “' + local + '” da empresa “' + empPor(empId).nome + '”?')) return; return comDesfazer('Setor excluído.', () => { C.excluirLocal(empPor(empId), local); estado.sel = { emp: empId, set: '', loc: C.ALMOX }; }); },
+    renomear: (id, n) => comDesfazer('Grupo renomeado.', () => { const s = emp().setores.find(x => x.id === id); if (s) C.renomearGrupo(emp(), s, n); }),
     linhas: t => TELAS[t].linhas(),
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
   };

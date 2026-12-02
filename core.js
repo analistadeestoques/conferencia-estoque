@@ -134,7 +134,8 @@
     return out.filter(l => l.some(x => x !== ''));
   }
   const TITULO = /^(cod(igo)?\.?( interno| produto| do produto)?|item|produto|descricao|nome|saldo( sistema| atual)?|quantidade|qtde?\.?|unidade|un\.?|und\.?|categoria|grupo)$/;
-  const ehCabecalho = l => l.filter(c => TITULO.test(norm(c))).length >= Math.min(2, l.length) && !l.some(c => numSistema(c) !== null);
+  /* Também vale quando só a primeira coluna é título ("Cod | Uso e consumo"). */
+  const ehCabecalho = l => (l.filter(c => TITULO.test(norm(c))).length >= Math.min(2, l.length) || (l.length > 1 && TITULO.test(norm(l[0])))) && !l.some(c => numSistema(c) !== null);
 
   function achar(setor, cod, nome) {
     if (cod) { const k = chaveCod(cod); const i = setor.itens.find(x => x.cod && chaveCod(x.cod) === k); if (i) return i; }

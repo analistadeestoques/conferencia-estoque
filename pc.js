@@ -117,6 +117,18 @@
     atualizar(); d.showModal(); nome.focus();
   }
 
+  /* Um só "Editar" por grupo; a janela segue o molde da edição de item. */
+  function editarGrupo(g, acoes) {
+    const nome = g.nome;
+    const d = el('dialog'), f = el('form', 'fGrupo'), fn = {}; for (const [t, g] of acoes) fn[t] = g;
+    const topo = el('div', 'topo'), fechar = botao('Fechar', () => d.close()); topo.append(el('h3', '', 'Editar grupo'), fechar);
+    const rot = el('label', '', 'Nome'), campo = el('input'); campo.value = nome; campo.autocomplete = 'off'; rot.append(campo);
+    const l1 = el('div', 'row'), salvar = el('button', 'p', 'Salvar'); salvar.type = 'submit'; l1.append(salvar, botao('Cancelar', () => d.close()));
+    const l2 = el('div', 'row'); for (const t of ['Excluir itens', 'Excluir grupo']) if (fn[t]) l2.append(botao(t, () => { d.close(); A.cad.executar(fn[t], t === 'Excluir itens' ? 'Itens excluídos.' : 'Grupo excluído.'); }, 'x'));
+    f.append(rot, l1, l2); f.onsubmit = ev => { ev.preventDefault(); const n = campo.value.trim(); d.close(); if (n && n !== nome) A.cad.renomear(g.id, n); };
+    d.append(topo, f); document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal(); campo.select();
+  }
+
   function linhaCad(titulo, sub, acoes, cor) {
     const r = el('div', 'linhaCad');
     if (cor) { r.style.cssText = cor; r.classList.add('sombra'); }
@@ -148,9 +160,9 @@
     if (pode('mLocais')) entradas.push(['Novo setor', 'em ' + e.nome, () => novoCadastro('setor')]);
     if (pode('mSetores')) entradas.push(['Novo grupo', 'em ' + e.nome + ' › ' + l, () => novoCadastro('grupo')]);
     if (pode('bItens')) entradas.push(['Novo item', 'em ' + e.nome + ' › ' + l, () => novoCadastro('item')]);
+    if (pode('bItens')) entradas.push(['Colar lista de itens', 'em ' + e.nome + ' › ' + l, () => ir('itens')]);
     const imp = [];
     if (pode('bExcel')) imp.push(['Importar Excel do sistema', '', () => $('bExcel').click()]);
-    if (pode('mMotel')) imp.push(['Importar planilha do motel', '', () => $('mMotel').click()]);
     const monta = (lista) => lista.forEach(([t, s, fn]) => {
       const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
       it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
@@ -191,8 +203,10 @@
       } else {
         const linhas = A.cad.linhas('setores');
         e.setores.forEach((s, i) => {
-          const acoes = pode('mSetores') ? linhas[i][1].map(([t, fn, cls]) => [t, () => A.cad.executar(fn, t === 'Renomear' ? 'Grupo renomeado.' : t === 'Excluir itens' ? 'Itens excluídos.' : 'Grupo excluído.'), cls]) : [];
-          lista.append(linhaCad(s.nome, itensDe(s.itens.filter(it => C.localItem(it) === l).length, 'no setor ' + l), acoes));
+          const acoes = pode('mSetores') ? linhas[i][1] : [];
+          const r = linhaCad(s.nome, itensDe(s.itens.filter(it => C.localItem(it) === l).length, 'no setor ' + l), []);
+          if (acoes.length) r.append(botao('Editar', () => editarGrupo(s, acoes), 'liga'));
+          lista.append(r);
         });
       }
       raiz.replaceChildren(titulo(), barra, ...(passoCad ? [topo] : []), lista);
@@ -280,7 +294,7 @@
   }
 
   telas.cad = cadastros; telas.config = configuracoes;
-  const MENU = { contar: 'inicio', saldo: 'inicio' };
+  const MENU = { contar: 'inicio', saldo: 'inicio', itens: 'cad' };
 
   function pintar() {
     const ok = ativo() && A.identificado() && !!telas[pagina];
