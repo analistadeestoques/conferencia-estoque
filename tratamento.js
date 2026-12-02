@@ -29,6 +29,7 @@
   /* "admin" = pode tratar: o administrador ou quem ele liberou. */
   const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = estado.pins[estado.usuario];
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
+  const podeEncerrar = admin;
   $('quem').textContent = estado.usuario + (estado.usuario === estado.admin ? ' (administrador)' : '');
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
   for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
@@ -156,6 +157,11 @@
       cel(num(l.fisico), 'n'); cel(num(l.saldo), 'n'); cel(l.dif === null ? '' : C.sinal(l.dif), 'n').style.fontWeight = 700;
       cel(nomeSituacao(l));
       tr.append(celMotivo(l));
+      const emRec = atual.linhas.filter(x => K.etapa(x) === 'recontagem');
+      if (podeRecontar && K.etapa(l) === 'recontagem' && emRec.length === 1) {
+        cel(botao('Cancelar recontagem', () => { if (confirm('Cancelar a recontagem de ' + l.nome + '? O item volta a valer com a contagem que existe agora.')) recontagem([], 'Recontagem de ' + l.nome + ' cancelada.'); }, 'mini'));
+        linhas.push(tr); if (aberto === l.chave) linhas.push(detalhe(l)); continue;
+      }
       const re = DIFERENTE(l) && K.etapa(l) !== 'recontagem' && podeRecontar;
       cel(re ? botao('Recontar', () => { if (confirm('Pedir recontagem de ' + l.nome + '? A contagem anterior é apagada nos aparelhos de contagem.')) recontagem([l.chave], 'Recontagem pedida.'); }, 'mini') : '');
       linhas.push(tr);
@@ -292,7 +298,7 @@
   /* ---------- encerrar a contagem sem concluir, dizendo o motivo ---------- */
   const MOTIVOS_ENC = ['Não consegui contar', 'Contagem incompleta: faltaram itens', 'Saldo do sistema desatualizado'];
   $('encerrarContagem').onclick = () => {
-    if (!atual) return;
+    if (!atual && !(conf && !conf.concluida)) return;
     $('eMotivos').replaceChildren(...MOTIVOS_ENC.map(t => {
       const l = el('label', 'mot2'), r = el('input'); r.type = 'radio'; r.name = 'eMot'; r.value = t;
       l.append(r, el('span', '', t)); return l;
@@ -301,6 +307,7 @@
     $('eInfo').textContent = (conf ? 'Encerra a conferência ' + Q.idTxt(conf.id) : 'Encerra a contagem de ' + dataBR(atual.data)) + ' sem passar por Ajustar e Concluir. Diga por que ela não foi concluída:';
     $('dEnc').showModal();
   };
+  $('encerrarSem').onclick = () => $('encerrarContagem').onclick();
   $('eCancelar').onclick = () => $('dEnc').close();
   $('eOk').onclick = async () => {
     const marcado = document.querySelector('input[name=eMot]:checked');
@@ -309,7 +316,7 @@
     const encerramento = { motivo, observacao, por: estado.usuario, quando: hoje() + ' ' + agora() };
     $('eOk').disabled = true; $('eMsg').textContent = 'Encerrando…';
     try {
-      const resultado = Object.assign(K.historico(atual), { encerramento });
+      const resultado = Object.assign(atual ? K.historico(atual) : { data: conf.data, itens: [] }, { encerramento });
       if (conf) {
         conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length, encerrada: true, motivo, observacao })).conferencias;
         conf = conferencias.find(c => c.id === conf.id) || conf;
@@ -380,6 +387,7 @@
   async function buscar() {
     const data = $('data').value, v = ++vez;
     if (!data) return msg('Escolha a data.');
+    $('encerrarSem').hidden = true;
     msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; mostrarAba();
     try {
       const contagens = [];
@@ -392,6 +400,7 @@
       if (v !== vez) return;
       pedido = (lista.recontagens || {})[pasta()] || null;
       const r = conf ? Q.resultado(empresa(), conf, contagens, pedido) : K.comparar(empresa(), contagens, { data, pedido });
+      if (!r.enviadas && conf && !conf.concluida && podeEncerrar) $('encerrarSem').hidden = false;
       if (!r.enviadas) return msg(conf ? 'A contagem da conferência ' + Q.idTxt(conf.id) + ' ainda não chegou.' : 'Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
       comMarcas = !!guardadas; marcas = (guardadas && guardadas.marcas) || {}; base = r;
       msg(comMarcas ? '' : 'Só consulta e recontagem: falta atualizar o script do Google para salvar observações, motivos e ajustes.');
@@ -409,16 +418,23 @@
     } catch (e) { if (v === vez) msg(e.message); }
   }
 
+  let ocupado = false;
   async function recontagem(itens, aviso) {
+    if (ocupado) return;
+    ocupado = true; for (const id of ['recontar', 'encerrar']) $(id).disabled = true;
+    msg('Enviando…');
     try {
       const r = await pedir('recontagem', { data: base.data, quando: hoje() + ' ' + agora(), itens });
       pedido = r.pedido || null;
       for (const l of base.linhas) {
-        if (!pedido) Object.assign(l, { pedidoEm: '', recontado: false });
+        if (!pedido || pedido.data !== base.data || !pedido.itens.includes(l.chave)) Object.assign(l, { pedidoEm: '', recontado: false });
         else if (itens.includes(l.chave)) Object.assign(l, { pedidoEm: (pedido.desde || {})[l.chave] || pedido.quando, recontado: false });
       }
-      selecionados.clear(); recalcular(); msg(aviso);
+      selecionados.clear(); recalcular();
+      const faltam = base.linhas.filter(l => l.pedidoEm && !l.recontado).length;
+      msg(!itens.length && faltam ? 'O Google ainda mostra ' + faltam + ' item(ns) em recontagem. Toque em Atualizar (↻) e tente de novo.' : aviso);
     } catch (e) { msg(e.message); }
+    ocupado = false; for (const id of ['recontar', 'encerrar']) $(id).disabled = false; contarSelecao();
   }
   $('recontar').onclick = () => { if (confirm('Pedir recontagem de ' + selecionados.size + ' item(ns)? A contagem anterior deles é apagada nos aparelhos de contagem.')) recontagem([...selecionados], 'Recontagem pedida.'); };
   $('encerrar').onclick = () => { if (confirm('Encerrar todas as recontagens pedidas desta empresa?')) recontagem([], 'Recontagens encerradas.'); };

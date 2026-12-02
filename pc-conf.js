@@ -94,7 +94,39 @@
     const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
-    return { texto: 'No celular', cls: 'nada', acao: null, r };
+    return { texto: 'No celular', cls: 'nada', acao: pode() ? botao('Encerrar', () => encerrarSemContagem(c), 'liga peq') : null, r };
+  }
+  /* Conferência que não foi contada: encerra dizendo o motivo, sem passar por Ajustar e Concluir. */
+  const MOTIVOS_ENC = ['Não consegui contar', 'Contagem incompleta: faltaram itens', 'Saldo do sistema desatualizado'];
+  function encerrarSemContagem(c) {
+    const d = document.createElement('dialog'); d.style.width = 'min(440px,94vw)';
+    const fechar = () => { d.close(); d.remove(); };
+    const msgEl = el('p', 'nota', ''), obs = document.createElement('textarea');
+    obs.placeholder = 'Observação (opcional)'; obs.setAttribute('aria-label', 'Observação'); obs.style.cssText = 'width:100%;min-height:64px;margin:8px 0';
+    const radios = MOTIVOS_ENC.map(t => {
+      const l = el('label', ''), r = document.createElement('input'); r.type = 'radio'; r.name = 'encMot'; r.value = t;
+      l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #dfe4ea;border-radius:10px;margin:0 0 8px;cursor:pointer';
+      l.append(r, el('span', '', t)); return l;
+    });
+    const ok = botao('Encerrar conferência', async () => {
+      const marcado = d.querySelector('input[name=encMot]:checked');
+      if (!marcado) return (msgEl.textContent = 'Escolha o motivo.');
+      const motivo = marcado.value, observacao = obs.value.trim();
+      const quando = A.hoje() + ' ' + new Date().toTimeString().slice(0, 5);
+      ok.disabled = true; msgEl.textContent = 'Encerrando…';
+      try {
+        dados.conferencias = (await A.chamar('concluirConferencia', { auth: A.auth(), id: c.id, diferencas: 0, encerrada: true, motivo, observacao,
+          resultado: { data: c.data, itens: [], encerramento: { motivo, observacao, por: A.usuario(), quando } } })).conferencias;
+        avisoInicio = 'Conferência ' + Q.idTxt(c.id) + ' encerrada. Motivo: ' + motivo + '.';
+        fechar(); P.pintar();
+      } catch (e) { msgEl.textContent = e.message; ok.disabled = false; }
+    }, 'btn p');
+    const topo = el('h3', '', 'Encerrar conferência ' + Q.idTxt(c.id));
+    const sub = el('p', 'nota', c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + '. Diga por que ela não foi concluída:');
+    const linha = el('div', ''); linha.style.cssText = 'display:flex;justify-content:space-between;gap:8px';
+    linha.append(botao('Cancelar', fechar, 'btn'), ok);
+    d.append(topo, sub, ...radios, obs, msgEl, linha);
+    document.body.append(d); d.showModal();
   }
   function ultima(c) {
     const antes = daEmpresa().filter(x => x.concluida && x.id !== c.id && x.local === c.local && x.grupo === c.grupo)

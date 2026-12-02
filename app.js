@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 73;
+  const VERSAO = 74;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -690,7 +690,7 @@
 
   /* ---------- Conferências com ID (preparadas no computador) ---------- */
   const toque = () => matchMedia('(pointer: coarse)').matches;
-  const recebidasConf = () => (infoLista().conferencias || []).filter(c => Q.empresaDe(estado.empresas, c.empresa));
+  const recebidasConf = () => (infoLista().conferencias || []).filter(c => !c.concluida && Q.empresaDe(estado.empresas, c.empresa));
   const chaveGrupo = (empresaId, local, grupo) => [empresaId, local, grupo].join('|');
   /* A conferência que vale para a família aberta (passe o nome dela): a primeira ainda não enviada. */
   function confDe(empresa, local, familia) {

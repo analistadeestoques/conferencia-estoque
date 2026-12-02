@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [74, '02/12/2026', 'Conferência que não foi contada: botão Encerrar na lista do Início (e na tela de Conferência) com o motivo; ela sai dos filtros do celular. Recontagem: botão Cancelar recontagem no item e o Encerrar recontagens passa a confirmar com o Google antes de avisar.'],
   [73, '02/12/2026', 'Menu lateral: Comparar setores com o mesmo estilo dos outros itens (ferramenta à parte).'],
   [72, '02/12/2026', 'Nova tela Comparar setores (qualquer setor com qualquer setor; saldo informado ao passar o mouse no nome do setor). Conferência: botão “Encerrar contagem” com motivo, filtros do topo numa linha, ↻ e 🔍 no lugar dos botões de texto. Motivo e observação passam a vir só do aplicativo.'],
   [71, '02/12/2026', 'Computador: nova tela Colar lista de itens (Cadastros › Novo cadastro), com os mesmos critérios do Início; saiu a opção Importar planilha do motel. Grupos: um só botão Editar (renomear, excluir itens, excluir grupo). Linha de título “Cod / Nome” na colagem é ignorada.'],
