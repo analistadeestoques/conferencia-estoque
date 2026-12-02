@@ -31,7 +31,7 @@
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
   $('quem').textContent = estado.usuario + (estado.usuario === estado.admin ? ' (administrador)' : '');
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
-  for (const id of ['recontar', 'encerrar']) $(id).hidden = !podeRecontar;
+  for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
 
   async function chamar(acao, dados) {
     let r;
@@ -41,6 +41,8 @@
     return r;
   }
 
+  /* tratamento.html?setores=1: tela Comparar setores (sem ID, usa as contagens da data). */
+  const modoSetores = new URLSearchParams(location.search).has('setores');
   let base = null, atual = null, marcas = {}, pedido = null, comMarcas = true, aberto = '', vez = 0;
   const selecionados = new Set();
   const empresa = () => estado.empresas.find(e => e.nome === $('emp').value);
@@ -81,43 +83,24 @@
   function contarSelecao() {
     $('recontar').textContent = 'Pedir recontagem (' + selecionados.size + ')';
     $('recontar').disabled = !selecionados.size;
-    $('loteMot').disabled = !selecionados.size || !comMarcas;
   }
   const resumir = (destino, partes) => $(destino).replaceChildren(...partes.map(([t, v, cls]) => {
     const e = el('span', '', t + ' '); e.append(el('strong', cls || '', String(v))); return e;
   }));
 
+  /* Motivo e observação vêm só do aplicativo de contagem. Aqui ficam apenas as ações do computador. */
   function detalhe(l) {
     const tr = el('tr', 'abre'), td = el('td');
     td.colSpan = 9; tr.append(td);
-    const obs = el('input'); obs.value = l.obsConf; obs.maxLength = 500; obs.placeholder = 'Observação'; obs.style.width = '100%'; obs.setAttribute('aria-label', 'Observação');
-    const l1 = el('div', 'linha');
-    l1.append(botao('Salvar observação', () => marcar([l], () => ({ obs: obs.value }), 'Observação salva.')));
-    td.append(obs, l1);
-    if (!admin) return tr;
-    const dif = l.dif, campos = [];
-    if (dif) {
-      const caixa = el('div', 'mots');
-      for (const [m, nome] of C.motivosPara(dif)) {
-        const lab = el('label'), i = el('input'), x = (l.motivos || []).find(v => v.m === m);
-        i.inputMode = 'decimal'; if (x) i.value = C.fmt(x.q);
-        lab.append(nome, i); caixa.append(lab); campos.push([m, i]);
-      }
-      td.append(caixa);
-    }
+    if (!admin) { td.append(el('small', '', 'Motivo e observação vêm do aplicativo de contagem.')); return tr; }
     const l2 = el('div', 'linha');
-    if (dif) l2.append(botao('Salvar motivos', () => {
-      const lista = [];
-      for (const [m, i] of campos) if (i.value.trim()) { const v = C.numsContagem(i.value); if (!v || v.length !== 1 || !(v[0] >= 0)) return msg('Use só números nos motivos.'); if (v[0]) lista.push({ m, q: v[0] }); }
-      if (C.semMotivo(lista, dif) < 0) return msg('Os motivos somam mais que a diferença.');
-      marcar([l], () => ({ motivos: lista }), 'Motivos salvos.');
-    }, 'p'));
     const q = el('input'); q.inputMode = 'decimal'; q.placeholder = 'Nova quantidade'; q.setAttribute('aria-label', 'Quantidade corrigida');
-    l2.append(q, botao('Corrigir quantidade', () => {
+    const porque = el('input'); porque.maxLength = 500; porque.placeholder = 'Por que corrigir'; porque.setAttribute('aria-label', 'Motivo da correção');
+    l2.append(q, porque, botao('Corrigir quantidade', () => {
       const v = C.numsContagem(q.value);
       if (!v || v.length !== 1) return msg('Digite só a nova quantidade.');
-      if (!obs.value.trim()) return msg('Escreva na observação o motivo da correção.');
-      marcar([l], () => ({ obs: obs.value, corrigido: v[0] }), 'Quantidade corrigida. A contagem original foi mantida.');
+      if (!porque.value.trim()) return msg('Escreva por que está corrigindo.');
+      marcar([l], () => ({ obs: porque.value, corrigido: v[0] }), 'Quantidade corrigida. A contagem original foi mantida.');
     }));
     if (l.corrigido) l2.append(botao('Voltar à contagem original', () => marcar([l], () => ({ corrigido: null }), 'Voltou à contagem original.')));
     l2.append(botao(l.resolvido ? 'Desfazer resolvido' : 'Marcar como resolvido', () => marcar([l], () => ({ resolvido: !l.resolvido }), 'Feito.')));
@@ -127,27 +110,21 @@
   }
 
   const abrir = chave => { aberto = aberto === chave ? '' : chave; mostrarPendencias(); };
+  /* Só leitura: o que o contador informou no aplicativo (motivo e observação do item). */
   function celMotivo(l) {
     const td = el('td'), motivos = l.motivos || [], obs = [l.obs && 'Contagem: ' + l.obs, l.obsConf && l.obsPor + ': ' + l.obsConf].filter(Boolean);
-    const resto = l.dif ? C.semMotivo(motivos, l.dif) : 0;
-    let b;
-    if (!motivos.length && !obs.length) {
-      if (!l.dif) return td;
-      b = botao(admin ? '+ Informar motivo' : '+ Observação', () => abrir(l.chave), 'mini informar');
-      td.append(b);
-    } else {
-      const caixa = el('span', 'mot'), balao = el('span', 'balao');
-      const rotulo = [motivos.length ? motivos.length + (motivos.length > 1 ? ' motivos' : ' motivo') : '', obs.length ? 'obs.' : ''].filter(Boolean).join(' · ');
-      b = botao('ⓘ ' + rotulo, () => abrir(l.chave), 'mini');
-      balao.setAttribute('role', 'tooltip');
-      for (const x of motivos) balao.append(el('p', '', C.nomeMotivo(x.m) + ': ' + C.fmt(x.q)));
-      if (motivos.length) balao.append(el('p', '', 'Informado por ' + l.motPor));
-      for (const t of obs) balao.append(el('p', '', 'Obs. ' + t));
-      caixa.append(b, balao); td.append(caixa);
-      if (l.dif && resto) td.append(el('small', '', resto > 0 ? 'Sem motivo: ' + C.fmt(resto) : 'Motivos passam da diferença'));
-    }
+    if (!motivos.length && !obs.length) return td;
+    const caixa = el('span', 'mot'), balao = el('span', 'balao');
+    const rotulo = [motivos.length ? motivos.length + (motivos.length > 1 ? ' motivos' : ' motivo') : '', obs.length ? 'obs.' : ''].filter(Boolean).join(' · ');
+    const b = botao('ⓘ ' + rotulo, () => {}, 'mini');
     b.setAttribute('aria-label', 'Motivo e observação de ' + l.nome);
-    b.setAttribute('aria-expanded', aberto === l.chave);
+    balao.setAttribute('role', 'tooltip');
+    for (const x of motivos) balao.append(el('p', '', C.nomeMotivo(x.m) + ': ' + C.fmt(x.q)));
+    if (motivos.length && l.motPor) balao.append(el('p', '', 'Informado por ' + l.motPor));
+    for (const t of obs) balao.append(el('p', '', 'Obs. ' + t));
+    caixa.append(b, balao); td.append(caixa);
+    const resto = l.dif ? C.semMotivo(motivos, l.dif) : 0;
+    if (motivos.length && resto) td.append(el('small', '', resto > 0 ? 'Sem motivo: ' + C.fmt(resto) : 'Motivos passam da diferença'));
     return td;
   }
   const nomeSituacao = l => (l.tipo === 'conflito' ? 'Conflito' : K.etapa(l) === 'divergente' ? K.ROTULO[l.tipo] : K.ETAPAS[K.etapa(l)])
@@ -232,15 +209,54 @@
     linhas: [['Código', 'Item', 'Setor', 'Sistema', 'Físico', 'Ajuste', 'Motivo'], ...aAjustar().map(l => [l.cod, l.nome, l.local, l.saldo, l.fisico, l.dif, C.textoMotivos(l.motivos)])] }]);
 
   /* ---------- setores ---------- */
-  const setoresB = () => $('sB').value ? K.setores(empresa(), atual, C.ALMOX, $('sB').value).filter(l => l.nosDois && (!$('sDif').checked || [l.a, l.b].some(s => s.dif || s.conflito))) : [];
-  function mostrarSetores() {
-    const lado = s => [{ n: num(s.sistema) }, { n: s.conflito ? 'conflito' : s.contado === null ? 'não contado' : C.fmt(s.contado) }, difCel(s.dif)];
-    const b = $('sB').value || 'outro setor';
-    tabela('tSet', ['Código', 'Produto', { n: 'Almox. sistema' }, { n: 'contado' }, { n: 'dif.' }, { n: b + ' sistema' }, { n: 'contado' }, { n: 'dif.' }, 'Observação'],
-      setoresB().map(l => [l.cod, l.nome, ...lado(l.a), ...lado(l.b), l.transferencia ? 'Possível transferência não lançada' : '']), 'Nenhum produto para comparar.');
+  const setoresAB = () => $('sA').value && $('sB').value && $('sA').value !== $('sB').value
+    ? K.setores(empresa(), atual, $('sA').value, $('sB').value).filter(l => l.nosDois && (!$('sDif').checked || [l.a, l.b].some(s => s.dif || s.conflito))) : [];
+  /* Quando o saldo de cada grupo do setor foi informado neste computador (guardado em Informar saldo). */
+  function saldoDoSetor(local) {
+    const e = empresa(), dia = ler(KEY + '-saldo-em', {}), info = ler(KEY + '-saldo-em-info', {}), linhas = [];
+    let velho = false;
+    for (const g of Q.gruposDoLocal(e, local)) {
+      const k = [e.id, local, g].join('|'), temSaldo = Q.itens(e, local, g).some(x => x.s.sys[x.it.id] !== undefined), d = dia[k], i = info[k];
+      let t;
+      if (!temSaldo) { t = 'sem saldo informado'; velho = true; }
+      else if (!d) { t = 'data não registrada'; velho = true; }
+      else { t = dataBR(d) + (i && i.dia === d && i.hora ? ' às ' + i.hora : '') + (i && i.dia === d && i.por ? ' · ' + i.por : ''); if (d !== $('data').value) velho = true; }
+      linhas.push(Q.nomeGrupo(e, g) + ': ' + t);
+    }
+    return { linhas: linhas.length ? linhas : ['Sem itens neste setor.'], velho };
   }
-  $('sB').onchange = $('sDif').onchange = mostrarSetores;
-  $('sExcel').onclick = () => $('sB').value && baixar('comparacao_setores_' + pasta() + '_' + atual.data + '.xlsx', K.planilhaSetores($('emp').value, atual.data, C.ALMOX, $('sB').value, K.setores(empresa(), atual, C.ALMOX, $('sB').value)));
+  function cabSetor(local, cls) {
+    const th = el('th', 'cab2 ' + cls), { linhas, velho } = saldoDoSetor(local), tip = el('span', 'tip', local + (velho ? ' ⚠' : ' ⓘ')), bal = el('span', 'bal' + (velho ? ' velho' : ''));
+    th.colSpan = 3; tip.tabIndex = 0; bal.setAttribute('role', 'tooltip');
+    bal.append(el('p', '', 'Saldo informado em:'));
+    for (const t of linhas) bal.append(el('p', '', t));
+    if (velho) bal.append(el('p', '', 'Confira se o saldo é o de ' + dataBR($('data').value) + '.'));
+    tip.append(bal); th.append(tip); return th;
+  }
+  function mostrarSetores() {
+    if (!$('sA').value || !$('sB').value) return $('tSet').replaceChildren(el('p', '', 'Esta empresa não tem setores para comparar.'));
+    if ($('sA').value === $('sB').value) return $('tSet').replaceChildren(el('p', '', 'Escolha dois setores diferentes.'));
+    const lado = s => [{ n: num(s.sistema) }, { n: s.conflito ? 'conflito' : s.contado === null ? 'não contado' : C.fmt(s.contado) }, difCel(s.dif)];
+    const t = el('table'), h1 = el('tr'), h2 = el('tr'), linhas = setoresAB();
+    for (const x of ['Código', 'Produto']) { const th = el('th', '', x); th.rowSpan = 2; h1.append(th); }
+    h1.append(cabSetor($('sA').value, ''), cabSetor($('sB').value, 'b'));
+    const ob = el('th', '', 'Observação'); ob.rowSpan = 2; h1.append(ob);
+    for (let i = 0; i < 2; i++) for (const x of ['Sistema', 'Contado', 'Dif.']) h2.append(el('th', 'n', x));
+    t.append(h1, h2);
+    if (!linhas.length) { const tr = el('tr'), td = el('td', '', 'Nenhum produto em comum com contagem e saldo nos dois setores.'); td.colSpan = 7; tr.append(td); t.append(tr); }
+    for (const l of linhas) {
+      const tr = el('tr', l.transferencia ? 'transf' : '');
+      const cel = (c, cls) => { const td = el('td', cls || ''); td.textContent = c; tr.append(td); };
+      cel(l.cod); cel(l.nome);
+      for (const s of [...lado(l.a), ...lado(l.b)]) cel(s.n, 'n ' + (s.cls || ''));
+      const o = el('td'); if (l.transferencia) o.append(el('b', '', 'Possível transferência não lançada')); tr.append(o);
+      t.append(tr);
+    }
+    $('tSet').replaceChildren(t);
+  }
+  $('sA').onchange = $('sB').onchange = $('sDif').onchange = mostrarSetores;
+  $('sTroca').onclick = () => { const a = $('sA').value; $('sA').value = $('sB').value; $('sB').value = a; mostrarSetores(); };
+  $('sExcel').onclick = () => $('sA').value && $('sB').value && $('sA').value !== $('sB').value && baixar('comparacao_setores_' + pasta() + '_' + atual.data + '.xlsx', K.planilhaSetores($('emp').value, atual.data, $('sA').value, $('sB').value, K.setores(empresa(), atual, $('sA').value, $('sB').value)));
 
   /* ---------- passo 3: concluir ---------- */
   function mostrarFim() {
@@ -273,6 +289,38 @@
     $('guardar').disabled = false;
   };
 
+  /* ---------- encerrar a contagem sem concluir, dizendo o motivo ---------- */
+  const MOTIVOS_ENC = ['Não consegui contar', 'Contagem incompleta: faltaram itens', 'Saldo do sistema desatualizado'];
+  $('encerrarContagem').onclick = () => {
+    if (!atual) return;
+    $('eMotivos').replaceChildren(...MOTIVOS_ENC.map(t => {
+      const l = el('label', 'mot2'), r = el('input'); r.type = 'radio'; r.name = 'eMot'; r.value = t;
+      l.append(r, el('span', '', t)); return l;
+    }));
+    $('eObs').value = ''; $('eMsg').textContent = '';
+    $('eInfo').textContent = (conf ? 'Encerra a conferência ' + Q.idTxt(conf.id) : 'Encerra a contagem de ' + dataBR(atual.data)) + ' sem passar por Ajustar e Concluir. Diga por que ela não foi concluída:';
+    $('dEnc').showModal();
+  };
+  $('eCancelar').onclick = () => $('dEnc').close();
+  $('eOk').onclick = async () => {
+    const marcado = document.querySelector('input[name=eMot]:checked');
+    if (!marcado) return ($('eMsg').textContent = 'Escolha o motivo.');
+    const motivo = marcado.value, observacao = $('eObs').value.trim();
+    const encerramento = { motivo, observacao, por: estado.usuario, quando: hoje() + ' ' + agora() };
+    $('eOk').disabled = true; $('eMsg').textContent = 'Encerrando…';
+    try {
+      const resultado = Object.assign(K.historico(atual), { encerramento });
+      if (conf) {
+        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length, encerrada: true, motivo, observacao })).conferencias;
+        conf = conferencias.find(c => c.id === conf.id) || conf;
+        listarIds(); mostrarFim();
+        msg('Conferência ' + Q.idTxt(conf.id) + ' encerrada. Motivo: ' + motivo + '.');
+      } else { await pedir('salvarComparacao', { resultado }); msg('Contagem encerrada. Motivo: ' + motivo + '.'); }
+      $('dEnc').close();
+    } catch (e) { $('eMsg').textContent = e.message; }
+    $('eOk').disabled = false;
+  };
+
   /* ---------- geral ---------- */
   let abaAtual = 'pend', passo = 'pend';
   function mostrarAba() {
@@ -284,16 +332,12 @@
     }
     $('passos').hidden = abaAtual === 'set';
     $('fSetor').hidden = $('fGrupo').hidden = !atual || abaAtual === 'set' || abaAtual === 'fim';
-    $('bSetores').textContent = abaAtual === 'set' ? '← Voltar à conferência' : 'Comparar setores';
-    $('bSetores').setAttribute('aria-pressed', abaAtual === 'set');
-    $('bSetores').hidden = !atual || !!conf;
     if (!atual) return;
     ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fim: mostrarFim })[abaAtual]();
   }
   const ir = a => { msg(''); abaAtual = a; if (a !== 'set') passo = a; mostrarAba(); window.scrollTo(0, 0); };
   for (const b of $('passos').children) b.onclick = () => ir(b.dataset.a);
   document.querySelectorAll('[data-ir]').forEach(b => { b.onclick = () => ir(b.dataset.ir); });
-  $('bSetores').onclick = () => ir(abaAtual === 'set' ? passo : 'set');
   const recalcular = () => { atual = K.aplicarMarcas(base, marcas); mostrarAba(); };
 
   async function marcar(linhas, campos, aviso) {
@@ -319,10 +363,10 @@
   const doId = () => conferencias.filter(c => c.empresa === pasta()).sort((a, b) => b.id - a.id);
   function listarIds() {
     const lista = doId();
-    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (c.concluida ? ' (concluída)' : '')])]
+    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (c.concluida ? (c.motivoEncerramento || c.motivo ? ' (encerrada)' : ' (concluída)') : '')])]
       .map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
     $('fId').value = conf && lista.some(c => c.id === conf.id) ? String(conf.id) : '';
-    $('fId').hidden = !conferencias.length;
+    $('fId').hidden = !conferencias.length || modoSetores;
   }
   function escolher(c) {
     conf = c || null;
@@ -355,9 +399,11 @@
       opcoes('fSetor', 'Todos os setores', unicos('local'));
       opcoes('fGrupo', 'Todos os grupos', unicos('familia'));
       opcoes('fQuem', 'Todos que contaram', r.responsaveis.map(x => [x, x]));
-      const outros = C.locaisDe(empresa()).filter(l => l !== C.ALMOX);
-      $('sB').replaceChildren(...outros.map(l => el('option', '', l)));
-      $('sB').value = outros.find(l => C.norm(l) === 'bar da piscina') || outros[0] || '';
+      const locais = C.locaisDe(empresa()), antesA = $('sA').value, antesB = $('sB').value;
+      for (const id of ['sA', 'sB']) $(id).replaceChildren(...locais.map(l => el('option', '', l)));
+      const padraoB = locais.find(l => C.norm(l) === 'bar da piscina') || locais.find(l => l !== C.ALMOX) || locais[0] || '';
+      $('sA').value = locais.includes(antesA) ? antesA : (locais.includes(C.ALMOX) ? C.ALMOX : locais[0] || '');
+      $('sB').value = locais.includes(antesB) ? antesB : padraoB;
       $('corpo').hidden = false;
       recalcular();
     } catch (e) { if (v === vez) msg(e.message); }
@@ -376,33 +422,36 @@
   }
   $('recontar').onclick = () => { if (confirm('Pedir recontagem de ' + selecionados.size + ' item(ns)? A contagem anterior deles é apagada nos aparelhos de contagem.')) recontagem([...selecionados], 'Recontagem pedida.'); };
   $('encerrar').onclick = () => { if (confirm('Encerrar todas as recontagens pedidas desta empresa?')) recontagem([], 'Recontagens encerradas.'); };
-  $('loteMot').onchange = () => {
-    const m = $('loteMot').value; $('loteMot').value = '';
-    if (!m) return;
-    const ls = atual.linhas.filter(l => selecionados.has(l.chave) && C.motivosPara(l.dif).some(x => x[0] === m));
-    if (!ls.length) return msg('Esse motivo não se aplica aos selecionados.');
-    if (confirm('Lançar a diferença inteira de ' + ls.length + ' item(ns) como “' + C.nomeMotivo(m) + '”? Substitui o motivo atual.'))
-      marcar(ls, l => ({ motivos: [{ m, q: Math.abs(l.dif) }] }), 'Motivo aplicado em ' + ls.length + ' item(ns).');
-  };
 
   $('emp').replaceChildren(...estado.empresas.map(e => el('option', '', e.nome)));
   $('emp').value = (estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0]).nome;
   $('data').value = hoje();
-  opcoes('loteMot', 'Aplicar motivo aos selecionados…', C.MOTIVOS);
   $('buscar').onclick = buscar;
-  $('emp').onchange = () => { escolher(null); escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
+  $('emp').onchange = () => { escolher(null); if (!modoSetores) escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
   $('data').onchange = buscar;
   $('fId').onchange = () => { escolher(conferencias.find(c => String(c.id) === $('fId').value)); buscar(); };
   for (const id of ['fSit', 'fQuem']) $(id).onchange = mostrarPendencias;
   for (const id of ['fSetor', 'fGrupo']) $(id).onchange = () => { selecionados.clear(); mostrarAba(); };
   $('fBusca').oninput = mostrarPendencias;
+  /* A lupa abre o campo de busca; ao fechar, a busca é limpa e a lista volta inteira. */
+  $('bLupa').onclick = () => {
+    const abrir = $('fBusca').hidden;
+    $('fBusca').hidden = !abrir; $('bLupa').setAttribute('aria-expanded', String(abrir));
+    if (abrir) $('fBusca').focus(); else if ($('fBusca').value) { $('fBusca').value = ''; mostrarPendencias(); }
+  };
+  if (modoSetores) {
+    abaAtual = 'set'; passo = 'set';
+    $('titulo').textContent = 'Comparar setores'; document.title = 'Comparar setores — Conferência de Estoque';
+    for (const id of ['sA', 'sB', 'sTroca']) $(id).hidden = false;
+    $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page');
+  }
   mostrarAba();
   (async () => {
     msg('Buscando…');
     try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
     const pedida = conferencias.find(c => String(c.id) === new URLSearchParams(location.search).get('id'));
     if (pedida) { const e = Q.empresaDe(estado.empresas, pedida.empresa); if (e) $('emp').value = e.nome; }
-    escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
+    if (modoSetores) escolher(null); else escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
     buscar();
   })();
 })();

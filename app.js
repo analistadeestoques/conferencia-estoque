@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 71;
+  const VERSAO = 72;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -791,11 +791,16 @@
   const KSALDOEM = KEY + '-saldo-em';
   const saldoEm = () => { try { return JSON.parse(localStorage.getItem(KSALDOEM)) || {}; } catch (e) { return {}; } };
   function carimbarSaldo(vindos) {
-    const m = saldoEm(), dia = hoje();
+    const m = saldoEm(), dia = hoje(), info = {};
+    try { Object.assign(info, JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}); } catch (e) { /* começa vazio */ }
+    const hora = new Date().toTimeString().slice(0, 5);
     for (const e of estado.empresas) for (const s of e.setores) for (const i of s.itens) {
-      if (vindos.has(C.chaveSaldo({ e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome }))) m[chaveGrupo(e.id, C.localItem(i), C.nomeArq(s.nome))] = dia;
+      if (vindos.has(C.chaveSaldo({ e: e.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome }))) {
+        const k = chaveGrupo(e.id, C.localItem(i), C.nomeArq(s.nome));
+        m[k] = dia; info[k] = { dia, hora, por: estado.usuario || '' };
+      }
     }
-    try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); } catch (e) { /* só afeta a situação na tela */ }
+    try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); localStorage.setItem(KSALDOEM + '-info', JSON.stringify(info)); } catch (e) { /* só afeta a situação na tela */ }
   }
   /* Tela Informar saldo: grava o que foi colado nos grupos escolhidos. */
   /* pares = [{ sid: grupo, id: item, q: quantidade }], já conferidos na tela. */

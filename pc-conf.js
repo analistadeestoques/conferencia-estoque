@@ -86,7 +86,7 @@
   function situacao(c) {
     const e = A.emp(), ver = '' + c.id;
     const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo');
-    if (c.concluida) return { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
+    if (c.concluida) return { texto: c.motivoEncerramento || c.motivo ? 'Encerrada' : 'Concluída', cls: 'ok', acao: conferir('Ver') };
     if (!c.enviada) {
       return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'btn fixo') }
         : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'btn fixo p') };

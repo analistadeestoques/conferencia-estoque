@@ -28,6 +28,18 @@ header h1{font-size:24px;margin:0;margin-right:auto}
 #passos button.feito{border-bottom-color:var(--ac)}
 #passos button[aria-current]{border-bottom-color:var(--ac);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
 .resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--falta)}.resumo .s{color:var(--sobra)}
+/* Filtros de cima (ID, empresa, data, setor, grupo, Atualizar) numa linha só; em tela estreita voltam a quebrar. */
+.uma{flex-wrap:nowrap}.uma select,.uma input[type=date]{flex:1 1 0;min-width:0;text-overflow:ellipsis}.uma #fId{flex-grow:2}.uma button{flex:none}.icone{width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
+@media(max-width:760px){.uma{flex-wrap:wrap}.uma select,.uma input[type=date]{flex:1 1 150px}}
+dialog{border:1px solid var(--bd);border-radius:14px;padding:20px;width:min(440px,94vw);color:var(--tx)}dialog::backdrop{background:#17202b66}
+dialog h3{margin:0 0 6px}dialog .mot2{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;margin:0 0 8px;cursor:pointer}
+dialog textarea{width:100%;min-height:64px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font:inherit}
+#lado a.sub{padding:8px 12px 8px 30px;font-size:14px}
+.cab2{font-size:12px;color:var(--mut);text-align:center;font-weight:700;border-bottom:2px solid var(--bd)}.cab2.b{border-bottom-color:var(--ac);color:#005a8c}
+tr.transf td{background:#fff7e0}
+.tip{position:relative;display:inline-block;cursor:help}
+.tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:#fff;color:var(--tx);border:1px solid #c9d1da;border-radius:10px;box-shadow:0 8px 24px #17202b29;padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
+.tip:hover .bal,.tip:focus .bal,.tip:focus-within .bal{display:block}.bal.velho{background:#fff7e0;border-color:#e0c060;color:#6b4a00}.bal p{margin:2px 0}
 .rolar{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid #e6eaef;text-align:left;vertical-align:middle}
 th{font-size:13px;border-bottom-color:var(--bd);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
@@ -56,21 +68,25 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
   <b>Conferência de Estoque</b>
   <a href="./">Início</a>
   <a href="./#cadastros">Cadastros</a>
-  <a href="tratamento.html" aria-current="page">Conferência</a>
+  <a href="tratamento.html" id="navConf" aria-current="page">Conferência</a>
+  <a href="tratamento.html?setores=1" id="navSet" class="sub">Comparar setores</a>
   <a href="./#requisicao">Requisição</a>
   <a href="./#config">Configurações</a>
   <span id="quem"></span>
 </nav>
 <main>
 <div class="miolo">
-  <header class="linha"><h1>Conferência</h1><button type="button" id="bSetores" aria-pressed="false">Comparar setores</button></header>
-  <div class="linha filtros">
+  <header class="linha"><h1 id="titulo">Conferência</h1></header>
+  <div class="linha filtros uma">
     <select id="fId" aria-label="ID da conferência" hidden></select>
     <select id="emp" aria-label="Empresa"></select>
     <input type="date" id="data" aria-label="Data da contagem">
     <select id="fSetor" aria-label="Setor" hidden></select>
     <select id="fGrupo" aria-label="Grupo" hidden></select>
-    <button type="button" id="buscar">Atualizar</button>
+    <select id="sA" aria-label="Setor A" hidden></select>
+    <button type="button" id="sTroca" class="icone" aria-label="Trocar Setor A e Setor B" title="Trocar A e B" hidden>⇄</button>
+    <select id="sB" aria-label="Setor B" hidden></select>
+    <button type="button" id="buscar" class="icone" aria-label="Atualizar" title="Atualizar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg></button>
   </div>
   <div id="msg" role="status"></div>
   <div id="corpo" class="miolo" hidden>
@@ -81,13 +97,14 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
       <div class="linha filtros">
         <select id="fSit" aria-label="Situação"></select>
         <select id="fQuem" aria-label="Quem contou"></select>
-        <input type="search" id="fBusca" placeholder="Buscar item ou código" aria-label="Buscar item ou código">
+        <button type="button" id="bLupa" class="icone" aria-label="Buscar item ou código" title="Buscar item ou código" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+        <input type="search" id="fBusca" placeholder="Buscar item ou código" aria-label="Buscar item ou código" hidden>
       </div>
       <div class="resumo" id="resumo"></div>
       <div class="linha">
         <button type="button" id="recontar">Pedir recontagem (0)</button>
-        <select id="loteMot" class="adm" aria-label="Motivo para os selecionados"></select>
         <button type="button" id="encerrar">Encerrar recontagens</button>
+        <button type="button" id="encerrarContagem" class="adm fim">Encerrar contagem</button>
       </div>
       <div class="rolar" id="tPend"></div>
       <div class="linha rodape"><button type="button" class="p fim" data-ir="aj">Avançar para Ajustar →</button></div>
@@ -112,12 +129,20 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
       <div class="linha rodape"><button type="button" data-ir="aj">← Voltar</button></div>
     </section>
     <section id="set" class="miolo" hidden>
-      <div class="linha filtros"><label>Almoxarifado × <select id="sB"></select></label><label><input type="checkbox" id="sDif" checked> Só com diferença</label><button type="button" id="sExcel">Baixar Excel</button></div>
+      <div class="linha"><label><input type="checkbox" id="sDif" checked> Só com diferença</label><button type="button" id="sExcel" class="fim">Baixar Excel</button></div>
       <div class="rolar" id="tSet"></div>
     </section>
   </div>
 </div>
 </main>
+<dialog id="dEnc" aria-labelledby="eTit">
+  <h3 id="eTit">Encerrar contagem</h3>
+  <p class="nota" id="eInfo">Encerra a conferência sem passar por Ajustar e Concluir. Diga por que ela não foi concluída:</p>
+  <div id="eMotivos"></div>
+  <textarea id="eObs" placeholder="Observação (opcional)" aria-label="Observação"></textarea>
+  <p class="nota" id="eMsg" role="alert"></p>
+  <div class="linha entre"><button type="button" id="eCancelar">Cancelar</button><button type="button" class="p" id="eOk">Encerrar contagem</button></div>
+</dialog>
 <script src="core.js"></script>
 <script src="xlsx.js"></script>
 <script src="comparar.js"></script>

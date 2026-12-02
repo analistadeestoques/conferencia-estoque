@@ -323,9 +323,9 @@
   for (const b of document.querySelectorAll('#lado button[data-secao]')) b.onclick = () => {
     const s = b.dataset.secao;
     if (s && !A.identificado()) return A.pedirUsuario();
-    if (s !== 'conf') return ir(s);
+    if (s !== 'conf' && s !== 'comp') return ir(s);
     A.ajustarMenu();
-    if (!$('mTrat').hidden) return $('mTrat').click();
+    if (!$('mTrat').hidden) return s === 'comp' ? void (location.href = 'tratamento.html?setores=1') : $('mTrat').click();
     alert(A.servidor() ? 'A Conferência não está liberada para o seu usuário.' : 'Conecte ao Google em Configurações para usar a Conferência.');
   };
   $('pcTrocar').onclick = () => $('bTrocar').click();

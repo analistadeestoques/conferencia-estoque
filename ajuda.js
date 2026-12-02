@@ -66,21 +66,28 @@ window.AJUDA = {
         'Ao gravar, o saldo novo substitui o anterior dos grupos mostrados na tela, neste setor. Os celulares recebem o saldo sozinhos.'
       ]],
       ['4. Conferência: Conferir, Ajustar e Concluir', [
-        'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho.',
+        'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho. O motivo e a observação de cada item vêm do aplicativo de contagem; aqui você só consulta (passe o mouse no ⓘ).',
         'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA.',
         'Concluir: só é possível depois que todas as recontagens pedidas voltarem.',
+        'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Concluir. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],
-      ['5. Requisição', [
+      ['5. Comparar setores', [
+        'No menu lateral, abaixo de Conferência. Escolha a empresa, a data, o Setor A e o Setor B (quaisquer dois setores; o botão ⇄ troca os lados).',
+        'A tabela mostra, lado a lado, o sistema, o contado e a diferença de cada produto que existe nos dois setores. Quando um setor tem falta e o outro tem sobra, aparece “Possível transferência não lançada”.',
+        'Passe o mouse no nome do setor para ver quando o saldo dele foi informado. O ⚠ avisa que o saldo não é do dia escolhido ou que falta saldo.',
+        'Os dois setores precisam ter contagem na data e saldo informado em Informar saldo.'
+      ]],
+      ['6. Requisição', [
         'Preencha o estoque ideal de cada item em “Todos os itens”.',
         'A tela mostra o que precisa ser requisitado, e você copia a lista para usar onde for preciso.'
       ]],
-      ['6. Configurações', [
+      ['7. Configurações', [
         'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, enviar o link de conexão para um celular ou tablet novo, enviar a lista de itens e conectar ao Google.',
         'Segurança dos dados: baixar backup e restaurar. Guarde o arquivo de backup fora do computador.',
         'Zerar (cuidado): apaga contagens, saldo e observações de um grupo, ou o saldo de uma empresa. O app baixa um backup antes.'
       ]],
-      ['7. Cuidados', [
+      ['8. Cuidados', [
         'Faça um backup com frequência. Os dados ficam no navegador de cada aparelho.',
         'Não publique planilhas, saldos ou backups no GitHub: o repositório é público.',
         'O link de conexão leva a chave de acesso: envie só para quem vai usar.'
