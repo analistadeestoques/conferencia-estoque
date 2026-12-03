@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [76, '02/12/2026', 'Aviso de nova versão: tela com robô consertando o aplicativo; a atualização passa a ser obrigatória (sem botão Depois).'],
   [75, '02/12/2026', 'Computador: conferência encerrada aparece como Cancelada, em vermelho (precisa do script do Google atualizado). Início: Nova conferência e Enviar na linha de Data e Empresa; Contar, Importar Excel e Informar saldo viraram botões. Menu lateral reordenado. Empresa, Setor e Grupo: um só botão Editar. Editar item: desmarcar um setor desativa o item ali (fica em Itens desativados).'],
   [74, '02/12/2026', 'Conferência que não foi contada: botão Encerrar na lista do Início (e na tela de Conferência) com o motivo; ela sai dos filtros do celular. Recontagem: botão Cancelar recontagem no item e o Encerrar recontagens passa a confirmar com o Google antes de avisar.'],
   [73, '02/12/2026', 'Menu lateral: Comparar setores com o mesmo estilo dos outros itens (ferramenta à parte).'],

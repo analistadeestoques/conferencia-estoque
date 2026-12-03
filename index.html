@@ -38,6 +38,30 @@ header select{flex:1;min-width:150px;width:0}
 #aPerm{border:0;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
 #aPerm[hidden]{display:none}#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
 #aPerm label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}#aPerm input{flex:none;width:20px;height:20px;min-height:0;margin:0}
+#dVersao{width:min(360px,92vw);text-align:center;padding:22px 20px}
+#dVersao::backdrop{background:rgba(10,30,50,.7)}
+#dVersao h3{margin:10px 0 4px;font-size:20px}
+#dVersao .sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+#dVersao ul{text-align:left;margin:0 0 16px;padding-left:20px;font-size:14px;line-height:1.5}
+#dVersao .grande{width:100%;min-height:48px;font-size:16px;font-weight:700;border-radius:12px;background:#185FA5;color:#fff;border:0}
+#dVersao svg{width:200px;height:109px}
+#dVersao .rb{animation:rb 1.6s ease-in-out infinite;transform-origin:50% 100%}
+#dVersao .ol{animation:ol 3.2s infinite;transform-origin:center;transform-box:fill-box}
+#dVersao .gr{animation:gr 3s linear infinite;transform-origin:center;transform-box:fill-box}
+#dVersao .mar{animation:mar .55s ease-in-out infinite alternate}
+#dVersao .fa{animation:fa .55s steps(1) infinite alternate}
+#dVersao .pg{animation:pg 4s ease-in-out infinite;transform-origin:122px 86px}
+#dVersao .lx{animation:lx 2.7s ease-out infinite}
+#dVersao .an{animation:an 1s ease-in-out infinite}
+@keyframes rb{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes ol{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes gr{to{transform:rotate(360deg)}}
+@keyframes mar{from{transform:rotate(-28deg)}to{transform:rotate(8deg)}}
+@keyframes fa{from{opacity:0}to{opacity:1}}
+@keyframes pg{0%{transform:scaleX(.05)}85%,100%{transform:scaleX(1)}}
+@keyframes lx{0%{opacity:0}25%,100%{opacity:1}}
+@keyframes an{0%,100%{opacity:1}50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){#dVersao *{animation:none!important}}
 .novaV{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffe9c7;color:#4a2c00;padding:8px 12px;font-weight:600;border-radius:10px;margin:6px}
 .novaV[hidden]{display:none}.novaV button{min-height:40px;white-space:nowrap}
 .versao{margin:8px 0 0;font-size:12px;color:var(--mut);text-align:center}
@@ -348,8 +372,8 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .faixa textarea{width:100%;height:46px;min-height:46px;border:0;background:none;resize:none;padding:10px 0}
 #pc input.ideal{width:76px;min-height:36px;padding:4px 8px;text-align:right;border-radius:8px}
 #pc td.pedir{font-weight:700}
-#dNova label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#dNova select,#dNova input[type=date]{display:block;width:100%;font-weight:400}
-#dNova fieldset{border:1px solid var(--bd);border-radius:10px;margin:0 0 8px;max-height:34vh;overflow:auto}#dNova fieldset label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;min-height:36px}#dNova fieldset input{width:20px;height:20px;min-height:0}
+#dVersao label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}#dVersao select,#dVersao input[type=date]{display:block;width:100%;font-weight:400}
+#dVersao fieldset{border:1px solid var(--bd);border-radius:10px;margin:0 0 8px;max-height:34vh;overflow:auto}#dVersao fieldset label{display:flex;gap:8px;align-items:center;font-weight:400;margin:0;min-height:36px}#dVersao fieldset input{width:20px;height:20px;min-height:0}
 #pc label.filtro{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mut)}
 #pc label.filtro select{background:#f0f2f5;border-color:transparent;font-weight:600;color:var(--tx)}
 #pc .botao{border-radius:23px;min-height:44px;padding:8px 18px}
@@ -449,7 +473,6 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 </nav>
 <div id="pc"></div>
 <div id="aviso"></div>
-<div class="novaV" id="vNova" role="status" hidden><span>Há uma versão nova do app.</span><button type="button">Atualizar</button></div>
 <header>
   <button type="button" id="faixa" aria-label="Mostrar o topo">
     <span class="fx"><span><small id="fxEmp"></small><b id="fxLoc"></b></span><span class="fxd"><i id="fxRec" hidden></i><b id="fxN"></b> ▾</span></span>
@@ -521,7 +544,6 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
       <label class="ver"><input type="checkbox" id="uVer"> Mostrar senha</label>
     </div>
     <div id="uErro" role="alert"></div>
-    <div class="novaV" id="vNovaLogin" role="status" hidden><span>Há uma versão nova do app.</span><button type="button">Atualizar</button></div>
     <div class="row"><button class="p" type="submit" id="uEntrar">Entrar</button><button type="button" id="uCancelar">Cancelar</button></div>
     <div class="row" id="uEscolha"><button type="button" class="p" id="uServ">Conectar ao Google</button><button type="button" id="uNovo">Criar usuário</button><button type="button" id="uTrazer">Trazer usuários do arquivo</button><button type="button" id="uVoltar">Voltar</button><input type="file" id="uArq" accept=".json" hidden></div>
     <p class="versao"></p>
@@ -734,6 +756,40 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
   <div id="rMsg" role="status"></div>
   <p id="rResumo"></p>
   <div id="rTabelas"></div>
+</dialog>
+<dialog id="dVersao" aria-labelledby="nvT">
+  <svg viewBox="0 0 220 120" role="img" aria-label="Robô consertando o aplicativo">
+    <rect x="112" y="14" width="96" height="84" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="3"/>
+    <rect x="112" y="14" width="96" height="14" rx="8" fill="#B5D4F4" stroke="#5F5E5A" stroke-width="3"/>
+    <circle cx="122" cy="21" r="2.5" fill="#E24B4A"/><circle cx="130" cy="21" r="2.5" fill="#BA7517"/><circle cx="138" cy="21" r="2.5" fill="#1D9E75"/>
+    <rect class="lx" style="animation-delay:0s" x="122" y="38" width="60" height="7" rx="3" fill="#85B7EB"/>
+    <rect class="lx" style="animation-delay:.9s" x="122" y="52" width="76" height="7" rx="3" fill="#85B7EB"/>
+    <rect class="lx" style="animation-delay:1.8s" x="122" y="66" width="44" height="7" rx="3" fill="#85B7EB"/>
+    <rect x="122" y="82" width="76" height="8" rx="4" fill="#D3D1C7"/>
+    <rect class="pg" x="122" y="82" width="76" height="8" rx="4" fill="#1D9E75"/>
+    <g class="fa"><circle cx="106" cy="52" r="3" fill="#EF9F27"/><circle cx="102" cy="44" r="2" fill="#EF9F27"/><circle cx="104" cy="60" r="2" fill="#EF9F27"/></g>
+    <g class="rb">
+      <path d="M36 28a20 20 0 0 1 40 0z" fill="#EF9F27" stroke="#854F0B" stroke-width="3"/>
+      <rect x="32" y="26" width="48" height="5" rx="2.5" fill="#EF9F27" stroke="#854F0B" stroke-width="2"/>
+      <rect x="34" y="31" width="44" height="34" rx="11" fill="#B5D4F4" stroke="#185FA5" stroke-width="3"/>
+      <rect x="42" y="40" width="28" height="16" rx="7" fill="#042C53"/>
+      <ellipse class="ol" cx="50" cy="48" rx="4" ry="4.5" fill="#9FE1CB"/>
+      <ellipse class="ol" cx="62" cy="48" rx="4" ry="4.5" fill="#9FE1CB"/>
+      <rect x="38" y="68" width="36" height="32" rx="8" fill="#E6F1FB" stroke="#185FA5" stroke-width="3"/>
+      <circle cx="49" cy="84" r="3" fill="#185FA5"/><circle cx="58" cy="84" r="3" fill="#BA7517"/><circle cx="67" cy="84" r="3" fill="#1D9E75"/>
+      <rect x="22" y="76" width="16" height="7" rx="3.5" fill="#85B7EB" stroke="#185FA5" stroke-width="2"/>
+      <g class="mar" style="transform-origin:74px 78px">
+        <rect x="72" y="74" width="22" height="7" rx="3.5" fill="#85B7EB" stroke="#185FA5" stroke-width="2"/>
+        <rect x="92" y="76" width="20" height="4" rx="2" fill="#888780"/>
+        <circle cx="112" cy="78" r="6.5" fill="none" stroke="#888780" stroke-width="4" stroke-dasharray="26 6"/>
+      </g>
+    </g>
+    <g class="gr" style="transform-origin:190px 106px"><circle cx="190" cy="106" r="7" fill="none" stroke="#BA7517" stroke-width="3.5" stroke-dasharray="4 3.2"/><circle cx="190" cy="106" r="2.5" fill="#BA7517"/></g>
+  </svg>
+  <h3 id="nvT">Versão <span id="nvV"></span> chegou</h3>
+  <p class="sub">Toque em Atualizar para continuar.</p>
+  <ul id="nvL"></ul>
+  <button type="button" class="grande" id="nvB">Atualizar agora</button>
 </dialog>
 <script src="core.js"></script>
 <script src="xlsx.js"></script>

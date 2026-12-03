@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 75;
+  const VERSAO = 76;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1867,12 +1867,26 @@
   if (!identificado()) pedirUsuario();
   mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();
   document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + VERSAO; });
-  document.querySelectorAll('.novaV button').forEach(b => { b.onclick = () => location.reload(); });
+  /* Versão nova: janela obrigatória, sem “Depois”. O que mudou vem do novidades.js já guardado pela versão nova. */
+  let recarregando = false;
+  async function avisarVersaoNova() {
+    const d = $('dVersao'); if (d.open) return;
+    let v = '', itens = [];
+    try {
+      const txt = await (await fetch('novidades.js')).text(), w = {}; new Function('window', txt)(w);
+      const n = (w.NOVIDADES || [])[0]; if (n) { v = n[0]; itens = String(n[2]).split(/(?<=\.)\s+/).filter(Boolean).slice(0, 4); }
+    } catch (e) { /* sem lista: só o aviso */ }
+    $('nvV').textContent = v || ''; $('nvT').firstChild.textContent = v ? 'Versão ' : 'Nova versão'; if (!v) { $('nvV').textContent = ''; $('nvT').lastChild.textContent = ' pronta'; }
+    $('nvL').replaceChildren(...itens.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    d.addEventListener('cancel', ev => ev.preventDefault()); d.addEventListener('close', () => { if (!recarregando) d.showModal(); });
+    $('nvB').onclick = () => { recarregando = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setTimeout(() => location.reload(), 60); };
+    d.showModal();
+  }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     /* Na primeira instalação também há "troca": só avisa quem já usava uma versão. */
     let jaTinha = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (jaTinha) $('vNova').hidden = $('vNovaLogin').hidden = false;
+      if (jaTinha) avisarVersaoNova();
       jaTinha = true;
     });
     navigator.serviceWorker.register('sw.js').then(r => {
