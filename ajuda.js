@@ -63,7 +63,7 @@ window.AJUDA = {
       ]],
       ['3. Informar saldo', [
         'No Início: antes do envio, use “Informar saldo” na linha; depois de enviada, ⋮ → “Informar saldo”.',
-        'Cole duas colunas (código e quantidade) ou as linhas copiadas do OMIE.',
+        'Cole duas colunas (código e quantidade) ou as linhas copiadas do sistema (OMIE ou, nos motéis, Sismotel).',
         '“Importar Excel do sistema”, no alto desta tela, carrega a planilha Posição de Estoque.',
         'O app casa pelo nome do produto; o código é só uma pista. “Água sem gás” não é confundida com “com gás”, “zero” ou outro tamanho.',
         'Item novo não entra: cadastre-o antes, em Cadastros, ou importe o Excel do sistema.',
@@ -71,7 +71,7 @@ window.AJUDA = {
       ]],
       ['4. Conferência: Conferir, Ajustar e Finalizar', [
         'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho. O motivo e a observação de cada item vêm do aplicativo de contagem; aqui você só consulta (passe o mouse no ⓘ).',
-        'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA.',
+        'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA. Nos motéis o ajuste é manual, direto no Sismotel; marque “Feito” em cada item lançado.',
         'Finalizar: só é possível depois que todas as recontagens pedidas voltarem.',
         'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Finalizar. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'

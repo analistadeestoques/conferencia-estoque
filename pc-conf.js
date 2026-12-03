@@ -291,7 +291,7 @@
   const SITUACAO = { pronto: '✓ Pronto', novo: 'Item novo', outro: 'É de outro setor', invalido: 'Sem quantidade', repetido: 'Código repetido', confirmar: 'Confirmar' };
   P.telas.saldo = raiz => {
     carregar();
-    const e = A.emp(), local = A.loc();
+    const e = A.emp(), local = A.loc(), sis = C.sistemaDe(e.nome);
     const alvo = abertas().find(c => String(c.id) === sal.id);
     if (sal.id && dados.conferencias && !alvo) sal.id = '';
     const bGravar = botao('Gravar saldo', null, 'btn p'); bGravar.id = 'pcGravar';
@@ -323,15 +323,15 @@
     }
     function desenhar() {
       if (!sal.texto.trim()) {
-        const t = el('textarea'); t.id = 'pcColar'; t.placeholder = 'Copie as linhas no OMIE e cole aqui (Ctrl+V)'; t.setAttribute('aria-label', 'Linhas copiadas do OMIE');
+        const t = el('textarea'); t.id = 'pcColar'; t.placeholder = 'Copie as linhas no ' + sis + ' e cole aqui (Ctrl+V)'; t.setAttribute('aria-label', 'Linhas copiadas do ' + sis);
         t.oninput = () => { if (t.value.trim()) { sal.texto = t.value; sal.escolhas = {}; desenhar(); } };
         faixa.replaceChildren(t);
         bGravar.disabled = true;
-        return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e quantidade) ou as linhas copiadas do OMIE.'));
+        return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e quantidade) ou as linhas copiadas do ' + sis + '.'));
       }
       const todas = linhasColadas(), prontas = todas.filter(x => x.estado === 'pronto');
       const n = Q.lerSaldo(e, local, sal.texto).length;
-      const resumoFaixa = el('span'); resumoFaixa.append(el('strong', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do OMIE'),
+      const resumoFaixa = el('span'); resumoFaixa.append(el('strong', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do ' + sis),
         el('span', 'nota', ' · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas') + ' · para trocar, aperte Ctrl+V'));
       faixa.replaceChildren(resumoFaixa, botao('Limpar', () => { sal.texto = ''; sal.escolhas = {}; desenhar(); }, 'btn peq'));
       const duvidas = todas.filter(x => x.estado === 'confirmar').length;
@@ -342,7 +342,7 @@
         const tr = el('tr'), grupo = x.s ? C.nomeArq(x.s.nome) : '';
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
         celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
-        if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome)) tdNome.append(el('div', 'nota', 'No OMIE: ' + x.omie));
+        if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome)) tdNome.append(el('div', 'nota', 'No ' + sis + ': ' + x.omie));
         celula(tr, x.q === null ? '' : C.fmt(x.q), 'n neg');
         const vai = celula(tr, '');
         if (x.estado === 'confirmar') {

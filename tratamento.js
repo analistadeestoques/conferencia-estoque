@@ -177,6 +177,7 @@
   const jaAjustados = () => atual.linhas.filter(l => noLugar(l) && K.etapa(l) === 'ajustado');
   /* O OMIE IA só precisa do nome e da diferença. */
   const textoAjuste = ls => ls.map(l => l.nome + '  ' + C.sinal(l.dif)).join('\n');
+  const noSismotel = () => C.sistemaDe($('emp').value) === 'Sismotel';
   function mostrarAjustes() {
     const falta = aAjustar(), feitos = jaAjustados(), ver = $('ajVer').value || 'falta';
     $('ajVer').replaceChildren(...[['falta', 'A ajustar (' + falta.length + ')'], ['feitos', 'Já ajustados (' + feitos.length + ')']].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
@@ -189,7 +190,8 @@
       c.onchange = () => marcar([l], () => ({ ajustado: c.checked }), l.nome + (c.checked ? ': marcado como ajustado.' : ': marcação desfeita.'));
       return [c, l.local, l.nome, difCel(l.dif)];
     }), feito ? 'Nada marcado como ajustado.' : 'Nenhum ajuste pendente.');
-    $('copia').hidden = $('copiar').hidden = !falta.length;
+    /* Nos motéis (Sismotel) o ajuste é manual: não há o que copiar. */
+    $('copia').hidden = $('copiar').hidden = !falta.length || noSismotel();
     $('copiaTxt').value = textoAjuste(falta);
     $('copiaTxt').rows = Math.min(12, Math.max(2, falta.length));
     $('ajTodos').hidden = !admin;

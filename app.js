@@ -526,7 +526,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 95;
+  const VERSAO = 96;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1072,7 +1072,7 @@
     onde('impEmp', 'impLoc', 'impSet', () => { $('dres').textContent = ''; }, true);
     $('impA').textContent = m === 'itens'
       ? 'Copie da planilha e cole, nesta ordem: Código, Item, Unidade. Uma coluna só é lida como nome do item. Os itens entram no setor e no grupo escolhidos acima.'
-      : 'Cole as linhas copiadas do Omie, ou duas colunas: Código (ou nome do item) e Quantidade. O saldo entra no setor e no grupo escolhidos acima e substitui o anterior.';
+      : 'Cole as linhas copiadas do ' + C.sistemaDe(emp().nome) + ', ou duas colunas: Código (ou nome do item) e Quantidade. O saldo entra no setor e no grupo escolhidos acima e substitui o anterior.';
     $('impRl').style.display = m === 'itens' ? '' : 'none';
     $('impX').value = ''; $('impF').value = ''; $('impR').checked = false; $('dres').textContent = '';
     $('dImp').showModal();
