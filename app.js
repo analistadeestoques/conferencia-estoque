@@ -447,9 +447,9 @@
   }
   addEventListener('resize', ajustarTitulos);
 
-  /* Celular conectado, sem conferência a contar ou recontar e sem escolha feita à mão: no lugar dos itens, o robô. */
+  /* Celular conectado, sem conferência a contar ou recontar: no lugar dos itens, o robô. Uma enviada, aberta para rever, mostra os itens. */
   const semContagem = () => toque() && identificado() && !!servidor() && !pedidas().length
-    && infoLista().aMao !== hoje() && !recebidasConf().some(c => !situacaoConf(c).enviada);
+    && (infoLista().aMao !== hoje() || !recebidasConf().length) && !recebidasConf().some(c => !situacaoConf(c).enviada);
 
   function lista() {
     const ocioso = semContagem();
@@ -499,7 +499,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 77;
+  const VERSAO = 78;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1754,26 +1754,6 @@
     /* A posição é lida depois do desenho: a rolagem se ajusta sozinha quando o topo cresce. */
     if (!sim) { aPartirDe = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { aPartirDe = scrollY; })); }
   }
-  /* Empresa, setor e grupo à mão (para contar fora de uma conferência). */
-  function escolhaManual() {
-    return [['Empresa', 'emp'], ['Setor', 'loc'], ['Grupo', 'set']].flatMap(([titulo, id]) => {
-      const caixa = el('div', 'seg');
-      for (const o of $(id).options) {
-        const b = el('button', '', o.textContent);
-        b.type = 'button';
-        b.setAttribute('aria-pressed', o.value === $(id).value);
-        b.onclick = () => {
-          gravarInfo({ aMao: hoje() });
-          if ($(id).value !== o.value) { $(id).value = o.value; $(id).onchange(); }
-          else if (document.body.classList.contains('semContagem')) lista();
-          /* O grupo é a última escolha: ao tocar nele o topo se recolhe. */
-          if (id === 'set') { recolher(true); scrollTo(0, 0); } else pintarLocal();
-        };
-        caixa.append(b);
-      }
-      return [el('h5', '', titulo), caixa];
-    });
-  }
   /* Ao tocar na caixa do topo: as conferências por empresa (uma linha cada) e, embaixo, as abas da lista e Finalizar. */
   function pintarLocal() {
     const todas = recebidasConf(), ini = infoLista().iniciadas || {}, aqui = C.nomeArq(emp().nome);
@@ -1797,8 +1777,6 @@
       partes.push(cab, seg);
     }
     if (!todas.length) partes.push(el('p', 'nada', 'Nenhuma conferência recebida.'));
-    /* Sem conferência recebida, a contagem só se escolhe à mão. */
-    if (!todas.length) partes.push(...escolhaManual());
     $('pLocal').replaceChildren(...partes);
   }
   $('onde').onclick = () => {
