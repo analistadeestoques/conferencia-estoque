@@ -9,7 +9,7 @@ window.AJUDA = {
       ['1. Receber e iniciar uma conferência', [
         'A caixa no topo mostra a empresa e, em vermelho, quantas conferências estão aguardando. Quando chega uma nova, a caixa fica azul com “Nova conferência a realizar”.',
         'Toque na caixa para ver as conferências de cada empresa. Cada uma tem um ID (#0001), o grupo e a situação: Para contar, Contando, Recontar ou Enviada.',
-        'Os itens só aparecem depois de aceitar: toque em “Aceitar” na tela ou numa conferência “Para contar” e confirme o início. O que já foi contado em outra empresa fica guardado.',
+        'Os itens só aparecem depois de aceitar: toque no aviso do alto, escolha uma conferência “Para contar” e confirme o início. O que já foi contado em outra empresa fica guardado.',
         'Depois de iniciada, a conferência sai da lista e vira um filtro (#0001, #0002…) logo abaixo da caixa. Toque no filtro para ir de uma conferência a outra.'
       ]],
       ['2. Contar os itens', [

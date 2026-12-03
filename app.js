@@ -461,36 +461,18 @@
     const s = situacaoConf(c);
     return !((infoLista().iniciadas || {})[c.id] || s.recontar || s.enviada);
   }
-  /* As conferências ainda não enviadas, de todas as empresas. */
-  function cartoesAbertos() {
-    const ini = infoLista().iniciadas || {}, nos = [el('h3', '', 'Contagens em aberto')];
-    for (const c of recebidasConf().filter(c => !situacaoConf(c).enviada)) {
-      const e = Q.empresaDe(estado.empresas, c.empresa), b = el('button', 'aberta'), t = el('span'), titulo = el('span');
-      b.type = 'button';
-      titulo.append(el('b', '', Q.idTxt(c.id)), ' ' + Q.nomeGrupo(e, c.grupo));
-      t.append(titulo, el('small', '', e.nome + ' · ' + c.local));
-      b.append(t, el('em', '', ini[c.id] || situacaoConf(c).recontar ? 'Continuar' : 'Aceitar'));
-      b.onclick = () => iniciarConf(c);
-      nos.push(b);
-    }
-    if (nos.length === 1) nos.push(el('div', 'vazio', 'Nenhuma contagem em aberto.'));
-    return nos;
+  function textoOcioso() {
+    const tem = recebidasConf().some(c => !situacaoConf(c).enviada);
+    $('lista').querySelector('.ocioso h3').textContent = tem ? 'Nenhuma contagem aceita' : 'Nenhuma contagem por aqui';
+    $('lista').querySelector('.ocioso p').textContent = tem ? 'Toque no aviso lá em cima para aceitar.' : 'Quando houver uma, ela aparece nesta tela.';
   }
 
   function lista() {
-    const ocioso = semContagem();
+    const ocioso = semContagem(), aceitar = faltaAceitar();
     document.body.classList.toggle('semContagem', ocioso);
-    const aceitar = faltaAceitar();
     document.body.classList.toggle('aAceitar', aceitar);
-    if (aceitar) {
-      pintores = [];
-      $('q').value = ''; $('filtro').value = '';
-      $('lista').replaceChildren(...cartoesAbertos());
-      status();
-      avisos();
-      return;
-    }
-    if (ocioso) {
+    /* Sem conferência aceita: os robôs. As solicitadas ficam só na caixa do topo. */
+    if (ocioso || aceitar) {
       pintores = [];
       $('q').value = ''; $('filtro').value = '';
       /* Se a cena já está na tela, não recomeça a conversa. */
@@ -498,6 +480,7 @@
         $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
         window.Xadrez($('lista').querySelector('svg'));
       }
+      textoOcioso();
       status();
       avisos();
       return;
@@ -539,7 +522,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 91;
+  const VERSAO = 92;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -811,11 +794,12 @@
   function pintarConf() {
     /* Chegou (ou acabou) o que contar: troca entre o robô e os itens. */
     if (semContagem() !== document.body.classList.contains('semContagem') || faltaAceitar() !== document.body.classList.contains('aAceitar')) return lista();
-    /* Conferência que chega ou sai enquanto a tela de aceite está aberta. */
-    if (faltaAceitar()) $('lista').replaceChildren(...cartoesAbertos());
+    /* Conferência que chega ou sai enquanto os robôs estão na tela. */
+    if ($('lista').querySelector('.ocioso')) textoOcioso();
     const todas = recebidasConf(), pend = todas.filter(pendente), e = emp(), ini = infoLista().iniciadas || {};
     if (avisoConf && !pend.length) avisoConf = null;
-    const novo = avisoConf, outra = novo && novo.empresa !== e.nome;
+    /* Enquanto houver conferência solicitada, o aviso continua no topo. */
+    const novo = avisoConf || (pend.length ? { empresa: Q.empresaDe(estado.empresas, pend[0].empresa).nome, recontagem: situacaoConf(pend[0]).recontar > 0 && !!ini[pend[0].id] } : null), outra = novo && novo.empresa !== e.nome;
     const texto = novo ? (novo.recontagem ? 'Recontagem a realizar' : 'Nova conferência' + (outra ? ' · ' + novo.empresa : ' a realizar')) : e.nome;
     $('onde').classList.toggle('novo', !!novo);
     $('ondeSino').hidden = !novo;
@@ -1813,12 +1797,12 @@
       const cab = el('h5'); cab.append(el('strong', '', e.nome), ' · ' + (n ? n + ' aguardando' : 'nenhuma aguardando'));
       const seg = el('div', 'lista');
       /* Conferência já iniciada (ou para recontar) vira filtro no topo e sai desta lista. */
-      for (const c of lista.filter(c => !emAndamento(c, ini))) {
+      for (const c of lista.filter(c => faltaAceitar() || !emAndamento(c, ini))) {
         const s = situacaoConf(c), b = el('button', 'cl'), t = el('span');
         b.type = 'button';
         t.append(el('b', '', Q.idTxt(c.id)), Q.nomeGrupo(e, c.grupo));
         b.append(t, el('em', s.recontar ? 'recontar' : s.enviada ? 'enviada' : ini[c.id] ? 'contando' : '', s.recontar ? 'Recontar ' + s.recontar : s.enviada ? 'Enviada' : ini[c.id] ? 'Contando' : 'Para contar'));
-        b.setAttribute('aria-pressed', !!atual && atual.id === c.id);
+        b.setAttribute('aria-pressed', !faltaAceitar() && !!atual && atual.id === c.id);
         b.onclick = () => iniciarConf(c);
         seg.append(b);
       }
