@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [82, '03/12/2026', 'Computador: corrigida a barra lateral nas telas Conferência e Comparar setores, agora igual à das outras telas.'],
   [81, '03/12/2026', 'Computador: os botões Novo cadastro, Enviar para o celular e Copiar lista passaram para o azul da barra lateral.'],
   [80, '02/12/2026', 'Celular sem contagem: dois robôs jogando xadrez, no lugar do robô andando. Corrigido: eles aparecem logo após entrar, sem precisar atualizar a página.'],
   [79, '02/12/2026', 'Nova tela de entrada. Novas cores no celular e no computador: marinho, marfim e dourado. Antes de entrar, os itens não aparecem mais por trás da tela.'],
