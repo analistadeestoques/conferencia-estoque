@@ -499,7 +499,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 78;
+  const VERSAO = 79;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -507,7 +507,8 @@
     /* Atalho do dia a dia: para quem pode importar e enviar o saldo. */
     $('bImpConf').hidden = !atalhoImportar();
     $('data').textContent = hoje().split('-').reverse().join('/');
-    /* Antes de entrar, nenhum nome aparece. */
+    /* Antes de entrar, nada aparece por trás da tela de login: nem itens, nem andamento, nem nome. */
+    document.body.classList.toggle('fora', !identificado());
     $('resp').textContent = $('respC').textContent = (identificado() && estado.usuario) || '—';
     $('dataC').textContent = $('data').textContent;
     $('verC').textContent = VERSAO;
