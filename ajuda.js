@@ -82,7 +82,8 @@ window.AJUDA = {
         'Os dois setores precisam ter contagem na data e saldo informado em Informar saldo.'
       ]],
       ['6. Requisição', [
-        'Preencha o estoque ideal de cada item em “Todos os itens”.',
+        'Clique em + Nova requisição e escolha a empresa, o setor e os grupos. Para trocar entre elas, use a lista no alto; os três pontinhos editam ou excluem.',
+        'Crie as colunas pelo + da tabela, com o nome que quiser (✎ renomeia ou exclui), e preencha as quantidades de cada item. Requisitar é a soma das colunas menos o contado.',
         'A tela mostra o que precisa ser requisitado, e você copia a lista para usar onde for preciso.'
       ]],
       ['7. Configurações', [

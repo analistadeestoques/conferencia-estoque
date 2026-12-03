@@ -58,7 +58,7 @@
     });
   }
 
-  /* Requisitar = soma dos três ideais menos o contado. */
+  /* Requisitar = soma das colunas preenchidas menos o contado. */
   function requisitar(ideal, contado) {
     const v = (ideal || []).filter(n => typeof n === 'number');
     if (!v.length || contado === null || contado === undefined) return null;

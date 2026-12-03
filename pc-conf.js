@@ -471,7 +471,7 @@
   /* A conferência de cada grupo: a do ID escolhido ou a última já enviada. */
   const enviadas = local => daEmpresa().filter(c => c.local === local && (c.enviada || c.concluida)).sort((a, b) => b.id - a.id);
   async function carregarContados(confs) {
-    const chave = confs.map(c => c.id).join(',') + '|' + nomeArq();
+    const chave = confs.map(c => c.id).join(',') + '|' + (confs[0] || {}).empresa;
     if (extras.chave === chave && Date.now() - extras.quando < 20000) return;
     Object.assign(extras, { chave, quando: Date.now(), pronto: extras.chave === chave && extras.pronto });
     try {
@@ -485,7 +485,8 @@
     P.depois();
   }
 
-  P.telas.req = raiz => {
+  /* Tela de antes: só enquanto o script do Google não tem as requisições. */
+  const telaAntiga = raiz => {
     const e = A.emp(), local = A.loc();
     const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar';
     const cab = cabecaAcao('Requisição', bCopiar, true), topo = filtros();
@@ -581,6 +582,261 @@
     raiz.append(lote);
     caixa.append(ver.length ? t : el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha o ideal em “Todos os itens”.' : 'Nenhum item neste setor.'));
     raiz.append(caixa);
+    contar();
+  };
+
+  /* ---------- Requisições personalizadas ---------- */
+  const rq = { lista: null, erro: '', quando: 0, quem: '', antigo: false, buscando: false, id: '', conf: '', pendentes: {} };
+  const LEMBRA = 'conferencia-estoque-v1-requisicao';
+  const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
+  const escolherReq = id => { rq.id = String(id); rq.conf = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
+  /* O que ainda não chegou ao Google continua na tela. */
+  function receber(lista) {
+    for (const r of lista) for (const [k, v] of Object.entries(rq.pendentes[r.id] || {})) { if (v) r.valores[k] = v; else delete r.valores[k]; }
+    rq.lista = lista;
+  }
+  async function carregarReqs() {
+    const quem = A.usuario() || '';
+    if (rq.buscando || (rq.quem === quem && Date.now() - rq.quando < 20000)) return;
+    Object.assign(rq, { buscando: true, quem, quando: Date.now() });
+    try { receber((await A.chamar('requisicoes', { auth: A.auth() })).requisicoes); rq.antigo = false; rq.erro = ''; }
+    catch (e) { if (/desconhecid/i.test(e.message)) rq.antigo = true; else rq.erro = recusa(e); }
+    rq.buscando = false; P.depois();
+  }
+  const empDe = r => A.empresas().find(x => C.nomeArq(x.nome) === r.empresa);
+  const rotuloReq = r => {
+    const e = empDe(r), nomes = r.grupos.map(g => Q.nomeGrupo(e, g));
+    return e.nome + ' · ' + r.local + ' · ' + (nomes.length > 2 ? nomes[0] + ' e mais ' + (nomes.length - 1) : nomes.join(', '));
+  };
+  async function salvarDefinicao(requisicao, valores) {
+    const r = await A.chamar('salvarRequisicao', { auth: A.auth(), requisicao, valores });
+    receber(r.requisicoes); escolherReq(r.id);
+  }
+  let filaQ = Promise.resolve();
+  function gravarQuantidades(id, avisar) {
+    filaQ = filaQ.then(async () => {
+      const itens = Object.assign({}, rq.pendentes[id]);
+      if (!Object.keys(itens).length) return;
+      avisar('Salvando…');
+      try {
+        await A.chamar('salvarQuantidades', { auth: A.auth(), id, itens });
+        for (const k in itens) if (rq.pendentes[id][k] === itens[k]) delete rq.pendentes[id][k];
+        avisar('Quantidade salva.');
+      } catch (e) { avisar('A quantidade NÃO foi salva. ' + recusa(e)); }
+    });
+  }
+  function janela(titulo, nos, textoOk, aoSalvar, aoExcluir) {
+    const d = el('dialog', 'dNovoCad dReq'), f = el('form'), erro = el('div', 'erroCad'), acoes = el('div', 'acoesCad');
+    erro.setAttribute('role', 'alert');
+    const ok = el('button', 'btn p', textoOk); ok.type = 'submit';
+    const rodar = async fn => {
+      ok.disabled = true; erro.textContent = '';
+      try { const msg = await fn(); if (msg) { erro.textContent = msg; ok.disabled = false; return; } d.close(); }
+      catch (e) { erro.textContent = recusa(e); ok.disabled = false; }
+    };
+    if (aoExcluir) acoes.append(botao(aoExcluir[0], () => { if (confirm(aoExcluir[1])) rodar(aoExcluir[2]); }, 'btn excluirReq'));
+    acoes.append(botao('Cancelar', () => d.close(), 'btn'), ok);
+    f.append(el('h3', '', titulo), ...nos, erro, acoes);
+    f.onsubmit = ev => { ev.preventDefault(); rodar(aoSalvar); };
+    d.append(f); document.body.append(d);
+    d.addEventListener('close', () => { d.remove(); P.depois(); });
+    d.showModal();
+    return d;
+  }
+  const campoReq = (rotulo, no) => { const l = el('label', 'campoCad', rotulo); l.append(no); return l; };
+  const opcao = (v, t) => { const o = el('option', '', t); o.value = v; return o; };
+  /* Os ideais da tela antiga entram na primeira requisição que mostrar aqueles itens. */
+  async function aproveitarIdeais(e, local, grupos) {
+    const antigos = (await A.chamar('ideais', { auth: A.auth(), empresa: C.nomeArq(e.nome) })).ideais || {};
+    const chaves = grupos.flatMap(g => Q.itens(e, local, g)).map(x => K.chave(x.it)).filter(k => antigos[k]);
+    const colunas = ['Restaurante', 'Bar da Piscina', 'Bar Molhado'].map((nome, i) => ({ id: 'c' + (i + 1), nome, i }))
+      .filter(c => chaves.some(k => typeof antigos[k][c.i] === 'number'));
+    const valores = {};
+    for (const k of chaves) for (const c of colunas) if (typeof antigos[k][c.i] === 'number') (valores[k] = valores[k] || {})[c.id] = antigos[k][c.i];
+    return { colunas: colunas.map(c => ({ id: c.id, nome: c.nome })), valores };
+  }
+  /* Nova requisição, ou a edição de setor e grupos de uma que já existe. */
+  function janelaRequisicao(r) {
+    const empresa = el('select'), setor = el('select'), caixa = el('fieldset');
+    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome)));
+    empresa.value = (r ? empDe(r) : A.emp()).id; empresa.disabled = !!r;
+    const emp = () => A.empresas().find(x => x.id === empresa.value);
+    const verGrupos = marcados => {
+      const nomes = Q.gruposDoLocal(emp(), setor.value);
+      caixa.replaceChildren(el('legend', '', 'Grupos'), ...(nomes.length ? nomes.map(g => {
+        const l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = g; c.checked = marcados.includes(g);
+        l.append(c, el('span', '', Q.nomeGrupo(emp(), g))); return l;
+      }) : [el('p', 'nota', 'Este setor não tem itens.')]));
+    };
+    const verSetores = (valor, marcados) => {
+      const locais = C.locaisDe(emp());
+      setor.replaceChildren(...locais.map(x => opcao(x, x)));
+      setor.value = locais.includes(valor) ? valor : locais[0];
+      verGrupos(marcados);
+    };
+    empresa.onchange = () => verSetores(setor.value, []);
+    setor.onchange = () => verGrupos([]);
+    verSetores(r ? r.local : A.loc(), r ? r.grupos : []);
+    janela(r ? 'Editar requisição' : 'Nova requisição', [campoReq('Empresa', empresa), campoReq('Setor', setor), caixa], r ? 'Salvar' : 'Criar requisição', async () => {
+      const grupos = [...caixa.querySelectorAll('input:checked')].map(c => c.value);
+      if (!grupos.length) return 'Marque pelo menos um grupo.';
+      const def = { id: r ? r.id : 0, empresa: C.nomeArq(emp().nome), local: setor.value, grupos, colunas: r ? r.colunas : [] };
+      let valores = {};
+      if (!r) { const velhos = await aproveitarIdeais(emp(), setor.value, grupos); def.colunas = velhos.colunas; valores = velhos.valores; }
+      await salvarDefinicao(def, valores);
+    });
+  }
+  /* Criar, renomear ou excluir uma coluna. */
+  function janelaColuna(r, col) {
+    const nome = el('input'); nome.maxLength = 40; nome.autocomplete = 'off'; nome.required = true; nome.value = col ? col.nome : '';
+    const gravar = colunas => salvarDefinicao({ id: r.id, empresa: r.empresa, local: r.local, grupos: r.grupos, colunas });
+    janela(col ? 'Coluna ' + col.nome : 'Nova coluna', [campoReq('Nome da coluna', nome)], col ? 'Salvar' : 'Criar coluna', async () => {
+      const t = nome.value.trim().replace(/\s+/g, ' ');
+      if (!t) return 'Escreva o nome da coluna.';
+      if (r.colunas.some(c => c !== col && C.norm(c.nome) === C.norm(t))) return 'Já existe uma coluna com esse nome.';
+      const proximo = 'c' + (Math.max(0, ...r.colunas.map(c => Number(c.id.slice(1)))) + 1);
+      await gravar(col ? r.colunas.map(c => c === col ? { id: c.id, nome: t } : c) : [...r.colunas, { id: proximo, nome: t }]);
+    }, col ? ['Excluir coluna', 'Excluir a coluna ' + col.nome + ' e as quantidades dela?', () => gravar(r.colunas.filter(c => c !== col))] : null);
+    nome.focus();
+  }
+  async function excluirReq(r) {
+    if (!confirm('Excluir a requisição ' + rotuloReq(r) + '? As quantidades digitadas nela serão apagadas.')) return;
+    try { receber((await A.chamar('excluirRequisicao', { auth: A.auth(), id: r.id })).requisicoes); delete rq.pendentes[r.id]; rq.erro = ''; }
+    catch (e) { rq.erro = recusa(e); }
+    P.pintar();
+  }
+
+  P.telas.req = raiz => {
+    if (A.servidor()) carregarReqs();
+    if (rq.antigo) {
+      telaAntiga(raiz);
+      raiz.append(el('p', 'nota', 'Para criar as suas próprias requisições, falta atualizar o script do Google.'));
+      return;
+    }
+    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar'; bCopiar.disabled = true;
+    const acoes = el('div', 'acoesPc'), bNova = botao('+ Nova requisição', () => janelaRequisicao(), 'btn');
+    bNova.id = 'pcNovaReq'; bNova.disabled = !rq.lista;
+    if (pode()) acoes.append(bNova);
+    acoes.append(bCopiar);
+    raiz.replaceChildren(cabecaAcao('Requisição', acoes, true));
+    if (!A.servidor()) return semServidor(raiz);
+    carregar();
+    if (rq.erro) raiz.append(el('p', 'nota', rq.erro));
+    if (!rq.lista) return raiz.append(el('p', 'nota', rq.erro ? 'Nada para mostrar.' : 'Buscando…'));
+    const todas = rq.lista.filter(empDe).sort((a, b) => rotuloReq(a).localeCompare(rotuloReq(b), 'pt-BR'));
+    if (!todas.length) return raiz.append(el('p', 'nota', 'Nenhuma requisição criada. Use “+ Nova requisição” para escolher a empresa, o setor e os grupos.'));
+    const achar = id => todas.find(x => String(x.id) === id);
+    const r = achar(rq.id) || achar(lembrada()) || todas.find(x => x.empresa === nomeArq()) || todas[0];
+    rq.id = String(r.id);
+    const e = empDe(r), local = r.local;
+
+    const doSetor = (dados.conferencias || []).filter(c => c.empresa === r.empresa && c.local === local && r.grupos.includes(c.grupo) && (c.enviada || c.concluida)).sort((a, b) => b.id - a.id);
+    const escolhida = doSetor.find(c => String(c.id) === rq.conf);
+    if (!escolhida) rq.conf = '';
+    const verGrupos = escolhida ? [escolhida.grupo] : r.grupos;
+    const confs = escolhida ? [escolhida] : verGrupos.map(g => doSetor.find(c => c.grupo === g)).filter(Boolean);
+
+    const topo = filtros();
+    const sel = filtro('Requisição', todas.map(x => [String(x.id), rotuloReq(x)]), rq.id, v => { escolherReq(v); P.pintar(); });
+    sel.classList.add('seletorReq');
+    topo.append(sel);
+    if (pode()) {
+      const tres = tresPontos('req' + r.id, [['Editar requisição', () => janelaRequisicao(r)], ['Excluir requisição', () => excluirReq(r)]]);
+      tres.setAttribute('aria-label', 'Opções da requisição'); tres.classList.add('tresReq');
+      topo.append(tres);
+    }
+    topo.append(
+      filtro('ID', [['', 'Última de cada grupo'], ...doSetor.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + Q.nomeGrupo(e, c.grupo) + ' ' + curta(c.data)])], rq.conf, v => { rq.conf = v; P.pintar(); }),
+      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }));
+    raiz.append(topo);
+    if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
+    if (!dados.conferencias) return raiz.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
+    if (confs.length) carregarContados(confs);
+
+    const contados = new Map();
+    for (const c of confs) {
+      const res = K.aplicarMarcas(Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c)), extras.marcas);
+      for (const l of res.linhas) if (l.fisico !== null && K.etapa(l) !== 'recontagem') contados.set(l.chave, l.fisico);
+    }
+    const linhas = verGrupos.flatMap(g => Q.itens(e, local, g)).map(x => {
+      const k = K.chave(x.it);
+      return { k, it: x.it, contado: contados.has(k) ? contados.get(k) : null };
+    }).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
+    const pedirDe = l => Q.requisitar(r.colunas.map(c => (r.valores[l.k] || {})[c.id]), l.contado);
+    const aPedir = () => linhas.filter(l => pedirDe(l) > 0);
+
+    const resumo = el('strong'), salvo = el('span', 'nota');
+    salvo.setAttribute('role', 'status'); resumo.id = 'pcResumo';
+    const avisar = t => { salvo.textContent = t; };
+    const contar = () => {
+      const n = aPedir().length;
+      resumo.textContent = 'A requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
+      bCopiar.disabled = !n;
+    };
+    bCopiar.onclick = async () => {
+      const texto = aPedir().map(l => l.it.nome + '  ' + C.fmt(pedirDe(l))).join('\n');
+      try { await navigator.clipboard.writeText(texto); avisar('Lista copiada (' + aPedir().length + ').'); }
+      catch (x) { prompt('Copie a lista:', texto); }
+    };
+    const lote = el('div', 'lote plano');
+    lote.append(resumo, el('span', 'nota', confs.length ? 'Contagem: ' + confs.map(c => Q.idTxt(c.id)).join(', ') + (extras.pronto ? '' : ' (buscando…)') : 'Nenhuma conferência enviada neste setor.'), salvo);
+    if (!r.colunas.length && pode()) lote.append(el('span', 'nota', 'Use o + da tabela para criar a primeira coluna.'));
+
+    const ver = linhas.filter(l => req.mostrar === 'todos' || pedirDe(l) > 0);
+    const t = el('table', 'tabReq'), h = el('tr');
+    h.append(el('th', '', 'Cód.'), el('th', '', 'Produto'));
+    for (const c of r.colunas) {
+      const th = el('th', 'n', c.nome);
+      if (pode()) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
+      h.append(th);
+    }
+    if (pode() && r.colunas.length < 12) {
+      const th = el('th', 'c colMais'), b = botao('+', () => janelaColuna(r), 'maisCol');
+      b.setAttribute('aria-label', 'Nova coluna'); th.append(b); h.append(th);
+    }
+    h.append(el('th', 'n', 'Contado'), el('th', 'n', 'Requisitar'));
+    t.append(h);
+    for (const l of ver) {
+      const tr = el('tr');
+      celula(tr, l.it.cod); celula(tr, l.it.nome, 'semi');
+      const campos = r.colunas.map(col => {
+        const c = el('input', 'ideal'), v = (r.valores[l.k] || {})[col.id];
+        c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
+        c.disabled = !pode(); c.setAttribute('aria-label', col.nome + ': ' + l.it.nome);
+        celula(tr, c, 'n');
+        return c;
+      });
+      if (pode() && r.colunas.length < 12) celula(tr, '');
+      celula(tr, l.contado === null ? '—' : C.fmt(l.contado), 'n');
+      const pedirTd = celula(tr, '', 'n pedir');
+      const mostrarPedir = () => {
+        const q = pedirDe(l);
+        pedirTd.replaceChildren(...(q === null ? [] : [el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q))]));
+      };
+      campos.forEach(c => {
+        c.onchange = () => {
+          const novos = {};
+          for (let i = 0; i < campos.length; i++) {
+            if (!campos[i].value.trim()) continue;
+            const n = C.numsContagem(campos[i].value);
+            if (!n) { avisar('Digite só números.'); return; }
+            novos[r.colunas[i].id] = C.arred(n.reduce((a, b) => a + b, 0));
+          }
+          const vazio = !Object.keys(novos).length;
+          /* A lista pode ter sido relida enquanto a tela estava aberta. */
+          for (const alvo of new Set([r, rq.lista.find(x => x.id === r.id)])) if (alvo) { if (vazio) delete alvo.valores[l.k]; else alvo.valores[l.k] = novos; }
+          (rq.pendentes[r.id] = rq.pendentes[r.id] || {})[l.k] = vazio ? null : novos;
+          mostrarPedir(); contar(); gravarQuantidades(r.id, avisar);
+        };
+      });
+      mostrarPedir();
+      t.append(tr);
+    }
+    const tabelaCaixa = el('div', 'caixa rolar');
+    raiz.append(lote);
+    tabelaCaixa.append(t);
+    if (!ver.length) tabelaCaixa.append(el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha as quantidades em “Todos os itens”.' : 'Nenhum item nesses grupos.'));
+    raiz.append(tabelaCaixa);
     contar();
   };
 

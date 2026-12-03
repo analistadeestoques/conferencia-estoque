@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [89, '03/12/2026', 'Computador, Requisição: crie requisições próprias por empresa, setor e grupos, com colunas que você nomeia pelo +. Passa a valer depois de atualizar o script do Google; até lá a tela segue como antes.'],
   [88, '03/12/2026', 'Computador, motéis: nova aba Cadastros › Apartamentos. Informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve.'],
   [87, '03/12/2026', 'Celular: os itens só aparecem depois de aceitar a contagem. Antes disso, a tela mostra as contagens em aberto, com o botão Aceitar.'],
   [86, '03/12/2026', 'Computador: a janela Nova conferência voltou ao formato anterior. No Início saiu a segunda linha de botões: depois de enviada, Informar saldo fica nos três pontinhos; Importar Excel do sistema está na tela Informar saldo.'],
