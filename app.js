@@ -447,7 +447,21 @@
   }
   addEventListener('resize', ajustarTitulos);
 
+  /* Celular conectado, sem conferência a contar ou recontar e sem escolha feita à mão: no lugar dos itens, o robô. */
+  const semContagem = () => toque() && identificado() && !!servidor() && !pedidas().length
+    && infoLista().aMao !== hoje() && !recebidasConf().some(c => !situacaoConf(c).enviada);
+
   function lista() {
+    const ocioso = semContagem();
+    document.body.classList.toggle('semContagem', ocioso);
+    if (ocioso) {
+      pintores = [];
+      $('q').value = ''; $('filtro').value = '';
+      $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
+      status();
+      avisos();
+      return;
+    }
     const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
     const itens = aqui.filter(it => {
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
@@ -485,7 +499,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 76;
+  const VERSAO = 77;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -725,7 +739,7 @@
         for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; if (estado.motivos) delete estado.motivos[x.it.id]; }
       }
     }
-    gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }) });
+    gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }), aMao: hoje() });
     fecharLocal(); avisoConf = null;
     $('q').value = ''; $('filtro').value = '';
     irPara(e.id, c.local, its[0].s.id);
@@ -748,6 +762,8 @@
   const emAndamento = (c, ini) => !!(ini[c.id] || situacaoConf(c).recontar) && !situacaoConf(c).enviada;
   /* Caixa do topo: empresa e número de conferências aguardando; azul quando chega uma nova. Linha de IDs logo abaixo. */
   function pintarConf() {
+    /* Chegou (ou acabou) o que contar: troca entre o robô e os itens. */
+    if (semContagem() !== document.body.classList.contains('semContagem')) return lista();
     const todas = recebidasConf(), pend = todas.filter(pendente), e = emp(), ini = infoLista().iniciadas || {};
     if (avisoConf && !pend.length) avisoConf = null;
     const novo = avisoConf, outra = novo && novo.empresa !== e.nome;
@@ -1160,7 +1176,9 @@
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
-    if (f.conf) { marcarEnviada(f.conf, f.conf.grupo); avisos(); }
+    gravarInfo({ aMao: '' });
+    if (f.conf) marcarEnviada(f.conf, f.conf.grupo);
+    avisos();
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
@@ -1745,7 +1763,9 @@
         b.type = 'button';
         b.setAttribute('aria-pressed', o.value === $(id).value);
         b.onclick = () => {
+          gravarInfo({ aMao: hoje() });
           if ($(id).value !== o.value) { $(id).value = o.value; $(id).onchange(); }
+          else if (document.body.classList.contains('semContagem')) lista();
           /* O grupo é a última escolha: ao tocar nele o topo se recolhe. */
           if (id === 'set') { recolher(true); scrollTo(0, 0); } else pintarLocal();
         };
