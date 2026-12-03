@@ -60,6 +60,13 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 .nota{font-size:14px;color:var(--mut);margin:0}
 .rodape{padding-top:8px}
 #msg:not(:empty){background:#fff7e0;border:1px solid #e0c060;border-radius:8px;padding:8px 12px}
+/* Histórico: finalizadas e encerradas, no lugar da conferência enquanto está aberto. */
+#bHist{border:0;background:none;padding:0;min-height:32px;border-radius:0;color:#172d4d;text-decoration:underline}
+#hist table{font-size:14px}#hist th{background:#f7f9fb;font-size:12px;color:var(--mut)}#hist td{white-space:nowrap}#hist td.quebra{white-space:normal}
+#hist .pil{border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;background:#e3f4e8;color:#1b6b3a}#hist .pil.cancelada{background:#fde8e8;color:#9b1c1c}
+.comHist #msg,.comHist #corpo,.comHist #encerrarSem{display:none!important}
+#hist .soCel{display:none}
+@media(max-width:760px){#hist th:nth-child(2),#hist td:nth-child(2){display:none}#hist .soCel{display:block}#hist .mini{padding:2px 8px}#hist th,#hist td{padding:8px 4px}#hist table{font-size:13px}#hist .pil{padding:3px 6px;font-size:12px}}
 /* Barra lateral igual à das outras telas. */
 #lado{background:linear-gradient(180deg,#172d4d,#0a1424);border:0;color:#fff}
 #lado a{color:#fff}#lado a[aria-current]{background:#b58a45;color:#10203a}
@@ -92,6 +99,8 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
     <select id="sB" aria-label="Setor B" hidden></select>
     <button type="button" id="buscar" class="icone" aria-label="Atualizar" title="Atualizar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg></button>
   </div>
+  <div class="linha" id="histBarra" hidden><span class="nota" id="histVazio">Nenhuma conferência em aberto.</span><button type="button" id="bHist" class="fim" aria-expanded="false" aria-controls="hist">Histórico</button></div>
+  <div id="hist" class="rolar" hidden></div>
   <div id="msg" role="status"></div>
   <div class="linha"><button type="button" id="encerrarSem" hidden>Encerrar conferência sem contagem</button></div>
   <div id="corpo" class="miolo" hidden>

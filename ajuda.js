@@ -75,6 +75,9 @@ window.AJUDA = {
         'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Concluir. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],
+      ['Histórico de conferências', [
+        'Na tela Conferência, a lista do alto mostra só as conferências em aberto. Toque em Histórico para ver as concluídas e canceladas (últimos 90 dias) e em Ver para abrir uma delas.'
+      ]],
       ['5. Comparar setores', [
         'É uma ferramenta à parte, no menu lateral. Escolha a empresa, a data, o Setor A e o Setor B (quaisquer dois setores; o botão ⇄ troca os lados).',
         'A tabela mostra, lado a lado, o sistema, o contado e a diferença de cada produto que existe nos dois setores. Quando um setor tem falta e o outro tem sobra, aparece “Possível transferência não lançada”.',

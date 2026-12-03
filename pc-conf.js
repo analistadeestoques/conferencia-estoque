@@ -730,7 +730,7 @@
     rq.id = String(r.id);
     const e = empDe(r), local = r.local;
 
-    const doSetor = (dados.conferencias || []).filter(c => c.empresa === r.empresa && c.local === local && r.grupos.includes(c.grupo) && (c.enviada || c.concluida)).sort((a, b) => b.id - a.id);
+    const doSetor = (dados.conferencias || []).filter(c => c.empresa === r.empresa && c.local === local && r.grupos.includes(c.grupo) && (c.enviada || c.concluida) && !(c.concluida && (c.encerrada || c.motivoEncerramento || c.motivo))).sort((a, b) => b.id - a.id);
     const escolhida = doSetor.find(c => String(c.id) === rq.conf);
     if (!escolhida) rq.conf = '';
     const verGrupos = escolhida ? [escolhida.grupo] : r.grupos;

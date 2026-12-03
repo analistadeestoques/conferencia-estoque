@@ -368,13 +368,45 @@
   /* ---------- ID da conferência ---------- */
   let conferencias = [], conf = null;
   const doId = () => conferencias.filter(c => c.empresa === pasta()).sort((a, b) => b.id - a.id);
+  const finalizada = c => !!c.concluida;
+  const cancelada = c => !!(c.concluida && (c.encerrada || c.motivoEncerramento || c.motivo));
+  /* Na lista do alto ficam só as abertas (e a que estiver sendo vista); as outras vão para o Histórico. */
   function listarIds() {
-    const lista = doId();
-    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (c.concluida ? (c.motivoEncerramento || c.motivo ? ' (encerrada)' : ' (concluída)') : '')])]
+    const lista = doId().filter(c => !finalizada(c) || (conf && conf.id === c.id));
+    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (finalizada(c) ? (cancelada(c) ? ' (encerrada)' : ' (concluída)') : '')])]
       .map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
     $('fId').value = conf && lista.some(c => c.id === conf.id) ? String(conf.id) : '';
     $('fId').hidden = !conferencias.length || modoSetores;
+    listarHistorico();
   }
+  let verHist = false;
+  function listarHistorico() {
+    const velhas = doId().filter(finalizada), mostrar = verHist && !!velhas.length;
+    $('histBarra').hidden = modoSetores || !conferencias.length;
+    $('histVazio').style.visibility = doId().some(c => !finalizada(c)) ? 'hidden' : '';
+    $('bHist').hidden = !velhas.length;
+    $('bHist').textContent = mostrar ? 'Ocultar histórico' : 'Histórico';
+    $('bHist').setAttribute('aria-expanded', String(mostrar));
+    $('hist').hidden = !mostrar;
+    $('hist').closest('.miolo').classList.toggle('comHist', mostrar);
+    if (!mostrar) return $('hist').replaceChildren();
+    const t = el('table'), h = el('tr');
+    for (const x of ['ID', 'Local', 'Grupo', 'Data', 'Situação', '']) h.append(el('th', '', x));
+    t.append(h, ...velhas.map(c => {
+      const tr = el('tr'), ver = el('button', 'mini', 'Ver'), sit = el('span', cancelada(c) ? 'pil cancelada' : 'pil', cancelada(c) ? 'Cancelada' : 'Concluída');
+      ver.type = 'button'; ver.setAttribute('aria-label', 'Ver a conferência ' + Q.idTxt(c.id));
+      ver.onclick = () => { verHist = false; escolher(c); buscar(); };
+      const grupo = el('span', '', Q.nomeGrupo(empresa(), c.grupo));
+      grupo.append(el('small', 'soCel', c.local));
+      if (cancelada(c)) sit.title = 'Motivo: ' + (c.motivoEncerramento || c.motivo || '');
+      for (const [v, cls] of [[Q.idTxt(c.id)], [c.local, 'quebra'], [grupo, 'quebra'], [dataBR(c.data).slice(0, 5)], [sit], [ver]]) {
+        const td = el('td', cls || ''); td.append(v); tr.append(td);
+      }
+      return tr;
+    }));
+    $('hist').replaceChildren(t);
+  }
+  $('bHist').onclick = () => { verHist = !verHist; listarHistorico(); };
   function escolher(c) {
     conf = c || null;
     if (conf) $('data').value = conf.data;
@@ -454,7 +486,7 @@
   $('emp').value = (estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0]).nome;
   $('data').value = hoje();
   $('buscar').onclick = buscar;
-  $('emp').onchange = () => { escolher(null); if (!modoSetores) escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
+  $('emp').onchange = () => { verHist = false; escolher(null); if (!modoSetores) escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
   $('data').onchange = buscar;
   $('fId').onchange = () => { escolher(conferencias.find(c => String(c.id) === $('fId').value)); buscar(); };
   for (const id of ['fSit', 'fQuem']) $(id).onchange = mostrarPendencias;
