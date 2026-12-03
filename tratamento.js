@@ -390,13 +390,24 @@
     $('encerrarSem').hidden = true;
     msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; mostrarAba();
     try {
-      const contagens = [];
-      for (const d of conf ? Q.dias(conf.data, hoje()) : [data]) {
-        contagens.push(...(await pedir('contagens', { data: d })).arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean));
-      }
-      const lista = await chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' });
-      let guardadas = null;
-      try { guardadas = await pedir('marcacoes', { data }); } catch (e) { guardadas = null; }
+      /* As consultas saem juntas: cada ida ao Google demora, e em fila os tempos se somavam. */
+      const dias = conf ? Q.dias(conf.data, hoje()) : [data], emp = pasta();
+      const pContagens = (async () => {
+        const todas = [];
+        for (let i = 0; i < dias.length; i += 6) { /* no máximo 6 dias de uma vez */
+          const rs = await Promise.all(dias.slice(i, i + 6).map(d => chamar('contagens', { empresa: emp, data: d })));
+          for (const r of rs) todas.push(...r.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean));
+        }
+        return todas;
+      })();
+      const pLista = chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' });
+      const pMarcas = pedir('marcacoes', { data }).catch(() => null);
+      pLista.catch(() => {}); /* o erro é tratado no await abaixo */
+      const contagens = await pContagens;
+      if (v !== vez) return;
+      /* Nada enviado na data: avisa já, sem esperar o resto. */
+      if (!conf && !contagens.length) return msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
+      const [lista, guardadas] = await Promise.all([pLista, pMarcas]);
       if (v !== vez) return;
       pedido = (lista.recontagens || {})[pasta()] || null;
       const r = conf ? Q.resultado(empresa(), conf, contagens, pedido) : K.comparar(empresa(), contagens, { data, pedido });
@@ -464,7 +475,8 @@
   mostrarAba();
   (async () => {
     msg('Buscando…');
-    try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
+    /* Comparar setores não usa o ID: não busca a lista de conferências. */
+    if (!modoSetores) try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
     const pedida = conferencias.find(c => String(c.id) === new URLSearchParams(location.search).get('id'));
     if (pedida) { const e = Q.empresaDe(estado.empresas, pedida.empresa); if (e) $('emp').value = e.nome; }
     if (modoSetores) escolher(null); else escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
