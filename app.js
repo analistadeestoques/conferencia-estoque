@@ -56,7 +56,8 @@
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
     $('filtro').querySelector('[value=div]').disabled = s.cego;
     lista();
-    $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]);
+    /* No celular, os apartamentos só entram junto com a contagem do PDV. */
+    $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]) || (toque() && !/pdv|ponto de venda/i.test(loc()));
     dispatchEvent(new Event('conf:mudou'));
   }
 
@@ -522,7 +523,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 93;
+  const VERSAO = 94;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {

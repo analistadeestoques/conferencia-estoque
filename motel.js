@@ -3,6 +3,20 @@
   'use strict';
   const C = typeof module !== 'undefined' ? require('./core.js') : root.Core;
   const chave = empresa => C.nomeArq(empresa.nome);
+  /* Os apartamentos dos motéis começam no 101. */
+  const numero = n => 100 + Number(n);
+  /* A Cozinha vem das contagens do setor Cozinha: vale a última de cada aparelho em cada grupo. */
+  function cozinhaDe(contagens, data) {
+    const ultimas = new Map();
+    for (const c of contagens.filter(c => c && c.tipo !== 'motel' && c.data === data && /cozinha/i.test(c.local || '') && Array.isArray(c.itens))
+      .sort((a, b) => String(a.hora).localeCompare(String(b.hora)))) ultimas.set([c.aparelho, c.grupo, c.familia].join('|'), c);
+    const r = {};
+    for (const c of ultimas.values()) for (const i of c.itens) if (i.cod) {
+      const k = C.chaveCod(i.cod);
+      r[k] = C.arred((r[k] || 0) + (i.q || []).reduce((a, q) => a + q, 0));
+    }
+    return ultimas.size ? r : null;
+  }
   const num = v => typeof v === 'number' ? v : C.numSistema(String(v === undefined ? '' : v).trim());
 
   /* Planilha de faltas do motel. A fórmula do PDV, "(22*4)+Cozinha", dá os apartamentos e o kit. */
@@ -145,7 +159,7 @@
         ...r.linhas.map(l => [l.cod, l.nome, l.grupo, l.aptos, l.coz, l.pdv, l.sismotel === null ? '' : l.sismotel, l.dif === null ? '' : l.dif])] },
       { nome: 'Por apartamento', larguras: [14, 10, 28, 12, 20], titulos: [0], linhas: [
         ['Apartamento', 'Cod', 'Descrição', 'Diferença', 'Conferido por'],
-        ...r.porApto.map(p => [p.apto, p.cod, p.nome, p.dif, p.quem])] }
+        ...r.porApto.map(p => [numero(p.apto), p.cod, p.nome, p.dif, p.quem])] }
     ];
   }
 
@@ -158,8 +172,8 @@
       const a = conf.apt[n];
       if (!a) continue;
       const cods = Object.keys(a.dif);
-      if (!cods.length) linhas.push([n, 'Completo', '', '', '', a.quem]);
-      for (const c of cods) linhas.push([n, 'Incompleto', c, (motel.itens.find(i => i.cod === c) || {}).nome || '', a.dif[c], a.quem]);
+      if (!cods.length) linhas.push([numero(n), 'Completo', '', '', '', a.quem]);
+      for (const c of cods) linhas.push([numero(n), 'Incompleto', c, (motel.itens.find(i => i.cod === c) || {}).nome || '', a.dif[c], a.quem]);
     }
     for (const it of motel.itens) if (conf.coz[it.cod]) linhas.push(['Cozinha', '', it.cod, it.nome, conf.coz[it.cod], meta.usuario]);
     const celula = v => '"' + String(v).replace(/^([=+\-@])(?=\D)/, "'$1").replace(/"/g, '""') + '"';
@@ -169,6 +183,6 @@
     ] };
   }
 
-  const api = { chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
+  const api = { numero, cozinhaDe, chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
   if (typeof module !== 'undefined') module.exports = api; else root.Motel = api;
 })(this);

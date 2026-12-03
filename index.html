@@ -326,12 +326,13 @@ button.opc.nov{border:1px solid var(--bd);border-radius:14px}
 #bApto{background:#172d4d;border-color:#172d4d;color:#fff;font-weight:700}
 header #bApto{background:#fff;color:#172d4d;border-color:#fff}
 #dMotel,#dMRes{width:min(900px,96vw)}
-#oAptos{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;margin-bottom:10px}
-#oAptos button{padding:6px 2px;font-weight:700}
-#oAptos button.ok{background:#efe6d4;border-color:#172d4d;color:#172d4d}
-#oAptos button.inc{background:#fbeadf;border-color:#a34700;color:#a34700}
-#oAptos button.sel{outline:3px solid #172d4d;outline-offset:1px}
-#oAptos button.coz{grid-column:span 2}
+#oAptos{margin-bottom:10px}#oAptos[hidden]{display:none}
+.apto{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin-bottom:7px}
+.apto span{flex:1;min-width:0;font-weight:700}.apto small{display:block;font-weight:400;color:var(--mut);overflow-wrap:anywhere}
+.apto button{flex:none;font-weight:700}
+.apto button.ok{background:#172d4d;border-color:#172d4d;color:#fff}
+.apto button.inc{background:#fbeadf;border-color:#a34700;color:#a34700}
+@media (pointer:coarse){#dMotel{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button.grande{min-height:56px;font-size:17px;font-weight:700}
 button.bom{background:#172d4d;border-color:#172d4d;color:#fff}
@@ -801,7 +802,7 @@ body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6
   </form>
 </dialog>
 <dialog id="dMotel">
-  <div class="topo"><h3 id="oTitulo">Apartamentos</h3><button data-fechar>Fechar</button></div>
+  <div class="topo"><h3 id="oTitulo">Apartamentos</h3><button type="button" id="oVoltar" hidden>← Voltar</button><button id="oFechar" data-fechar>Fechar</button></div>
   <p id="oStat"></p>
   <div id="oAptos"></div>
   <div id="oMsg" role="alert"></div>

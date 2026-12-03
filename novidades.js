@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [94, '03/12/2026', 'Motéis: “Conferir apartamentos” aparece só no PDV e abre em tela própria, com os apartamentos a partir do 101, OK ou Incompleto. A Cozinha vem da contagem do setor Cozinha.'],
   [93, '03/12/2026', 'Celular: o botão agora é “Enviar para o computador” e envia a contagem. Computador: a última etapa passa a ser “Finalizar conferência”.'],
   [92, '03/12/2026', 'Celular: as contagens solicitadas ficam só no aviso do alto; enquanto nenhuma for aceita, a tela mostra os robôs.'],
   [91, '03/12/2026', 'Cadastros: o botão “Itens inativos” mostra só os itens desativados, para ativar ou excluir. Saiu a linha do menu “Novo cadastro”.'],
