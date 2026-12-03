@@ -457,7 +457,11 @@
     if (ocioso) {
       pintores = [];
       $('q').value = ''; $('filtro').value = '';
-      $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
+      /* Se a cena já está na tela, não recomeça a conversa. */
+      if (!$('lista').querySelector('.ocioso')) {
+        $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
+        window.Xadrez($('lista').querySelector('svg'));
+      }
       status();
       avisos();
       return;
@@ -499,7 +503,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 79;
+  const VERSAO = 80;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -632,7 +636,8 @@
     estado.usuario = nome;
     try { sessionStorage.setItem(SESSAO, hoje()); } catch (e) { /* pergunta de novo depois */ }
     trocando = null; recPendente = '';
-    salvar(); cabecalho(); $('dUser').close();
+    /* Redesenha já com a pessoa identificada: sem conferência, o celular mostra o robô sem precisar atualizar. */
+    salvar(); tudo(); $('dUser').close();
     setTimeout(mostrarRecebidas, 300);
   }
   const guardarSenha = (nome, hash) => {

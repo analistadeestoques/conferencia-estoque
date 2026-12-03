@@ -63,24 +63,11 @@ header select{flex:1;min-width:150px;width:0}
 @keyframes an{0%,100%{opacity:1}50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){#dVersao *{animation:none!important}}
 body.fora>:not(dialog,script){visibility:hidden}
-/* Celular sem nada para contar: robô andando e pensando */
+/* Celular sem nada para contar: robôs jogando xadrez */
 body.semContagem :is(#prog,#bLupa,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
-.ocioso{text-align:center;padding:24px 8px}
-.ocioso svg{display:block;width:100%;max-width:420px;margin:0 auto}
+.ocioso{text-align:center;padding:12px 0}
+.ocioso svg{display:block;width:100%;max-width:460px;margin:0 auto}
 .ocioso h3{margin:16px 0 6px;font-size:20px}.ocioso p{margin:0;opacity:.7}
-.ocioso .anda{animation:oAnda 9.600s ease-in-out infinite}
-.ocioso .vira{animation:oVira 9.600s steps(1) infinite}
-.ocioso .pensa1{animation:oT1 9.600s steps(1) infinite}.ocioso .pensa2{opacity:0;animation:oT2 9.600s steps(1) infinite}
-.ocioso .perna{animation:oPerna .8s ease-in-out infinite}.ocioso .perna+.perna{animation-delay:-.4s}
-.ocioso .tronco{animation:oTronco .4s ease-in-out infinite alternate}
-.ocioso .olhos{animation:ol 4s infinite;transform-origin:center;transform-box:fill-box}
-@keyframes oAnda{0%,100%{transform:translateX(-140px)}45%,50%{transform:translateX(140px)}95%{transform:translateX(-140px)}}
-@keyframes oVira{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
-@keyframes oT1{0%{opacity:1}50%{opacity:0}}
-@keyframes oT2{0%{opacity:0}50%{opacity:1}}
-@keyframes oPerna{0%,50%,100%{transform:translateY(0)}25%{transform:translateY(-14px)}}
-@keyframes oTronco{to{transform:translateY(-5px)}}
-@media (prefers-reduced-motion:reduce){.ocioso *{animation:none!important}}
 .novaV{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffe9c7;color:#4a2c00;padding:8px 12px;font-weight:600;border-radius:10px;margin:6px}
 .novaV[hidden]{display:none}.novaV button{min-height:40px;white-space:nowrap}
 .versao{margin:8px 0 0;font-size:12px;color:var(--mut);text-align:center}
@@ -556,36 +543,7 @@ header{border-bottom:4px solid #b58a45}
 </header>
 <main id="lista"></main>
 <template id="tOcioso"><div class="ocioso">
-  <svg viewBox="0 0 480 400" role="img" aria-label="Robô andando e pensando: sem nada pra fazer, sem nada pra contar">
-    <rect x="60" y="18" width="360" height="94" rx="46" fill="#fff" stroke="#D8DCE2" stroke-width="3"/>
-    <g text-anchor="middle" font-size="22">
-      <text x="240" y="56" fill="#626C7A">Poxa...</text>
-      <text class="pensa1" x="240" y="88" fill="#1A202C" font-weight="700">sem nada pra fazer</text>
-      <text class="pensa2" x="240" y="88" fill="#1A202C" font-weight="700">sem nada pra contar</text>
-    </g>
-    <g class="anda">
-      <circle cx="240" cy="132" r="13" fill="#fff" stroke="#D8DCE2" stroke-width="3"/>
-      <circle cx="240" cy="157" r="7" fill="#fff" stroke="#D8DCE2" stroke-width="3"/>
-      <ellipse cx="240" cy="380" rx="62" ry="8" fill="#DEE2E8"/>
-      <g transform="translate(240 383) scale(.7) translate(-181 -380)"><g class="vira" style="transform-origin:181px 0">
-        <g class="perna"><rect x="140" y="325" width="22" height="43" rx="8" fill="#626C7A"/><rect x="132" y="358" width="38" height="22" rx="10" fill="#1A202C"/></g>
-        <g class="perna"><rect x="200" y="325" width="22" height="43" rx="8" fill="#626C7A"/><rect x="192" y="358" width="38" height="22" rx="10" fill="#1A202C"/></g>
-        <g class="tronco">
-          <rect x="120" y="248" width="122" height="94" rx="30" fill="#2a456e"/>
-          <rect x="150" y="270" width="62" height="42" rx="10" fill="#fff"/>
-          <g fill="#2a456e"><circle cx="164" cy="290" r="5"/><circle cx="181" cy="290" r="5"/><circle cx="198" cy="290" r="5"/></g>
-          <g fill="none" stroke="#626C7A" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M126 270L94 300L98 330"/><path d="M236 278L276 300L230 248"/></g>
-          <g fill="#2a456e"><circle cx="99" cy="333" r="13"/><circle cx="227" cy="245" r="13"/></g>
-          <path d="M181 132V102" stroke="#626C7A" stroke-width="6"/><circle cx="181" cy="99" r="11" fill="#D55E00"/>
-          <g fill="#626C7A"><rect x="96" y="162" width="22" height="44" rx="8"/><rect x="244" y="162" width="22" height="44" rx="8"/></g>
-          <rect x="108" y="128" width="146" height="110" rx="38" fill="#2a456e"/>
-          <rect x="124" y="146" width="114" height="72" rx="24" fill="#1A202C"/>
-          <g class="olhos" fill="#78E6FF"><ellipse cx="161" cy="172" rx="10" ry="12"/><ellipse cx="205" cy="172" rx="10" ry="12"/></g>
-          <path d="M168 202L194 200" stroke="#78E6FF" stroke-width="5" stroke-linecap="round"/>
-        </g>
-      </g></g>
-    </g>
-  </svg>
+  <svg viewBox="0 0 540 530" role="img" text-anchor="middle" aria-label="Robôs jogando xadrez"></svg>
   <h3>Nenhuma contagem por aqui</h3>
   <p>Quando houver uma, ela aparece nesta tela.</p>
 </div></template>
@@ -868,6 +826,7 @@ header{border-bottom:4px solid #b58a45}
 <script src="motel.js"></script>
 <script src="novidades.js"></script>
 <script src="conferencias.js"></script>
+<script src="xadrez.js"></script>
 <script src="app.js"></script>
 <script src="pc.js"></script>
 <script src="pc-conf.js"></script>

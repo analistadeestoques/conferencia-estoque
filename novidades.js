@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [80, '02/12/2026', 'Celular sem contagem: dois robôs jogando xadrez, no lugar do robô andando. Corrigido: eles aparecem logo após entrar, sem precisar atualizar a página.'],
   [79, '02/12/2026', 'Nova tela de entrada. Novas cores no celular e no computador: marinho, marfim e dourado. Antes de entrar, os itens não aparecem mais por trás da tela.'],
   [78, '02/12/2026', 'Celular: saiu a escolha manual de Empresa, Setor e Grupo. A contagem é feita pelas conferências recebidas.'],
   [77, '02/12/2026', 'Celular: sem contagem para fazer, no lugar dos itens aparece um robô andando e pensando.'],
