@@ -117,17 +117,20 @@
     atualizar(); d.showModal(); nome.focus();
   }
 
-  /* Um só "Editar" por grupo; a janela segue o molde da edição de item. */
-  function editarGrupo(g, acoes) {
-    const nome = g.nome;
-    const d = el('dialog'), f = el('form', 'fGrupo'), fn = {}; for (const [t, g] of acoes) fn[t] = g;
-    const topo = el('div', 'topo'), fechar = botao('Fechar', () => d.close()); topo.append(el('h3', '', 'Editar grupo'), fechar);
+  /* Um só "Editar" por linha; a janela segue o molde da edição de item.
+     rotulo: 'grupo' | 'setor' | 'empresa'; salvar(novoNome); excluidas: [[texto, fn, msg]] */
+  function editarCad(rotulo, nome, salvar, excluidas) {
+    const d = el('dialog'), f = el('form', 'fGrupo');
+    const topo = el('div', 'topo'), fechar = botao('Fechar', () => d.close()); topo.append(el('h3', '', 'Editar ' + rotulo), fechar);
     const rot = el('label', '', 'Nome'), campo = el('input'); campo.value = nome; campo.autocomplete = 'off'; rot.append(campo);
-    const l1 = el('div', 'row'), salvar = el('button', 'p', 'Salvar'); salvar.type = 'submit'; l1.append(salvar, botao('Cancelar', () => d.close()));
-    const l2 = el('div', 'row'); for (const t of ['Excluir itens', 'Excluir grupo']) if (fn[t]) l2.append(botao(t, () => { d.close(); A.cad.executar(fn[t], t === 'Excluir itens' ? 'Itens excluídos.' : 'Grupo excluído.'); }, 'x'));
-    f.append(rot, l1, l2); f.onsubmit = ev => { ev.preventDefault(); const n = campo.value.trim(); d.close(); if (n && n !== nome) A.cad.renomear(g.id, n); };
+    const l1 = el('div', 'row'), ok = el('button', 'p', 'Salvar'); ok.type = 'submit'; l1.append(ok, botao('Cancelar', () => d.close()));
+    const l2 = el('div', 'row'); for (const [t, fn, msg] of excluidas) l2.append(botao(t, () => { d.close(); if (msg) A.cad.executar(fn, msg); else fn(); }, 'x'));
+    f.append(rot, l1); if (excluidas.length) f.append(l2);
+    f.onsubmit = ev => { ev.preventDefault(); const n = campo.value.trim(); d.close(); if (n && n !== nome) salvar(n); };
     d.append(topo, f); document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal(); campo.select();
   }
+  const editarGrupo = (g, acoes) => editarCad('grupo', g.nome, n => A.cad.renomear(g.id, n),
+    acoes.filter(a => a[0] !== 'Renomear').map(([t, fn]) => [t, fn, t === 'Excluir itens' ? 'Itens excluídos.' : 'Grupo excluído.']));
 
   function linhaCad(titulo, sub, acoes, cor) {
     const r = el('div', 'linhaCad');
@@ -185,9 +188,10 @@
       if (passoCad === 0) {
         const linhas = A.cad.linhas('empresas');
         A.empresas().forEach((x, i) => {
-          const acoes = pode('mEmpresas') ? linhas[i][1].map(([t, fn, cls]) => [t, () => A.cad.executar(fn, t === 'Excluir' ? 'Empresa excluída.' : 'Empresa renomeada.'), cls]) : [];
+          const acoes = pode('mEmpresas') ? linhas[i][1] : [];
           const sel = x.id === e.id;
-          const r = linhaCad(x.nome, plural(C.locaisDe(x).length, 'setor', 'setores') + ' · ' + plural(x.setores.length, 'grupo', 'grupos'), acoes);
+          const r = linhaCad(x.nome, plural(C.locaisDe(x).length, 'setor', 'setores') + ' · ' + plural(x.setores.length, 'grupo', 'grupos'), []);
+          if (acoes.length) r.append(botao('Editar', () => editarCad('empresa', x.nome, n => A.cad.renomearEmpresa(x.id, n), acoes.filter(a => a[0] === 'Excluir').map(([t, fn]) => [t, fn, 'Empresa excluída.'])), 'liga'));
           if (sel) r.classList.add('atual'); else r.querySelector('.n').onclick = () => { A.abrirEmpresa(x.id); };
           lista.append(r);
         });
@@ -195,8 +199,8 @@
         for (const x of C.locaisDe(e)) {
           const n = todos.filter(t => C.localItem(t.it) === x).length;
           const fixo = x === C.ALMOX;
-          const acoes = !pode('mLocais') || fixo ? [] : [['Renomear', () => A.cad.renomearSetor(e.id, x)], ['Excluir', () => A.cad.excluirSetor(e.id, x), 'x']];
-          const r = linhaCad(x, itensDe(n, fixo ? 'padrão da empresa' : ''), acoes);
+          const r = linhaCad(x, itensDe(n, fixo ? 'padrão da empresa' : ''), []);
+          if (pode('mLocais') && !fixo) r.append(botao('Editar', () => editarCad('setor', x, nn => A.cad.renomearSetorPara(e.id, x, nn), [['Excluir setor', () => A.cad.excluirSetor(e.id, x)]]), 'liga'));
           if (x === l) r.classList.add('atual'); else r.querySelector('.n').onclick = () => { A.irPara(e.id, x); };
           lista.append(r);
         }

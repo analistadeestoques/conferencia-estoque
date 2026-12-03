@@ -363,6 +363,7 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .liga{border:0;background:none;padding:0;min-height:0;color:#005a8c;font-weight:600;text-decoration:underline}
 #pc .lote{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 8px;border-bottom:1px solid var(--bd)}
 #pc .lote strong{margin-right:8px}#pc .lote button{min-height:36px;padding:4px 14px}
+#pc .links.atalhos{gap:8px;margin:0 0 16px}#pc .links.atalhos .btn{background:#fff;border:1px solid #c9d1da;border-radius:8px;min-height:40px;padding:0 14px;font-weight:500;color:var(--tx);text-decoration:none;white-space:nowrap}#pc .links.atalhos .btn:hover{background:#f0f2f5}
 #pc .links{display:flex;gap:22px;flex-wrap:wrap;margin-top:16px}
 #pc .colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px 24px;align-items:start}
 #pc h2{margin:0 0 6px;font-size:13px;letter-spacing:.04em}
@@ -423,7 +424,7 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc table.tab14{font-size:14px}#pc table.tab14 th{background:#f7f9fb;font-size:12px;padding:10px 12px}#pc table.tab14 td{padding:14px 12px}
 #pc td.neg{font-weight:700}#pc td.semi{font-weight:600}#pc td.sem-quebra{white-space:nowrap}
 #pc .pilula{display:inline-block;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap}
-#pc .pilula.falta{background:#fff2d6;color:#8a5a00}#pc .pilula.pronto{background:#e6f1f8;color:#005a8c}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
+#pc .pilula.falta{background:#fff2d6;color:#8a5a00}#pc .pilula.cancelada{background:#fde8e8;color:#9b1c1c}#pc .pilula.pronto{background:#e6f1f8;color:#005a8c}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
 #pc .acaoCel{display:flex;flex-direction:column;align-items:flex-end;gap:4px}#pc .acaoCel .liga.peq{font-size:13px;font-weight:400;color:#5d6877}
 #pc .topoPc.linha label.filtro input[type=date]{background:#fff;border:1px solid #c9d1da;border-radius:8px;min-height:44px;font-weight:400}
 #pc .faixa{border:2px dashed #b9c6d3;background:#f7f9fb}
@@ -438,10 +439,10 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 <nav id="lado" aria-label="Principal">
   <b>Conferência de Estoque</b>
   <button type="button" data-secao="inicio" aria-current="page">Início</button>
-  <button type="button" data-secao="cad">Cadastros</button>
   <button type="button" data-secao="conf">Conferência</button>
-  <button type="button" data-secao="comp">Comparar setores</button>
   <button type="button" data-secao="req">Requisição</button>
+  <button type="button" data-secao="comp">Comparar setores</button>
+  <button type="button" data-secao="cad">Cadastros</button>
   <button type="button" data-secao="config">Configurações</button>
   <button type="button" data-secao="ajuda">Ajuda</button>
   <div class="quemPc"><b id="pcQuem" style="display:block;padding:0"></b><button type="button" id="pcTrocar" class="liga" style="padding:4px 0">Trocar usuário</button></div>

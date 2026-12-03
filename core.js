@@ -222,7 +222,7 @@
       if (locais.includes(l)) {
         if (achados.length || (empresa.desligados || []).some(d => localItem(d) === l && mesmoProduto(d, p))) continue;
         s.itens.push(Object.assign({ id: novoId(), cat: catPara(empresa, l) }, modelo)); r.adicionados.push(l);
-      } else for (const i of achados) { excluirItem(empresa, i.id); r.removidos.push(l); }
+      } else for (const i of achados) { desligarItem(empresa, i.id); r.removidos.push(l); }
     }
     return r;
   }

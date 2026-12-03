@@ -485,7 +485,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 74;
+  const VERSAO = 75;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1674,7 +1674,7 @@
     ev.preventDefault();
     const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
     if (!marcados_.length) { $('iErro').textContent = 'Marque pelo menos um setor.'; return; }
-    if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nApaga o saldo e a contagem dele nesse setor.')) return;
+    if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nEle é desativado nesse setor (saldo e contagem dele ali são apagados) e fica em Itens desativados, de onde dá para ativar depois.')) return;
     try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, setor: $('iSet').value }); C.controlarEm(emp(), itemAberto, marcados_); }
     catch (e) { $('iErro').textContent = e.message; return; }
     gravar(); fimDaEdicao();
@@ -1850,6 +1850,8 @@
     }),
     renomearSetor: (empId, local) => { const n = pedir('Novo nome do setor', local); if (!n || n === local) return; return comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }); },
     excluirSetor: (empId, local) => { if (!confirm('Excluir o setor “' + local + '” da empresa “' + empPor(empId).nome + '”?')) return; return comDesfazer('Setor excluído.', () => { C.excluirLocal(empPor(empId), local); estado.sel = { emp: empId, set: '', loc: C.ALMOX }; }); },
+    renomearEmpresa: (id, n) => comDesfazer('Empresa renomeada.', () => { empPor(id).nome = limpo(n); }),
+    renomearSetorPara: (empId, local, n) => comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }),
     renomear: (id, n) => comDesfazer('Grupo renomeado.', () => { const s = emp().setores.find(x => x.id === id); if (s) C.renomearGrupo(emp(), s, n); }),
     linhas: t => TELAS[t].linhas(),
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }

@@ -86,7 +86,7 @@
   function situacao(c) {
     const e = A.emp(), ver = '' + c.id;
     const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo');
-    if (c.concluida) return { texto: c.motivoEncerramento || c.motivo ? 'Encerrada' : 'Concluída', cls: 'ok', acao: conferir('Ver') };
+    if (c.concluida) return c.encerrada || c.motivoEncerramento || c.motivo ? { texto: 'Cancelada', cls: 'cancelada', acao: conferir('Ver'), dica: c.motivo || c.motivoEncerramento } : { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
     if (!c.enviada) {
       return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'btn fixo') }
         : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'btn fixo p') };
@@ -159,10 +159,10 @@
     data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };
     const rotulo = el('label', 'filtro', 'Data'); rotulo.append(data);
     const acoes = el('div', 'acoesPc');
-    const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), acoes, false, diaLongo(dia) + ' · ' + A.emp().nome);
-    const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }));
-    raiz.replaceChildren(topo, filtrosInicio);
-    if (!A.servidor()) { semServidor(raiz); return rodape(raiz); }
+    const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), null, false, diaLongo(dia) + ' · ' + A.emp().nome);
+    const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }), acoes);
+    raiz.replaceChildren(topo, filtrosInicio, atalhos());
+    if (!A.servidor()) { semServidor(raiz); return; }
     if (pode()) {
       const bNova = botao('Nova conferência', nova, 'btn'); bNova.id = 'pcNova';
       const bEnviar = botao('Enviar para o celular', () => enviar(bEnviar), 'btn p');
@@ -183,7 +183,7 @@
         celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
         celula(tr, Q.itens(e, c.local, c.grupo).length, 'n');
         celula(tr, ultima(c));
-        celula(tr, el('span', 'sit pilula ' + s.cls, s.texto));
+        { const sp = el('span', 'sit pilula ' + s.cls, s.texto); if (s.dica) sp.title = 'Motivo: ' + s.dica; celula(tr, sp); }
         const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
         if (s.acao) cel.append(s.acao);
         if (!c.concluida && pode()) cel.append(botao('Excluir', () => excluir(c), 'liga peq'));
@@ -192,14 +192,13 @@
       })));
     }
     raiz.append(caixa);
-    rodape(raiz);
   };
-  function rodape(raiz) {
-    const links = el('div', 'links');
-    links.append(botao('Contar neste computador', () => P.ir('contar'), 'liga'));
-    if (liberado('bExcel')) links.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'liga'));
-    if (A.identificado() && A.pode('importar')) links.append(botao('Informar saldo', () => abrirSaldo(), 'liga'));
-    raiz.append(links);
+  function atalhos() {
+    const links = el('div', 'links atalhos');
+    links.append(botao('Contar neste computador', () => P.ir('contar'), 'btn peq'));
+    if (liberado('bExcel')) links.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'btn peq'));
+    if (A.identificado() && A.pode('importar')) links.append(botao('Informar saldo', () => abrirSaldo(), 'btn peq'));
+    return links;
   }
   async function excluir(c) {
     if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
