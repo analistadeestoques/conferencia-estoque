@@ -211,7 +211,7 @@
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[f];
     $('bFiltros').classList.toggle('ativo', !!visao || !!s.cego);
     $('bFiltros').classList.toggle('pendente', n.recont > 0);
-    $('bFiltros').setAttribute('aria-label', 'Filtros e finalizar contagem' + (n.recont ? ' — ' + n.recont + ' para recontar' : ''));
+    $('bFiltros').setAttribute('aria-label', 'Filtros e enviar para o computador' + (n.recont ? ' — ' + n.recont + ' para recontar' : ''));
     pintarTopo(n);
   }
 
@@ -522,7 +522,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 92;
+  const VERSAO = 93;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1143,7 +1143,7 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  /* Finalizar contagem: grava no Drive; sem internet, fica na fila. */
+  /* Enviar para o computador (pelo Drive); sem internet, fica na fila. */
   const KFILA = KEY + '-fila';
   const lerFila = () => { try { return JSON.parse(localStorage.getItem(KFILA)) || []; } catch (e) { return []; } };
   function mostrarPendentes() {
@@ -1217,7 +1217,7 @@
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
-    $('fMsg').textContent = !erro ? '✔ Salvo no Drive. A contagem continua no aparelho.'
+    $('fMsg').textContent = !erro ? '✔ Contagem enviada para conferência no computador.'
       : erro.semRede ? 'Sem internet: ficou PENDENTE e será enviado quando a conexão voltar, com o app aberto.'
       : 'Ficou PENDENTE. O Google recusou: ' + erro.message;
   };

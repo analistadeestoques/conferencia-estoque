@@ -29,9 +29,9 @@ window.AJUDA = {
         'Quando o computador pede recontagem, aparece um ícone laranja com o número de itens. Toque nele para ver só esses itens e toque de novo para voltar a todos.',
         'Recontar é contar de novo o item pedido e conferir se a diferença mudou.'
       ]],
-      ['5. Finalizar e enviar', [
-        'Quando todos os itens estiverem contados, aparece o ✔ no topo. Também dá para finalizar pelo funil, em “Finalizar contagem”.',
-        'Escolha o grupo, confira o resumo e confirme o envio. A mensagem “Salvo no Drive” indica que deu certo; a contagem continua no aparelho.',
+      ['5. Enviar para o computador', [
+        'Quando todos os itens estiverem contados, aparece o ✔ no topo. Também dá para enviar pelo funil, em “Enviar para o computador”.',
+        'Escolha o grupo, confira o resumo e toque em “Enviar”. A mensagem “Contagem enviada” indica que deu certo; quem finaliza a conferência é o computador.',
         'Sem internet, a contagem fica PENDENTE e é enviada quando a conexão voltar, com o app aberto.',
         'Se o app pedir conexão, abra o link de conexão que o administrador enviou.'
       ]],
@@ -50,7 +50,7 @@ window.AJUDA = {
         'Mostra as conferências da data escolhida, com ID, local, grupo, responsável, itens e situação. Troque a data e a empresa nos filtros.',
         '“Nova conferência” cria uma conferência; “Enviar para o celular” entrega as criadas aos aparelhos.',
         '“Excluir” só vale para conferência ainda não concluída, e o número dela não é usado de novo.',
-        'Para contar pelo computador: ⋮ na linha da conferência → “Contar aqui”. Digite as quantidades e use “Finalizar contagem”.'
+        'Para contar pelo computador: ⋮ na linha da conferência → “Contar aqui”. Digite as quantidades e use “Enviar para o computador”.'
       ]],
       ['2. Cadastros: Empresa, Setor, Grupo e Itens', [
         'O cadastro segue sempre esta ordem: Empresa → Setor → Grupo → Itens. Use o botão “Novo cadastro” e escolha o que criar.',
@@ -69,11 +69,11 @@ window.AJUDA = {
         'Item novo não entra: cadastre-o antes, em Cadastros, ou importe o Excel do sistema.',
         'Ao gravar, o saldo novo substitui o anterior dos grupos mostrados na tela, neste setor. Os celulares recebem o saldo sozinhos.'
       ]],
-      ['4. Conferência: Conferir, Ajustar e Concluir', [
+      ['4. Conferência: Conferir, Ajustar e Finalizar', [
         'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho. O motivo e a observação de cada item vêm do aplicativo de contagem; aqui você só consulta (passe o mouse no ⓘ).',
         'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA.',
-        'Concluir: só é possível depois que todas as recontagens pedidas voltarem.',
-        'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Concluir. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
+        'Finalizar: só é possível depois que todas as recontagens pedidas voltarem.',
+        'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Finalizar. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],
       ['Histórico de conferências', [

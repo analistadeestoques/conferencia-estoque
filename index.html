@@ -550,13 +550,13 @@ body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6
     <button type="button" id="onde" aria-expanded="false" aria-label="Trocar empresa, setor ou grupo"><svg id="ondeSino" hidden viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.500 4.500 0 0 0-9 0v4zM10 20h4"/></svg><span><small id="ondeEmp"></small><b id="ondeLoc"></b></span><span id="ondeN" class="num" hidden></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <button type="button" id="bLupa" aria-expanded="false" aria-label="Buscar item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM21 20l-6.5-6.5"/></svg></button>
     <button type="button" id="bRecont" hidden aria-label="Recontagem pedida"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8760c" stroke="none"/><path d="M16.500 9.500A5 5 0 0 0 8 8.500M7.500 14.500A5 5 0 0 0 16 15.500M8 5.500v3h3M16 18.500v-3h-3" stroke="#fff" stroke-width="1.800"/></svg><span class="num" id="bRecontN"></span></button>
-    <button type="button" id="bPronto" hidden aria-label="Finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff" stroke="none"/><path d="M7.500 12.500l3 3 6-7" stroke="#172d4d" stroke-width="2.500"/></svg></button>
+    <button type="button" id="bPronto" hidden aria-label="Enviar para o computador"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#fff" stroke="none"/><path d="M7.500 12.500l3 3 6-7" stroke="#172d4d" stroke-width="2.500"/></svg></button>
     <input id="q" type="search" placeholder="Buscar item ou código…">
     <span class="funil">
-      <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e finalizar contagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
+      <button type="button" id="bFiltros" class="icone" aria-haspopup="true" aria-expanded="false" aria-label="Filtros e enviar para o computador"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button>
       <div class="menuit" id="menuF" hidden>
         <div id="abas" role="group" aria-label="O que mostrar"><button type="button" data-f="" data-nome="Contar">Contar</button><button type="button" data-f="nao_contado" data-nome="Não contados">Não contados</button><button type="button" data-f="div" data-nome="Divergências">Divergências</button><button type="button" data-f="recont" data-nome="Recontagem">Recontagem</button></div>
-        <button type="button" class="p" id="bFim">✔ Finalizar contagem</button>
+        <button type="button" class="p" id="bFim">✔ Enviar para o computador</button>
       </div>
     </span>
   </div>
@@ -655,12 +655,12 @@ body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6
 </dialog>
 
 <dialog id="dFim">
-  <h3>Finalizar contagem</h3>
+  <h3>Enviar para o computador</h3>
   <p id="fOnde"></p>
   <label>Grupo <select id="fGrupo"></select></label>
   <p id="fResumo"></p>
   <div id="fMsg" role="alert"></div>
-  <div class="row"><button class="p" id="fOk">Salvar no Drive</button><button data-fechar>Fechar</button></div>
+  <div class="row"><button class="p" id="fOk">Enviar</button><button data-fechar>Fechar</button></div>
 </dialog>
 
 <dialog id="dComp">

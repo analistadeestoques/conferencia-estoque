@@ -246,7 +246,7 @@
       const guardadas = await pedir('marcacoes', { data }).catch(e => { if (e.semRede) throw e; return null; });
       if (vez !== pedido) return; /* a pessoa já trocou de empresa ou de data */
       const r = K.comparar(empresa(), contagens, { data, pedido: (lista.recontagens || {})[pasta()] });
-      if (!r.enviadas) return msg('Nenhuma contagem enviada ' + (noCelular() ? 'hoje' : 'nesta data') + ' para ' + empresaNome + '. Confira se o aparelho usou “Finalizar contagem” e não ficou pendente.');
+      if (!r.enviadas) return msg('Nenhuma contagem enviada ' + (noCelular() ? 'hoje' : 'nesta data') + ' para ' + empresaNome + '. Confira se o aparelho usou “Enviar para o computador” e não ficou pendente.');
       base = r; marcas = (guardadas && guardadas.marcas) || {};
       semMarcas = !guardadas;
       msg(guardadas || noCelular() ? '' : 'Observações e correções ainda não estão disponíveis: falta atualizar o script do Google.');

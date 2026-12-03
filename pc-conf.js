@@ -96,7 +96,7 @@
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
     return { texto: 'No celular', cls: 'nada', acao: null, encerrar: pode(), r };
   }
-  /* Conferência que não foi contada: encerra dizendo o motivo, sem passar por Ajustar e Concluir. */
+  /* Conferência que não foi contada: encerra dizendo o motivo, sem passar por Ajustar e Finalizar. */
   const MOTIVOS_ENC = ['Não consegui contar', 'Contagem incompleta: faltaram itens', 'Saldo do sistema desatualizado'];
   function encerrarSemContagem(c) {
     const d = document.createElement('dialog'); d.style.width = 'min(440px,94vw)';

@@ -105,7 +105,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
   <div class="linha"><button type="button" id="encerrarSem" hidden>Encerrar conferência sem contagem</button></div>
   <div id="corpo" class="miolo" hidden>
     <nav id="passos" aria-label="Passos">
-      <button type="button" data-a="pend"><i>1</i>Conferir</button><button type="button" data-a="aj"><i>2</i>Ajustar</button><button type="button" data-a="fim"><i>3</i>Concluir</button>
+      <button type="button" data-a="pend"><i>1</i>Conferir</button><button type="button" data-a="aj"><i>2</i>Ajustar</button><button type="button" data-a="fim"><i>3</i>Finalizar</button>
     </nav>
     <section id="pend" class="miolo">
       <div class="linha filtros">
@@ -133,13 +133,13 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
       <p class="nota" id="ajFora"></p>
       <div class="rolar" id="tAj"></div>
       <div id="copia"><b>O QUE SERÁ COPIADO</b><textarea id="copiaTxt" readonly rows="4" aria-label="O que será copiado"></textarea></div>
-      <div class="linha entre rodape"><button type="button" data-ir="pend">← Voltar</button><button type="button" class="p" data-ir="fim">Avançar para Concluir →</button></div>
+      <div class="linha entre rodape"><button type="button" data-ir="pend">← Voltar</button><button type="button" class="p" data-ir="fim">Avançar para Finalizar →</button></div>
     </section>
     <section id="fim" class="miolo" hidden>
       <div class="resumo" id="fResumo"></div>
       <p class="nota" id="fAviso"></p>
-      <p class="nota" id="fNota">Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.</p>
-      <div class="linha"><button type="button" class="p" id="guardar">Concluir conferência</button><button type="button" id="excel">Baixar Excel do dia</button></div>
+      <p class="nota" id="fNota">Finalizar guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Finalizar de novo substitui.</p>
+      <div class="linha"><button type="button" class="p" id="guardar">Finalizar conferência</button><button type="button" id="excel">Baixar Excel do dia</button></div>
       <div class="linha rodape"><button type="button" data-ir="aj">← Voltar</button></div>
     </section>
     <section id="set" class="miolo" hidden>
@@ -151,7 +151,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 </main>
 <dialog id="dEnc" aria-labelledby="eTit">
   <h3 id="eTit">Encerrar contagem</h3>
-  <p class="nota" id="eInfo">Encerra a conferência sem passar por Ajustar e Concluir. Diga por que ela não foi concluída:</p>
+  <p class="nota" id="eInfo">Encerra a conferência sem passar por Ajustar e Finalizar. Diga por que ela não foi concluída:</p>
   <div id="eMotivos"></div>
   <textarea id="eObs" placeholder="Observação (opcional)" aria-label="Observação"></textarea>
   <p class="nota" id="eMsg" role="alert"></p>

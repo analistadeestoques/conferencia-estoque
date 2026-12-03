@@ -1,4 +1,4 @@
-/* Conferência no computador (Conferir, Ajustar, Concluir): usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
+/* Conferência no computador (Conferir, Ajustar, Finalizar): usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
 (function () {
   'use strict';
   const C = window.Core, K = window.Comparar, Q = window.Conf, KEY = 'conferencia-estoque-v1';
@@ -270,10 +270,10 @@
     resumir('fResumo', [[dataBR(atual.data) + ' · itens', atual.resumo.total], ['Faltas', t('falta'), 'f'], ['Sobras', t('sobra'), 's'], ['Ajustados', n('ajustado')], ['A ajustar', K.ajustes(atual).length], ['Em recontagem', n('recontagem')]]);
     const avisos = [];
     if (K.ajustes(atual).length) avisos.push('Ainda há ajustes para lançar no sistema.');
-    if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só conclui quando a recontagem voltar. Depois toque em Atualizar.');
+    if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só pode ser finalizada quando a recontagem voltar. Depois toque em Atualizar.');
     $('fAviso').textContent = avisos.join(' ');
-    $('fNota').textContent = conf ? 'Concluir encerra a conferência ' + Q.idTxt(conf.id) + ' e guarda no histórico as faltas e sobras dela.' + (conf.concluida ? ' Ela já foi concluída: concluir de novo substitui.' : '')
-      : 'Concluir guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Concluir de novo substitui.';
+    $('fNota').textContent = conf ? 'Finalizar encerra a conferência ' + Q.idTxt(conf.id) + ' e guarda no histórico as faltas e sobras dela.' + (conf.concluida ? ' Ela já foi finalizada: finalizar de novo substitui.' : '')
+      : 'Finalizar guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Finalizar de novo substitui.';
     $('guardar').disabled = !!n('recontagem');
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : '') + '.xlsx', K.planilha($('emp').value, atual));
@@ -281,7 +281,7 @@
     if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const falta = K.ajustes(atual).length;
-    if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Concluir mesmo assim?')) return;
+    if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Finalizar mesmo assim?')) return;
     $('guardar').disabled = true;
     try {
       const resultado = K.historico(atual);
@@ -289,8 +289,8 @@
         conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length })).conferencias;
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
-        msg('Conferência ' + Q.idTxt(conf.id) + ' concluída e guardada no histórico.');
-      } else { await pedir('salvarComparacao', { resultado }); msg('Conferência concluída e guardada no histórico.'); }
+        msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.');
+      } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.'); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
   };
@@ -304,7 +304,7 @@
       l.append(r, el('span', '', t)); return l;
     }));
     $('eObs').value = ''; $('eMsg').textContent = '';
-    $('eInfo').textContent = (conf ? 'Encerra a conferência ' + Q.idTxt(conf.id) : 'Encerra a contagem de ' + dataBR(atual.data)) + ' sem passar por Ajustar e Concluir. Diga por que ela não foi concluída:';
+    $('eInfo').textContent = (conf ? 'Encerra a conferência ' + Q.idTxt(conf.id) : 'Encerra a contagem de ' + dataBR(atual.data)) + ' sem passar por Ajustar e Finalizar. Diga por que ela não foi concluída:';
     $('dEnc').showModal();
   };
   $('encerrarSem').onclick = () => $('encerrarContagem').onclick();
