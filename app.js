@@ -243,14 +243,14 @@
     titulo.append(el('span', 'desc', it.nome));
     if (it.un) titulo.append(el('span', 'un', it.un));
     nm.append(titulo);
-    const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor'), chips = el('div', 'chips');
+    const cont = el('div', 'cont'), ent = el('div', 'ent'), inp = el('input', 'valor');
     inp.dataset.id = it.id; inp.inputMode = 'decimal'; inp.placeholder = 'quantidade'; inp.autocomplete = 'off'; inp.enterKeyHint = 'enter';
     ent.append(inp); cont.append(ent);
-    let abertas = false; /* parcelas à mostra */
     const fis = el('div', 'num fisico'), sal = el('div', 'num saldo'), dif = el('div', 'num dif');
     const obs = el('input', 'obs'); obs.placeholder = 'Observação'; obs.value = s.obs[it.id] || '';
     obs.addEventListener('input', () => { if (obs.value) s.obs[it.id] = obs.value; else delete s.obs[it.id]; salvar(); });
     const de = el('small', 'de');
+    let janela = null; /* aberta: lançamentos do Físico */
     /* O campo de observação só aparece enquanto é escrito. */
     const bObs = el('button'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem');
     /* Motivo, recontagem e observação ficam num ícone, como o filtro das planilhas, para o item ocupar pouco espaço. */
@@ -266,8 +266,6 @@
     bMot.onclick = () => { fecharMenus(); abrirMotivos(it, situacao(s, it).dif, () => pintar()); };
     bRec.onclick = () => { fecharMenus(); pedirRecontagemItem(it); };
     menu.append(bMot, bRec, bObs); ent.append(bIco, menu); /* ao lado do campo, para o título usar a largura toda */
-    let aberto = -1; /* ponto com os lançamentos à mostra */
-    const lancados = el('div', 'lancados');
     const pIni = pontosDe(s, it);
     const campos = pIni ? pontosVisiveis(s, pIni).map(k => {
       const nome = PONTOS[k];
@@ -280,19 +278,17 @@
         gravarPonto(k); /* o cursor continua no mesmo campo, esperando outra quantidade */
       });
       c.addEventListener('change', () => gravarPonto(k));
-      const conta = el('button', 'conta'); conta.type = 'button';
-      conta.onclick = () => { aberto = aberto === k ? -1 : k; pintar(); };
       const caixa = el('div', 'ponto-cx');
       rot.append(el('span', '', nome), c);
-      caixa.append(rot, conta);
-      return { k, rot: caixa, c, conta };
+      caixa.append(rot);
+      return { k, rot: caixa, c };
     }) : null;
     if (campos) {
       /* Três campos no lugar do "quantidade +"; o ícone de ações vai para o lado do nome. */
       const pts = el('div', 'pts');
       pts.append(...campos.map(x => x.rot));
       pts.style.gridTemplateColumns = 'repeat(' + campos.length + ',minmax(0,1fr))';
-      cont.replaceChildren(pts, lancados);
+      cont.replaceChildren(pts);
       nm.classList.add('compontos'); nm.append(bIco, menu);
       fis.classList.add('soma');
     }
@@ -328,27 +324,62 @@
         salvar(); lista();
       });
     }
-    /* Total dentro de cada campo; a conta (5+10) embaixo abre os lançamentos para apagar o errado. */
+    function apagarParcela(j) {
+      const v = s.cont[it.id][j];
+      if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' de ' + it.nome + '?')) return;
+      const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
+      s.cont[it.id].splice(j, 1);
+      if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
+      salvar(); pintar(); status();
+      oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
+        s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+        salvar(); lista();
+      });
+    }
+    /* Toque no Físico: quanto foi lançado e onde. É também onde se apaga um lançamento errado. */
+    function abrirFisico() {
+      if (janela) return;
+      const d = el('dialog', 'dFisico'), p = campos ? pontosDe(s, it) : null;
+      const grupos = p ? [0, 1, 2].filter(k => p[k].length).map(k => ({ onde: PONTOS[k], l: p[k], apagar: j => apagarLancamento(k, j) }))
+        : [{ onde: C.localItem(it), l: s.cont[it.id] || [], apagar: apagarParcela }];
+      const fechar = () => { d.close(); };
+      d.addEventListener('close', () => { d.remove(); janela = null; });
+      d.addEventListener('click', e => { if (e.target === d) fechar(); });
+      /* Fechar é o ✕ na linha da descrição. */
+      const cab = el('div', 'fisCab'), ok = el('button', 'fisFechar', '✕');
+      ok.type = 'button'; ok.onclick = fechar; ok.setAttribute('aria-label', 'Fechar');
+      cab.append(el('h3', '', (it.cod ? it.cod + ' · ' : '') + it.nome), ok);
+      d.append(cab);
+      /* Lista: uma linha por lançamento (lugar, quantidade, apagar). */
+      for (const g of grupos) d.append(...g.l.map((v, j) => {
+        const lin = el('div', 'fisLin'), x = el('button', '', '✕');
+        x.type = 'button'; x.setAttribute('aria-label', 'Apagar ' + C.fmt(v) + ' de ' + g.onde);
+        /* Fecha antes, para o Desfazer ficar ao alcance. */
+        x.onclick = () => { fechar(); g.apagar(j); };
+        lin.append(el('span', '', g.onde), el('b', '', C.fmt(v)), x);
+        return lin;
+      }));
+      const total = el('div', 'fisLin fisTotal'); total.append(el('span', '', 'Total'), el('b', '', C.fmt(somaDe(s.cont[it.id] || []))), el('i'));
+      d.append(total);
+      document.body.append(d); janela = d; d.showModal();
+    }
+    function pintarFisico(x) {
+      num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
+      if (!(s.cont[it.id] || []).length) return;
+      const b = el('button', 'verFis', C.fmt(x.fisico));
+      b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
+      b.setAttribute('aria-label', 'Físico ' + C.fmt(x.fisico) + ': ver os lançamentos de ' + it.nome);
+      b.onclick = abrirFisico;
+      fis.replaceChildren(el('small', '', 'Físico'), b);
+    }
+    /* Total dentro de cada campo. */
     function pintarPontos() {
-      const p = pontosDe(s, it) || [[], [], []], algum = p.some(l => l.length);
-      if (aberto >= 0 && !p[aberto].length) aberto = -1;
-      campos.forEach(({ k, c, conta }) => {
+      const p = pontosDe(s, it) || [[], [], []];
+      campos.forEach(({ k, c }) => {
         const l = p[k];
         c.placeholder = l.length ? C.fmt(somaDe(l)) : '';
         c.setAttribute('aria-label', PONTOS[k] + ' — ' + it.nome + (l.length ? ' — total ' + C.fmt(somaDe(l)) : ''));
-        conta.hidden = !algum;
-        conta.style.visibility = l.length ? '' : 'hidden';
-        conta.textContent = l.map(C.fmt).join('+') + (aberto === k ? ' ▴' : ' ▾');
-        conta.setAttribute('aria-expanded', String(aberto === k));
-        conta.setAttribute('aria-label', 'Ver e apagar lançamentos: ' + PONTOS[k] + ' — ' + it.nome);
       });
-      lancados.replaceChildren(...(aberto < 0 ? [] : p[aberto].map((v, j) => {
-        const b = el('button', '', C.fmt(v) + ' ✕');
-        b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v) + ' de ' + PONTOS[aberto]);
-        const k = aberto;
-        b.onclick = () => apagarLancamento(k, j);
-        return b;
-      })));
     }
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
@@ -378,40 +409,10 @@
       bIco.setAttribute('aria-label', 'Ações de ' + it.nome + (estadoIco ? ' — ' + estadoIco : ''));
       if (campos) {
         pintarPontos();
-        num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
+        pintarFisico(x);
         return;
       }
-      const parcelas = (s.cont[it.id] || []).map((v, k) => {
-        const b = el('button', '', C.fmt(v) + ' ✕');
-        b.type = 'button'; b.setAttribute('aria-label', 'Apagar ' + C.fmt(v));
-        b.onclick = () => {
-          /* Toque sem querer no X não pode apagar a contagem. */
-          if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' de ' + it.nome + '?')) return;
-          const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
-          s.cont[it.id].splice(k, 1);
-          if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
-          salvar(); pintar(); status();
-          oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
-            s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
-            salvar(); lista();
-          });
-        };
-        return b;
-      });
-      /* O botão de apagar ocupa o lugar do número do Físico; com várias parcelas, mostra o total e abre a lista. */
-      if (parcelas.length < 2) abertas = false;
-      if (!parcelas.length) num(fis, 'Físico', x.fisico === null ? '–' : C.fmt(x.fisico));
-      else {
-        let topo = parcelas[0];
-        if (parcelas.length > 1) {
-          topo = el('button', '', C.fmt(x.fisico) + (abertas ? ' ▴' : ' ▾'));
-          topo.type = 'button'; topo.setAttribute('aria-expanded', String(abertas));
-          topo.setAttribute('aria-label', 'Físico ' + C.fmt(x.fisico) + ': ver ' + parcelas.length + ' lançamentos');
-          topo.onclick = () => { abertas = !abertas; pintar(); };
-        }
-        chips.replaceChildren(topo, ...(abertas ? parcelas : []));
-        fis.replaceChildren(el('small', '', 'Físico'), chips);
-      }
+      pintarFisico(x);
     }
     function somar() {
       if (!inp.value.trim()) return true;
@@ -504,7 +505,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 84;
+  const VERSAO = 85;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {

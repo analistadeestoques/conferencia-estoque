@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [85, '03/12/2026', 'Celular e computador: a soma não aparece mais embaixo dos campos; toque no número do Físico para ver quanto foi lançado em cada lugar. Contagem no computador: nomes inteiros e funil no canto direito.'],
   [84, '03/12/2026', 'Computador: Contar aqui, Encerrar e Excluir ficam nos três pontinhos de cada conferência. Contar aqui abre os itens daquele ID, com Finalizar contagem e Voltar. Saiu o botão Contar neste computador.'],
   [83, '03/12/2026', 'Computador: busca mais rápida nas telas Conferência e Comparar setores.'],
   [82, '03/12/2026', 'Computador: corrigida a barra lateral nas telas Conferência e Comparar setores, agora igual à das outras telas.'],

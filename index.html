@@ -487,6 +487,16 @@ header{border-bottom:4px solid #b58a45}
 body[data-contando] :is(header,#bImpConf){display:none!important}
 #contaPc{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;max-width:1000px;margin:0 auto;padding:22px 12px 6px}#contaPc h1{margin:0;font-size:22px}#contaPc .sub{color:var(--mut);font-size:14px}
 #contaPc .cpAcoes{display:flex;gap:8px}#contaPc .cpBt{min-height:44px;padding:0 18px;font-weight:700;white-space:nowrap}
+body[data-contando] #lista .it{grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) 70px 70px 85px}
+body[data-contando] #lista .titulo{display:block;white-space:normal;line-height:1.4;font-size:inherit!important}body[data-contando] #lista .titulo .cod{margin-right:.5em}body[data-contando] #lista .titulo .un{margin-left:.5em}
+body[data-contando] #lista .it{position:relative;padding-right:62px}body[data-contando] #lista :is(.nm,.ent){position:static}
+body[data-contando] #lista .it .icone{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:40px;min-width:40px;min-height:40px}
+body[data-contando] #lista .it .menuit{top:calc(50% + 24px);right:10px;max-width:320px}
+.verFis{min-width:64px;min-height:40px;padding:0 12px;font:inherit;font-weight:700;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;cursor:pointer}
+.dFisico{width:min(280px,90vw);padding:12px 14px}.dFisico h3{font-size:13px;margin:0 0 6px}
+.fisLin{display:grid;grid-template-columns:minmax(0,1fr) 56px 32px;align-items:center;gap:6px;min-height:32px;font-size:14px;border-top:1px solid var(--bd)}.fisLin b{text-align:right}
+.fisLin button{min-height:32px;min-width:32px;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);font-size:13px}.fisTotal{font-weight:700}
+.fisCab{display:flex;align-items:center;gap:8px;margin-bottom:4px}.dFisico .fisCab h3{flex:1;min-width:0;margin:0}.dFisico .fisFechar{flex:none;width:32px;min-width:32px;min-height:32px;padding:0;border:0;background:none;box-shadow:none;font-size:18px;color:var(--tx)}
 body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6px}body[data-contando] #lista .it:first-child{border-top-width:1px;border-radius:12px 12px 0 0}body[data-contando] #lista .it:last-child{border-radius:0 0 12px 12px}
 </style>
 </head>

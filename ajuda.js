@@ -16,7 +16,7 @@ window.AJUDA = {
         'Cada item mostra o Físico (o que você contou), o Sistema (saldo) e a Diferença.',
         'Digite a quantidade contada. O OK do teclado grava e passa para o próximo campo.',
         'Em locais com mais de um ponto (como o Bar da piscina), cada ponto tem o seu campo e o Físico é a soma deles.',
-        'Para apagar uma quantidade lançada por engano, toque nela onde aparece o Físico e confirme.'
+        'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.'
       ]],
       ['3. Andamento, filtros e busca', [
         'A barra abaixo dos filtros mostra quantos itens já foram contados (por exemplo, 1 de 21).',
