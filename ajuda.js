@@ -60,7 +60,9 @@ window.AJUDA = {
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.'
       ]],
       ['3. Informar saldo', [
+        'No Início: antes do envio, use “Informar saldo” na linha; depois de enviada, ⋮ → “Informar saldo”.',
         'Cole duas colunas (código e quantidade) ou as linhas copiadas do OMIE.',
+        '“Importar Excel do sistema”, no alto desta tela, carrega a planilha Posição de Estoque.',
         'O app casa pelo nome do produto; o código é só uma pista. “Água sem gás” não é confundida com “com gás”, “zero” ou outro tamanho.',
         'Item novo não entra: cadastre-o antes, em Cadastros, ou importe o Excel do sistema.',
         'Ao gravar, o saldo novo substitui o anterior dos grupos mostrados na tela, neste setor. Os celulares recebem o saldo sozinhos.'

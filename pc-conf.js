@@ -163,7 +163,7 @@
     const acoes = el('div', 'acoesPc');
     const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), null, false, diaLongo(dia) + ' · ' + A.emp().nome);
     const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }), acoes);
-    raiz.replaceChildren(topo, filtrosInicio, atalhos());
+    raiz.replaceChildren(topo, filtrosInicio);
     if (!A.servidor()) { semServidor(raiz); return; }
     if (pode()) {
       const bNova = botao('Nova conferência', nova, 'btn'); bNova.id = 'pcNova';
@@ -191,6 +191,8 @@
         const opcoesLinha = [];
         if (!c.concluida) {
           if (!s.r || !s.r.enviadas || Q.emRecontagem(s.r)) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
+          /* Antes do envio o saldo tem botão na linha; depois, fica aqui para atualizar. */
+          if (c.enviada && A.identificado() && A.pode('importar')) opcoesLinha.push(['Informar saldo', () => abrirSaldo(c)]);
           if (s.encerrar) opcoesLinha.push(['Encerrar', () => encerrarSemContagem(c)]);
           if (pode()) opcoesLinha.push(['Excluir', () => excluir(c)]);
         }
@@ -222,12 +224,6 @@
     b.setAttribute('aria-label', 'Opções da conferência ' + id);
     b.setAttribute('aria-haspopup', 'true');
     return b;
-  }
-  function atalhos() {
-    const links = el('div', 'links atalhos');
-    if (liberado('bExcel')) links.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'btn peq'));
-    if (A.identificado() && A.pode('importar')) links.append(botao('Informar saldo', () => abrirSaldo(), 'btn peq'));
-    return links;
   }
   async function excluir(c) {
     if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
@@ -298,8 +294,11 @@
     const e = A.emp(), local = A.loc();
     const alvo = abertas().find(c => String(c.id) === sal.id);
     if (sal.id && dados.conferencias && !alvo) sal.id = '';
-    const bGravar = botao('Gravar saldo', null, 'botao p'); bGravar.id = 'pcGravar';
-    const cab = cabecaAcao('Informar saldo', bGravar, true);
+    const bGravar = botao('Gravar saldo', null, 'btn p'); bGravar.id = 'pcGravar';
+    const acoesSaldo = el('div', 'acoesPc');
+    if (liberado('bExcel')) acoesSaldo.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'btn'));
+    acoesSaldo.append(bGravar);
+    const cab = cabecaAcao('Informar saldo', acoesSaldo, true);
     const topo = filtros(
       filtro('ID', [['', 'Todos os IDs'], ...abertas().map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo)])], sal.id, v => {
         sal.id = v; const c = abertas().find(x => String(x.id) === v); if (c) A.irPara(e.id, c.local); P.pintar();
