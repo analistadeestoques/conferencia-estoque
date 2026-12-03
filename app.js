@@ -125,6 +125,7 @@
     const itens = noLocal().itens, r = { total: itens.length, contados: 0, falta: 0, sobra: 0 };
     for (const it of itens) { const x = situacao(setor(), it); if (x.tipo !== 'nao_contado') r.contados++; if (x.tipo === 'falta' || x.tipo === 'sobra') r[x.tipo]++; }
     $('stat').textContent = r.contados + ' de ' + r.total + ' contados' + (setor().cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    if ($('cpAnd')) $('cpAnd').textContent = r.contados + ' de ' + r.total + ' contados';
     /* Com o funil fechado, a linha de resumo diz o que está na tela. Fica aqui para não repetir o texto. */
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
     if (visao) $('stat').textContent += ' · mostrando: ' + visao;
@@ -503,7 +504,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 83;
+  const VERSAO = 84;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -713,7 +714,11 @@
   const recebidasConf = () => (infoLista().conferencias || []).filter(c => !c.concluida && Q.empresaDe(estado.empresas, c.empresa));
   const chaveGrupo = (empresaId, local, grupo) => [empresaId, local, grupo].join('|');
   /* A conferência que vale para a família aberta (passe o nome dela): a primeira ainda não enviada. */
+  /* Conferência aberta por “Contar aqui” no computador: vale ela, e não outra do mesmo grupo. */
+  let contandoAqui = null;
   function confDe(empresa, local, familia) {
+    const a = contandoAqui;
+    if (a && a.empresa === C.nomeArq(empresa.nome) && a.local === local && Q.casa(familia, a.grupo)) return a;
     const l = recebidasConf().filter(c => c.empresa === C.nomeArq(empresa.nome) && c.local === local && Q.casa(familia, c.grupo));
     const env = infoLista().enviadas || {};
     return l.find(c => !env[c.id]) || l[l.length - 1] || null;
@@ -750,6 +755,7 @@
     $('q').value = ''; $('filtro').value = '';
     irPara(e.id, c.local, its[0].s.id);
     scrollTo(0, 0);
+    return true;
   }
   /* Aguardando: ainda não iniciada, ou com recontagem pedida. */
   const pendente = c => { const s = situacaoConf(c); return s.recontar > 0 || (!s.enviada && !(infoLista().iniciadas || {})[c.id]); };
@@ -1172,7 +1178,8 @@
     if (!fams.length) return alert('Esta empresa ainda não tem itens.');
     if (!servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return abrirServidor(); }
     const atual = C.nomeArq(setor().nome), chaves = fams.map(s => C.nomeArq(s.nome));
-    opcoes($('fGrupo'), fams.map(s => [C.nomeArq(s.nome), s.nome]), chaves.includes(atual) ? atual : chaves[0]);
+    /* Contando uma conferência no computador, só o grupo dela pode ser finalizado. */
+    opcoes($('fGrupo'), fams.filter(s => !contandoAqui || C.nomeArq(s.nome) === atual).map(s => [C.nomeArq(s.nome), s.nome]), chaves.includes(atual) ? atual : chaves[0]);
     resumoFim();
     $('dFim').showModal();
   };
@@ -1184,6 +1191,7 @@
     mostrarPendentes();
     gravarInfo({ aMao: '' });
     if (f.conf) marcarEnviada(f.conf, f.conf.grupo);
+    if (contandoAqui) dispatchEvent(new Event('conf:finalizada'));
     avisos();
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
@@ -1861,6 +1869,9 @@
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
   };
   Object.assign(window.App, { cad, loc, irPara, ajustarMenu,
+    contarAqui: c => { if (!abrirConf(c)) return false; contandoAqui = c; lista(); return true; },
+    pararDeContar: () => { contandoAqui = null; },
+    finalizar: () => $('bFim').onclick(),
     novoNome: tela => { if (TELAS[tela].criar()) gravar(); },
     novoSetorLocal: () => { const n = pedir('Nome do novo setor (ex.: Cozinha, Bar da piscina, PDV)'); if (!n) return;
       try { const l = C.criarLocal(emp(), n); estado.sel.loc = l; } catch (e) { return alert(e.message); } gravar(); },

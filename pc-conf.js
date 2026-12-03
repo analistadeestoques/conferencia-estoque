@@ -94,7 +94,7 @@
     const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
-    return { texto: 'No celular', cls: 'nada', acao: pode() ? botao('Encerrar', () => encerrarSemContagem(c), 'liga peq') : null, r };
+    return { texto: 'No celular', cls: 'nada', acao: null, encerrar: pode(), r };
   }
   /* Conferência que não foi contada: encerra dizendo o motivo, sem passar por Ajustar e Concluir. */
   const MOTIVOS_ENC = ['Não consegui contar', 'Contagem incompleta: faltaram itens', 'Saldo do sistema desatualizado'];
@@ -153,7 +153,9 @@
     P.pintar();
   }
 
+  P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
   P.telas.inicio = raiz => {
+    fecharPontos();
     if (!dia) dia = A.hoje();
     const data = el('input'); data.type = 'date'; data.value = dia;
     data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };
@@ -186,16 +188,43 @@
         { const sp = el('span', 'sit pilula ' + s.cls, s.texto); if (s.dica) sp.title = 'Motivo: ' + s.dica; celula(tr, sp); }
         const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
         if (s.acao) cel.append(s.acao);
-        if (!c.concluida && pode()) cel.append(botao('Excluir', () => excluir(c), 'liga peq'));
+        const opcoesLinha = [];
+        if (!c.concluida) {
+          if (!s.r || !s.r.enviadas || Q.emRecontagem(s.r)) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
+          if (s.encerrar) opcoesLinha.push(['Encerrar', () => encerrarSemContagem(c)]);
+          if (pode()) opcoesLinha.push(['Excluir', () => excluir(c)]);
+        }
+        if (opcoesLinha.length) cel.append(tresPontos(Q.idTxt(c.id), opcoesLinha));
         td.append(cel);
         return tr;
       })));
     }
     raiz.append(caixa);
   };
+  const fecharPontos = () => document.querySelectorAll('.menuPontos').forEach(m => m.remove());
+  document.addEventListener('click', e => { if (!e.target.closest('.menuPontos, .tresPontos')) fecharPontos(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharPontos(); });
+  addEventListener('scroll', fecharPontos, { passive: true });
+  addEventListener('resize', fecharPontos);
+  /* O menu fica solto na página para a tabela não cortar. */
+  function tresPontos(id, opcoesLinha) {
+    const b = botao('⋮', () => {
+      const havia = document.querySelector('.menuPontos[data-id="' + id + '"]');
+      fecharPontos();
+      if (havia) return;
+      const m = el('div', 'menuPontos'); m.dataset.id = id;
+      m.append(...opcoesLinha.map(([texto, acao]) => botao(texto, () => { fecharPontos(); acao(); })));
+      document.body.append(m);
+      const r = b.getBoundingClientRect();
+      m.style.top = (r.bottom + m.offsetHeight + 4 > innerHeight ? r.top - m.offsetHeight - 4 : r.bottom + 4) + 'px';
+      m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px';
+    }, 'tresPontos');
+    b.setAttribute('aria-label', 'Opções da conferência ' + id);
+    b.setAttribute('aria-haspopup', 'true');
+    return b;
+  }
   function atalhos() {
     const links = el('div', 'links atalhos');
-    links.append(botao('Contar neste computador', () => P.ir('contar'), 'btn peq'));
     if (liberado('bExcel')) links.append(botao('Importar Excel do sistema', () => $('bExcel').click(), 'btn peq'));
     if (A.identificado() && A.pode('importar')) links.append(botao('Informar saldo', () => abrirSaldo(), 'btn peq'));
     return links;

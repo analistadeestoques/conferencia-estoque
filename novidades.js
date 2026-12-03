@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [84, '03/12/2026', 'Computador: Contar aqui, Encerrar e Excluir ficam nos três pontinhos de cada conferência. Contar aqui abre os itens daquele ID, com Finalizar contagem e Voltar. Saiu o botão Contar neste computador.'],
   [83, '03/12/2026', 'Computador: busca mais rápida nas telas Conferência e Comparar setores.'],
   [82, '03/12/2026', 'Computador: corrigida a barra lateral nas telas Conferência e Comparar setores, agora igual à das outras telas.'],
   [81, '03/12/2026', 'Computador: os botões Novo cadastro, Enviar para o celular e Copiar lista passaram para o azul da barra lateral.'],

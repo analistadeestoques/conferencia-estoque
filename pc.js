@@ -300,7 +300,39 @@
   telas.cad = cadastros; telas.config = configuracoes;
   const MENU = { contar: 'inicio', saldo: 'inicio', itens: 'cad' };
 
+  /* “Contar aqui”: os itens de uma conferência, com Voltar e Finalizar sempre à vista. */
+  let contando = null, enviada = false;
+  function contarAqui(c) {
+    if (!A.contarAqui(c)) return;
+    contando = c; enviada = false; ir('contar');
+  }
+  function barraContagem() {
+    const ligada = largo.matches && pagina === 'contar' && !!contando && A.identificado();
+    let b = $('contaPc');
+    document.body.toggleAttribute('data-contando', ligada);
+    if (!ligada) {
+      if (b) b.remove();
+      if (contando && pagina !== 'contar') { contando = null; A.pararDeContar(); }
+      return;
+    }
+    if (b) return;
+    const e = A.empresas().find(x => C.nomeArq(x.nome) === contando.empresa) || A.emp();
+    b = el('div'); b.id = 'contaPc';
+    const t = el('div'), sub = el('div', 'sub', contando.local + ' · ' + e.nome + ' · ' + contando.data.split('-').reverse().join('/') + ' · ');
+    const and = el('span'); and.id = 'cpAnd'; sub.append(and);
+    t.append(el('h1', '', window.Conf.idTxt(contando.id) + ' · ' + window.Conf.nomeGrupo(e, contando.grupo)), sub);
+    const acoes = el('div', 'cpAcoes');
+    acoes.append(botao('Voltar', () => ir('inicio'), 'cpBt'), botao('Finalizar contagem', () => A.finalizar(), 'cpBt p'));
+    b.append(t, acoes);
+    document.querySelector('main').before(b);
+    and.textContent = ($('stat').textContent.split(' · ')[0]);
+  }
+  addEventListener('conf:finalizada', () => { enviada = true; });
+  $('dFim').addEventListener('close', () => { if (enviada && contando) { enviada = false; ir('inicio'); if (window.PC.atualizar) window.PC.atualizar(); } });
+
   function pintar() {
+    if (pagina === 'contar' && largo.matches && !contando) pagina = 'inicio';
+    barraContagem();
     const ok = ativo() && A.identificado() && !!telas[pagina];
     document.body.toggleAttribute('data-pc', ativo());
     for (const b of document.querySelectorAll('#lado button[data-secao]')) {
@@ -334,7 +366,7 @@
   };
   $('pcTrocar').onclick = () => $('bTrocar').click();
 
-  window.PC = { ativo, pintar, ir, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
+  window.PC = { ativo, pintar, ir, contarAqui, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
   pagina = ROTAS[location.hash] || 'inicio';
   pintar();
 })();

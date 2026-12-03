@@ -455,7 +455,7 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc td.neg{font-weight:700}#pc td.semi{font-weight:600}#pc td.sem-quebra{white-space:nowrap}
 #pc .pilula{display:inline-block;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap}
 #pc .pilula.falta{background:#fff2d6;color:#8a5a00}#pc .pilula.cancelada{background:#fde8e8;color:#9b1c1c}#pc .pilula.pronto{background:#efe6d4;color:#172d4d}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
-#pc .acaoCel{display:flex;flex-direction:column;align-items:flex-end;gap:4px}#pc .acaoCel .liga.peq{font-size:13px;font-weight:400;color:#5d6877}
+#pc .acaoCel{display:flex;justify-content:flex-end;align-items:center;gap:8px}#pc .tresPontos{border:0;background:none;min-height:36px;width:36px;padding:0;font-size:22px;line-height:1;color:#172d4d;border-radius:8px}#pc .tresPontos:hover{background:#eef0f3}#pc .acaoCel .liga.peq{font-size:13px;font-weight:400;color:#5d6877}
 #pc .topoPc.linha label.filtro input[type=date]{background:#fff;border:1px solid #c9d1da;border-radius:8px;min-height:44px;font-weight:400}
 #pc .faixa{border:2px dashed #b9c6d3;background:#f7f9fb}
 #pc .lote.plano{border:0;padding:4px 2px;margin-bottom:6px}#pc .lote.plano strong{color:#172d4d}
@@ -482,6 +482,12 @@ header{border-bottom:4px solid #b58a45}
 #dUser button.p,#dUser #uEntrar{flex:1 1 100%;min-height:54px;border-radius:14px;background:#b58a45;border-color:#b58a45;color:#10203a;font-size:17px}
 #dUser #uErro{color:#ffb38a}
 #dUser .versao{margin-top:auto;padding:14px 0}
+.menuPontos{position:fixed;z-index:20;min-width:160px;background:#fff;border:1px solid #c9d1da;border-radius:12px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
+.menuPontos button{display:block;width:100%;text-align:left;border:0;background:none;box-shadow:none;min-height:38px;padding:0 12px;font-size:14px;font-weight:500;color:#1b2330}.menuPontos button:hover{background:#f4f1ea}
+body[data-contando] :is(header,#bImpConf){display:none!important}
+#contaPc{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;max-width:1000px;margin:0 auto;padding:22px 12px 6px}#contaPc h1{margin:0;font-size:22px}#contaPc .sub{color:var(--mut);font-size:14px}
+#contaPc .cpAcoes{display:flex;gap:8px}#contaPc .cpBt{min-height:44px;padding:0 18px;font-weight:700;white-space:nowrap}
+body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6px}body[data-contando] #lista .it:first-child{border-top-width:1px;border-radius:12px 12px 0 0}body[data-contando] #lista .it:last-child{border-radius:0 0 12px 12px}
 </style>
 </head>
 <body>

@@ -50,7 +50,7 @@ window.AJUDA = {
         'Mostra as conferências da data escolhida, com ID, local, grupo, responsável, itens e situação. Troque a data e a empresa nos filtros.',
         '“Nova conferência” cria uma conferência; “Enviar para o celular” entrega as criadas aos aparelhos.',
         '“Excluir” só vale para conferência ainda não concluída, e o número dela não é usado de novo.',
-        '“Contar neste computador” abre a tela de contagem, igual à do celular.'
+        'Para contar pelo computador: ⋮ na linha da conferência → “Contar aqui”. Digite as quantidades e use “Finalizar contagem”.'
       ]],
       ['2. Cadastros: Empresa, Setor, Grupo e Itens', [
         'O cadastro segue sempre esta ordem: Empresa → Setor → Grupo → Itens. Use o botão “Novo cadastro” e escolha o que criar.',
