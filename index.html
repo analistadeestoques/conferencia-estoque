@@ -184,12 +184,18 @@ header.escolhendo{max-height:100vh;max-height:100dvh;overflow-y:auto}
 #progSaldo:not(:empty){border-left:1px solid rgba(255,255,255,.5);padding-left:8px}
 #progSaldo.velho,#fxVelho{background:#ffe9c7;color:#4a2c00;border:0;border-radius:8px;padding:2px 8px;font-weight:700;font-style:normal}
 .linhaStat{margin:0}.linhaStat:has(#bApto:not([hidden])){margin-top:6px}
-header.recolhido{padding:0}header.recolhido>*:not(#faixa):not(#chipsConf):not(#prog){display:none!important}
+header.recolhido{padding:0}header.recolhido>*:not(#faixa):not(#chipsConf):not(#prog):not(.linhaQ){display:none!important}
 header.recolhido #faixa{display:block;width:100%;background:none;border:0;border-radius:0;padding:0;color:#fff;text-align:left}
 /* Com filtros (#0001, #0002…): ao rolar, some só o que fica acima deles; filtros e andamento ficam. */
 header.recolhido:has(#chipsConf:not([hidden])){padding:8px 10px 0}
 header.recolhido:has(#chipsConf:not([hidden])) #faixa{display:none}
 header.recolhido #prog span:last-child{display:inline-block;transform:rotate(180deg)}
+/* Recolhido, a lupa continua à mão, no canto acima do andamento. */
+header.recolhido .linhaQ{position:absolute;top:6px;right:6px;margin:0;z-index:1}
+header.recolhido .linhaQ>*:not(#bLupa):not(#q){display:none!important}
+header.recolhido #chipsConf:not([hidden]){padding-right:52px;min-height:56px;align-items:center}
+header.recolhido #faixa .fx{padding-right:60px}
+header.recolhido.buscando .linhaQ{position:static;display:flex;flex-wrap:wrap;justify-content:flex-end;padding:6px 10px 8px}
 #faixa .fx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px;min-height:50px;line-height:1.3}
 #faixa .fx>span:first-child{min-width:0}#faixa small,#faixa .fx>span:first-child b{display:block;overflow-wrap:anywhere}#faixa small{font-size:12px;font-weight:400;opacity:.85}#faixa b{font-size:15px}
 #faixa .fxd{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:13px}

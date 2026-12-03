@@ -454,13 +454,16 @@
   const semContagem = () => toque() && identificado() && !!servidor() && !pedidas().length
     && (infoLista().aMao !== hoje() || !recebidasConf().length) && !recebidasConf().some(c => !situacaoConf(c).enviada);
 
+  /* Conferência já enviada que a pessoa abriu de propósito, para rever. */
+  let revendo = null;
   /* Celular: item só aparece depois que a conferência é aceita. Recontagem pedida sem conferência continua abrindo direto. */
   function faltaAceitar() {
     if (!toque() || !identificado() || !servidor() || semContagem()) return false;
     const c = grupos().length ? confDe(emp(), loc(), setor().nome) : null;
     if (!c) return !pedidas().length;
     const s = situacaoConf(c);
-    return !((infoLista().iniciadas || {})[c.id] || s.recontar || s.enviada);
+    if (s.enviada) return revendo !== c.id;
+    return !((infoLista().iniciadas || {})[c.id] || s.recontar);
   }
   function textoOcioso() {
     const tem = recebidasConf().some(c => !situacaoConf(c).enviada);
@@ -523,7 +526,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 94;
+  const VERSAO = 95;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -771,6 +774,7 @@
     }
     gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }), aMao: hoje() });
     fecharLocal(); avisoConf = null;
+    revendo = s.enviada ? c.id : null;
     $('q').value = ''; $('filtro').value = '';
     irPara(e.id, c.local, its[0].s.id);
     scrollTo(0, 0);
@@ -810,7 +814,7 @@
     $('onde').setAttribute('aria-label', texto + (pend.length ? ' — ' + pend.length + (pend.length === 1 ? ' aguardando' : ' aguardando') : '') + '. Tocar para ver as conferências.');
     const aqui = todas.filter(c => c.empresa === C.nomeArq(e.nome) && emAndamento(c, ini));
     const atual = grupos().length ? confDe(e, loc(), setor().nome) : null;
-    if (atual && !aqui.some(x => x.id === atual.id) && (ini[atual.id] || situacaoConf(atual).recontar)) aqui.push(atual);
+    if (atual && !faltaAceitar() && !aqui.some(x => x.id === atual.id) && (ini[atual.id] || situacaoConf(atual).recontar)) aqui.push(atual);
     const chips = aqui.map(c => {
       const b = el('button', '', Q.idTxt(c.id));
       b.type = 'button'; b.setAttribute('aria-pressed', !!atual && atual.id === c.id);
@@ -1215,6 +1219,8 @@
     if (f.conf) marcarEnviada(f.conf, f.conf.grupo);
     if (contandoAqui) dispatchEvent(new Event('conf:finalizada'));
     avisos();
+    /* No celular, a contagem enviada sai da tela. */
+    if (toque() && f.conf) { revendo = null; lista(); pintarConf(); }
     $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
