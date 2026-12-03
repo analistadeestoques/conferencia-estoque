@@ -453,9 +453,43 @@
   const semContagem = () => toque() && identificado() && !!servidor() && !pedidas().length
     && (infoLista().aMao !== hoje() || !recebidasConf().length) && !recebidasConf().some(c => !situacaoConf(c).enviada);
 
+  /* Celular: item só aparece depois que a conferência é aceita. Recontagem pedida sem conferência continua abrindo direto. */
+  function faltaAceitar() {
+    if (!toque() || !identificado() || !servidor() || semContagem()) return false;
+    const c = grupos().length ? confDe(emp(), loc(), setor().nome) : null;
+    if (!c) return !pedidas().length;
+    const s = situacaoConf(c);
+    return !((infoLista().iniciadas || {})[c.id] || s.recontar || s.enviada);
+  }
+  /* As conferências ainda não enviadas, de todas as empresas. */
+  function cartoesAbertos() {
+    const ini = infoLista().iniciadas || {}, nos = [el('h3', '', 'Contagens em aberto')];
+    for (const c of recebidasConf().filter(c => !situacaoConf(c).enviada)) {
+      const e = Q.empresaDe(estado.empresas, c.empresa), b = el('button', 'aberta'), t = el('span'), titulo = el('span');
+      b.type = 'button';
+      titulo.append(el('b', '', Q.idTxt(c.id)), ' ' + Q.nomeGrupo(e, c.grupo));
+      t.append(titulo, el('small', '', e.nome + ' · ' + c.local));
+      b.append(t, el('em', '', ini[c.id] || situacaoConf(c).recontar ? 'Continuar' : 'Aceitar'));
+      b.onclick = () => iniciarConf(c);
+      nos.push(b);
+    }
+    if (nos.length === 1) nos.push(el('div', 'vazio', 'Nenhuma contagem em aberto.'));
+    return nos;
+  }
+
   function lista() {
     const ocioso = semContagem();
     document.body.classList.toggle('semContagem', ocioso);
+    const aceitar = faltaAceitar();
+    document.body.classList.toggle('aAceitar', aceitar);
+    if (aceitar) {
+      pintores = [];
+      $('q').value = ''; $('filtro').value = '';
+      $('lista').replaceChildren(...cartoesAbertos());
+      status();
+      avisos();
+      return;
+    }
     if (ocioso) {
       pintores = [];
       $('q').value = ''; $('filtro').value = '';
@@ -505,7 +539,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 86;
+  const VERSAO = 87;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -776,7 +810,9 @@
   /* Caixa do topo: empresa e número de conferências aguardando; azul quando chega uma nova. Linha de IDs logo abaixo. */
   function pintarConf() {
     /* Chegou (ou acabou) o que contar: troca entre o robô e os itens. */
-    if (semContagem() !== document.body.classList.contains('semContagem')) return lista();
+    if (semContagem() !== document.body.classList.contains('semContagem') || faltaAceitar() !== document.body.classList.contains('aAceitar')) return lista();
+    /* Conferência que chega ou sai enquanto a tela de aceite está aberta. */
+    if (faltaAceitar()) $('lista').replaceChildren(...cartoesAbertos());
     const todas = recebidasConf(), pend = todas.filter(pendente), e = emp(), ini = infoLista().iniciadas || {};
     if (avisoConf && !pend.length) avisoConf = null;
     const novo = avisoConf, outra = novo && novo.empresa !== e.nome;

@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [87, '03/12/2026', 'Celular: os itens só aparecem depois de aceitar a contagem. Antes disso, a tela mostra as contagens em aberto, com o botão Aceitar.'],
   [86, '03/12/2026', 'Computador: a janela Nova conferência voltou ao formato anterior. No Início saiu a segunda linha de botões: depois de enviada, Informar saldo fica nos três pontinhos; Importar Excel do sistema está na tela Informar saldo.'],
   [85, '03/12/2026', 'Celular e computador: a soma não aparece mais embaixo dos campos; toque no número do Físico para ver quanto foi lançado em cada lugar. Contagem no computador: nomes inteiros e funil no canto direito.'],
   [84, '03/12/2026', 'Computador: Contar aqui, Encerrar e Excluir ficam nos três pontinhos de cada conferência. Contar aqui abre os itens daquele ID, com Finalizar contagem e Voltar. Saiu o botão Contar neste computador.'],

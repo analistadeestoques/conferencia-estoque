@@ -65,6 +65,11 @@ header select{flex:1;min-width:150px;width:0}
 body.fora>:not(dialog,script){visibility:hidden}
 /* Celular sem nada para contar: robôs jogando xadrez */
 body.semContagem :is(#prog,#bLupa,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
+/* Antes de aceitar: só as contagens em aberto */
+body.aAceitar :is(#prog,#bLupa,#q,#bPronto,#faixa,#bImpConf,.linhaStat){display:none!important}
+#lista .aberta{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:0 0 10px}
+.aberta b{color:var(--ac)}.aberta small{display:block;color:var(--mut);margin-top:4px}
+.aberta em{flex:none;font-style:normal;font-weight:700;background:var(--ac);color:#fff;border-radius:99px;padding:8px 16px}
 .ocioso{text-align:center;padding:12px 0}
 .ocioso svg{display:block;width:100%;max-width:460px;margin:0 auto}
 .ocioso h3{margin:16px 0 6px;font-size:20px}.ocioso p{margin:0;opacity:.7}
