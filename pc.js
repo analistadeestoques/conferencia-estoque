@@ -140,6 +140,81 @@
     return r;
   }
 
+  /* ---------- Cadastros › Apartamentos (só motéis) ---------- */
+  const ehMotel = e => /motel/i.test(e.nome) || !!(A.estado().motel || {})[C.nomeArq(e.nome)];
+  let rasc = null; /* o que está sendo preenchido e ainda não foi salvo */
+  document.addEventListener('click', ev => {
+    const m = document.querySelector('#pc .menuGrupos');
+    if (m && !m.hidden && !m.parentElement.contains(ev.target)) { m.hidden = true; if (rasc) rasc.aberto = false; }
+  });
+  function apartamentos(raiz, topoFixo) {
+    const M = window.Motel, e = A.emp();
+    if (!rasc || rasc.empresa !== e.id) {
+      const c = M.cadastro(A.estado(), e);
+      rasc = { empresa: e.id, aptos: String(c.aptos), grupos: new Set(c.grupos), quant: c.quant, aberto: false };
+    }
+    const topo = el('div', 'topoPc linha aptos');
+    const aptos = el('input'); aptos.inputMode = 'numeric'; aptos.value = rasc.aptos; aptos.setAttribute('aria-label', 'Apartamentos');
+    const numero = () => { const n = Number(rasc.aptos); return Number.isInteger(n) && n > 0 && n <= 500 ? n : 0; };
+    const rot = el('label', 'filtro qtAptos', 'Apartamentos'); rot.append(aptos);
+
+    const menu = el('div', 'menuGrupos'); menu.hidden = !rasc.aberto;
+    for (const s of e.setores) {
+      const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = rasc.grupos.has(s.nome);
+      c.onchange = () => { if (c.checked) rasc.grupos.add(s.nome); else rasc.grupos.delete(s.nome); desenhar(); };
+      l.append(c, document.createTextNode(s.nome)); menu.append(l);
+    }
+    if (!e.setores.length) menu.append(el('p', 'nota', 'Nenhum grupo cadastrado.'));
+    const funil = botao('', () => { menu.hidden = !menu.hidden; rasc.aberto = !menu.hidden; }, 'funilGrupos');
+    funil.setAttribute('aria-label', 'Grupos do apartamento'); funil.title = 'Grupos do apartamento';
+    funil.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+    const caixaFunil = el('span', 'caixaFunil'); caixaFunil.append(funil, menu);
+
+    const salvar = botao('Salvar', () => {
+      if (!numero()) return alert('Informe o número de apartamentos.');
+      const grupos = e.setores.map(s => s.nome).filter(n => rasc.grupos.has(n));
+      const velho = (A.estado().motel || {})[C.nomeArq(e.nome)];
+      if (velho && !velho.quant) {
+        const novos = new Set(e.setores.flatMap(s => M.produtos(s)).map(p => p.cod));
+        const saem = velho.itens.filter(i => !novos.has(i.cod)).length;
+        if (saem && !confirm(saem + ' itens do cadastro antigo não estão no setor PDV e vão sair do cadastro dos apartamentos. Salvar mesmo assim?')) return;
+      }
+      const r = M.salvarCadastro(A.estado(), e.id, { aptos: numero(), grupos, quant: rasc.quant });
+      A.salvar(); rasc = null; pintar();
+      alert('Salvo: ' + r.noKit + (r.noKit === 1 ? ' item' : ' itens') + ' no apartamento. Para chegar aos celulares, use Configurações › Enviar lista de itens.');
+    }, 'btn p');
+    salvar.id = 'pcSalvarApto';
+    topo.append(topoFixo, rot, caixaFunil, salvar);
+
+    const caixa = el('div', 'caixa');
+    function desenhar() {
+      const marcadosG = e.setores.filter(s => rasc.grupos.has(s.nome));
+      if (!marcadosG.length) return caixa.replaceChildren(el('p', 'nota', 'Toque no funil e marque os grupos que ficam no apartamento.'));
+      const totais = [];
+      const total = (td, cod) => { const q = Math.round(C.numSistema(String(rasc.quant[cod] || '')) || 0); td.textContent = q > 0 && numero() ? C.fmt(q * numero()) : '–'; };
+      const tab = el('table', 'tab14'), h = el('tr'), thTotal = el('th');
+      const titulo = () => { thTotal.textContent = numero() ? 'Total (' + plural(numero(), 'apartamento', 'apartamentos') + ')' : 'Total'; };
+      titulo(); h.append(el('th', '', 'Cód.'), el('th', '', 'Item'), el('th', '', 'Por apartamento'), thTotal); tab.append(h);
+      for (const s of marcadosG) {
+        const faixa = el('tr', 'faixaGrupo'), td = el('td', '', s.nome); td.colSpan = 4; faixa.append(td); tab.append(faixa);
+        const lista = M.produtos(s);
+        if (!lista.length) { const tr = el('tr'), v = el('td', 'nota', 'Nenhum item deste grupo no setor PDV.'); v.colSpan = 4; tr.append(v); tab.append(tr); }
+        for (const p of lista) {
+          const tr = el('tr'), q = el('input', 'porApto'), t = el('td');
+          q.inputMode = 'numeric'; q.value = rasc.quant[p.cod] || ''; q.setAttribute('aria-label', 'Por apartamento: ' + p.nome);
+          q.oninput = () => { q.value = q.value.replace(/\D/g, ''); if (+q.value) rasc.quant[p.cod] = +q.value; else delete rasc.quant[p.cod]; total(t, p.cod); };
+          const tq = el('td'); tq.append(q); total(t, p.cod); totais.push(() => total(t, p.cod));
+          tr.append(el('td', '', p.cod === p.nome ? '' : p.cod), el('td', 'semi', p.nome), tq, t); tab.append(tr);
+        }
+      }
+      aptos.oninput = () => { rasc.aptos = aptos.value.trim(); titulo(); totais.forEach(f => f()); };
+      caixa.replaceChildren(tab);
+    }
+    aptos.oninput = () => { rasc.aptos = aptos.value.trim(); };
+    desenhar();
+    raiz.push(topo, caixa);
+  }
+
   function cadastros(raiz) {
     const e = A.emp(), l = A.loc(), todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     /* As mesmas liberações do menu: o botão escondido lá fica escondido aqui. */
@@ -153,9 +228,12 @@
 
     /* Barra dos passos + Novo cadastro */
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
-    PASSOS.forEach((nome, i) => {
+    const comAptos = ehMotel(e) && A.podeVerResultado();
+    if (passoCad === 4 && !comAptos) passoCad = 3;
+    (comAptos ? PASSOS.concat('Apartamentos') : PASSOS).forEach((nome, i) => {
       const b = botao('', () => { passoCad = i; marcados.clear(); pintar(); }, 'passo' + (i === passoCad ? ' on' : ''));
       b.append(document.createTextNode(nome));
+      if (i === 4) b.classList.add('largo');
       barra.append(b);
     });
     const entradas = [];
@@ -179,6 +257,13 @@
 
     const filtroEmp = () => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), e.id, v => { grupo = ''; marcados.clear(); A.irPara(v, C.ALMOX); });
     const filtroSetor = () => filtro('Setor', C.locaisDe(e).map(x => [x, x]), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); });
+
+    if (passoCad === 4) {
+      const motel = filtro('Empresa', A.empresas().filter(ehMotel).map(x => [x.id, x.nome]), e.id, v => { rasc = null; A.irPara(v, C.ALMOX); });
+      const nos = []; apartamentos(nos, motel);
+      raiz.replaceChildren(titulo(), barra, ...nos);
+      return;
+    }
 
     if (passoCad < 3) {
       const topo = el('div', 'topoPc linha');

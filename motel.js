@@ -32,6 +32,35 @@
 
   const novaConf = data => ({ data, apt: {}, coz: {}, cozQuando: '' });
 
+  /* Cadastro pelo computador: os produtos são os do setor PDV; entram no kit os dos grupos marcados. */
+  const PDV = 'PDV';
+  const codigo = it => String(it.cod || it.nome);
+  const produtos = grupo => grupo.itens.filter(i => C.localItem(i) === PDV)
+    .map(i => ({ cod: codigo(i), nome: i.nome, grupo: grupo.nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  /* O que já está gravado. Cadastro antigo (da planilha) não tinha grupos nem quantidades à parte: saem do kit. */
+  function cadastro(estado, empresa) {
+    const m = estado.motel && estado.motel[chave(empresa)];
+    if (!m) return { aptos: '', grupos: [], quant: {} };
+    const noKit = m.itens.filter(i => i.kit > 0);
+    const quant = Object.assign({}, m.quant || Object.fromEntries(noKit.map(i => [i.cod, i.kit])));
+    const nomes = m.grupos || noKit.map(i => i.grupo);
+    const grupos = empresa.setores.map(s => s.nome).filter(n => nomes.some(x => C.norm(x) === C.norm(n)));
+    return { aptos: m.aptos, grupos, quant };
+  }
+  /* Grupo desmarcado sai do kit, mas a quantidade fica guardada para quando voltar. */
+  function salvarCadastro(estado, empresaId, dados) {
+    const empresa = estado.empresas.find(e => e.id === empresaId);
+    estado.motel = estado.motel || {};
+    const velho = estado.motel[chave(empresa)] || {};
+    const quant = {};
+    for (const [k, v] of Object.entries(dados.quant)) { const n = Math.round(num(v) || 0); if (n > 0) quant[k] = n; }
+    const itens = empresa.setores.flatMap(s => produtos(s))
+      .map(p => Object.assign(p, { kit: dados.grupos.includes(p.grupo) ? quant[p.cod] || 0 : 0 }));
+    estado.motel[chave(empresa)] = { aptos: dados.aptos, itens, grupos: dados.grupos.slice(), quant, conf: velho.conf || novaConf(''), sismotel: velho.sismotel || {} };
+    return { noKit: itens.filter(i => i.kit).length };
+  }
+
   /* Grava o cadastro do motel na empresa e põe os produtos que faltam no Almoxarifado. */
   function aplicarPlanilha(estado, empresaId, p) {
     const empresa = estado.empresas.find(e => e.id === empresaId);
@@ -140,6 +169,6 @@
     ] };
   }
 
-  const api = { chave, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
+  const api = { chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
   if (typeof module !== 'undefined') module.exports = api; else root.Motel = api;
 })(this);

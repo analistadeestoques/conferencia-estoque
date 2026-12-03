@@ -931,6 +931,7 @@
       const k = nomeArq(le.nome), velho = copia.motel[k] || {};
       copia.motel[k] = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: String(i.cod), nome: i.nome, grupo: String(i.grupo || ''), kit: i.kit > 0 ? Math.round(i.kit) : 0 })),
         conf: velho.conf || { data: '', apt: {}, coz: {}, cozQuando: '' }, sismotel: velho.sismotel || {} };
+      if (velho.quant) Object.assign(copia.motel[k], { quant: velho.quant, grupos: velho.grupos });
     }
     return copia;
   }

@@ -57,7 +57,8 @@ window.AJUDA = {
         'A janela mostra o destino escrito e colorido (cada empresa tem a sua cor). Confira se está na empresa e no setor certos antes de confirmar.',
         'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
         'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
-        'Depois de cadastrar ou excluir, aparece a opção Desfazer.'
+        'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
+        'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens.'
       ]],
       ['3. Informar saldo', [
         'No Início: antes do envio, use “Informar saldo” na linha; depois de enviada, ⋮ → “Informar saldo”.',
