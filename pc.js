@@ -248,7 +248,7 @@
       const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
       it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
     });
-    monta(entradas); if (entradas.length && imp.length) menu.append(el('hr')); monta(imp);
+    monta(entradas); monta(imp);
     if (entradas.length || imp.length) {
       const novo = botao('+ Novo cadastro', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn p novoCad');
       menu.hidden = true; menu.onclick = ev => ev.stopPropagation();
@@ -312,7 +312,7 @@
     lupa.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>';
     q.hidden = !busca;
     topo.append(lupa, q);
-    if (pode('mItensEd')) topo.append(botao('Itens desativados', () => $('mItensEd').click(), 'btn peq'));
+    if (pode('mItensEd')) topo.append(botao('Itens inativos', () => $('mItensEd').click(), 'btn peq'));
     const caixa = el('div', 'caixa');
     function tabela() {
       const t = C.norm(busca);

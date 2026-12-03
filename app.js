@@ -539,7 +539,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 90;
+  const VERSAO = 91;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1615,7 +1615,6 @@
   const semAcento = C.norm;
   function listaDeItens() {
     const e = emp(), q = semAcento($('iQ').value);
-    const todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     const locais = C.locaisDe(e);
     opcoes($('iLocal'), [['', 'Todos'], ...locais.map(c => [c, c])], locais.includes($('iLocal').value) ? $('iLocal').value : '');
     const local = $('iLocal').value;
@@ -1623,7 +1622,6 @@
     opcoes($('iGrupo'), [['', 'Todos'], ...grupos.map(g => [g, g])], grupos.includes($('iGrupo').value) ? $('iGrupo').value : '');
     const grupo = $('iGrupo').value;
     const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || C.localItem(i) === local) && (!grupo || g === grupo);
-    const achados = todos.filter(x => serve(x.it, x.s.nome)).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
     const linha = (chave, nome, detalhe, rotulo, fazer) => {
       const lin = el('div', 'prod'), cx = el('input'), txt = el('span', '', nome), bt = el('button', '', rotulo);
       cx.type = 'checkbox'; cx.checked = marcados.has(chave); cx.setAttribute('aria-label', 'Marcar ' + nome);
@@ -1633,12 +1631,11 @@
       return lin;
     };
     const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, C.localItem(i), setorNome].filter(Boolean).join(' · ');
-    const nos = achados.slice(0, 80).map(({ s, it }) => linha(it.id, it.nome, detalhe(it, s.nome), 'Editar', () => abrirItem(s, it)));
-    resumo = !achados.length ? 'Nenhum item encontrado.' : achados.length > 80 ? 'Mostrando 80 de ' + achados.length + '. Use a busca, o setor ou o grupo.' : itensDe(achados.length);
     const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
-    if (fora.length) nos.push(el('h4', '', 'Desativados (' + fora.length + ')'), ...fora.map(({ d, k }) => linha(d, d.nome, detalhe(d, d.setor), 'Ativar', () => { C.reativarItem(e, k); gravar(); marcados.clear(); listaDeItens(); })));
+    resumo = !fora.length ? 'Nenhum item inativo.' : fora.length > 80 ? 'Mostrando 80 de ' + fora.length + '. Use a busca, o setor ou o grupo.' : fora.length + (fora.length === 1 ? ' item inativo' : ' itens inativos');
+    const nos = fora.slice(0, 80).map(({ d, k }) => linha(d, d.nome, detalhe(d, d.setor), 'Ativar', () => { C.reativarItem(e, k); gravar(); marcados.clear(); listaDeItens(); }));
     /* "Marcar todos" vale para tudo o que os filtros mostram, inclusive além dos 80 da tela. */
-    visiveisNaBusca = achados.map(x => x.it.id).concat(fora.map(x => x.d));
+    visiveisNaBusca = fora.map(x => x.d);
     $('iLista').replaceChildren(...nos);
     barra();
   }
@@ -1712,7 +1709,7 @@
     alert(itensDe(r.movidos) + (r.movidos === 1 ? ' movido' : ' movidos') + ' para ' + para + '.' + bloco('Já existem nesse setor e não foram movidos', r.conflitos));
   };
   let deFora = false; /* edição aberta pela tela Cadastros do computador */
-  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens'; };
+  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens inativos'; };
   function abrirItem(s, it) {
     const e = emp();
     itemAberto = it.id;
@@ -1743,7 +1740,7 @@
     ev.preventDefault();
     const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
     if (!marcados_.length) { $('iErro').textContent = 'Marque pelo menos um setor.'; return; }
-    if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nEle é desativado nesse setor (saldo e contagem dele ali são apagados) e fica em Itens desativados, de onde dá para ativar depois.')) return;
+    if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nEle é desativado nesse setor (saldo e contagem dele ali são apagados) e fica em Itens inativos, de onde dá para ativar depois.')) return;
     try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, setor: $('iSet').value }); C.controlarEm(emp(), itemAberto, marcados_); }
     catch (e) { $('iErro').textContent = e.message; return; }
     gravar(); fimDaEdicao();

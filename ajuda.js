@@ -58,6 +58,7 @@ window.AJUDA = {
         'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
         'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
+        'Itens desativados ficam no botão “Itens inativos”, na aba Itens. Ali dá para ativar de novo ou excluir.',
         'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens.'
       ]],
       ['3. Informar saldo', [

@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [91, '03/12/2026', 'Cadastros: o botão “Itens inativos” mostra só os itens desativados, para ativar ou excluir. Saiu a linha do menu “Novo cadastro”.'],
   [90, '03/12/2026', 'Conferência: a lista do alto mostra só as conferências em aberto; as concluídas e canceladas ficam no link Histórico. A Requisição não considera mais as canceladas.'],
   [89, '03/12/2026', 'Computador, Requisição: crie requisições próprias por empresa, setor e grupos, com colunas que você nomeia pelo +. Passa a valer depois de atualizar o script do Google; até lá a tela segue como antes.'],
   [88, '03/12/2026', 'Computador, motéis: nova aba Cadastros › Apartamentos. Informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve.'],
