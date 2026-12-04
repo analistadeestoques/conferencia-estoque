@@ -526,7 +526,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 97;
+  const VERSAO = 98;
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -1088,10 +1088,9 @@
     catch (e) { t = new TextDecoder('windows-1252').decode(buf); }
     $('impX').value = t;
   };
-  /* Só o computador do administrador manda o saldo aos outros aparelhos. */
+  /* Aviso de para onde vai o saldo gravado aqui. */
   const avisoSaldo = () => !servidor() || (podeEnviar() && infoLista().origem) ? ''
     : enviaSaldo() ? '\n\nEste saldo vai para os outros aparelhos.'
-    : infoLista().origem ? '\n\nEste saldo vai para os outros aparelhos quando o administrador entrar neste computador.'
     : '\n\nAtenção: este saldo ficou só neste aparelho, até chegar uma lista nova do computador do administrador.';
   const bloco = (titulo, l) => l.length ? '\n\n' + titulo + ' (' + l.length + '):\n' + l.slice(0, 30).join('\n') + (l.length > 30 ? '\n…' : '') : '';
   $('impOk').onclick = () => {
@@ -1243,10 +1242,10 @@
     return id;
   }
   const podeEnviar = () => !!servidor() && !bloqueado && !!estado.admin && estado.usuario === estado.admin && identificado();
-  /* Quem pode enviar o saldo e não é a origem manda só o saldo; sem internet, fica na fila. */
+  /* Fora o administrador no computador de origem (que manda a lista inteira), todos mandam só o saldo; sem internet, fica na fila. */
   const KSALDO = KEY + '-saldo-fila';
   const lerSaldoFila = () => { try { return JSON.parse(localStorage.getItem(KSALDO)) || {}; } catch (e) { return {}; } };
-  function enviaSaldo() { return !!servidor() && !!estado.admin && identificado() && pode('enviar') && infoLista().origem === false; }
+  function enviaSaldo() { return !!servidor() && !!estado.admin && identificado() && !(podeEnviar() && infoLista().origem !== false); }
   /* Roda a importação numa cópia sem saldo nenhum, para saber o que ela traz. */
   function saldoVindo(importar) {
     const b = JSON.parse(JSON.stringify(estado));
@@ -1288,6 +1287,7 @@
   async function enviarLista(auto) {
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
     const r = await chamar('salvarLista', { auth: estado.pins[estado.admin], aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
+    if (r.assumida) localStorage.removeItem(KSALDO);
     gravarInfo(r.assumida ? { origem: true, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
     avisos();
     return r;

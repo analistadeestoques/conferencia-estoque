@@ -142,13 +142,17 @@
     if (semSaldo.length && !confirm(semSaldo.map(c => Q.idTxt(c.id)).join(', ') + (semSaldo.length === 1 ? ' está' : ' estão') + ' sem saldo informado. Enviar mesmo assim?')) return;
     botaoEnviar.disabled = true; avisoInicio = '';
     try {
+      /* Antes de sincronizar, que também esvazia a fila: a mensagem precisa saber se o saldo foi. */
+      /* Saldo recusado não segura a conferência: vai o aviso junto. */
+      let erroSaldo = '';
+      const mandar = () => A.mandarSaldos().then(r => !!r, e => { erroSaldo = recusa(e); return false; });
+      let saldoFoi = await mandar();
       await A.sincronizar();
-      let saldoFoi = false;
-      if (A.podeEnviar() && A.infoLista().origem !== false) saldoFoi = (await A.enviarLista(A.infoLista().origem === true)).assumida;
-      if (!saldoFoi) saldoFoi = !!(await A.mandarSaldos());
+      if (A.podeEnviar() && A.infoLista().origem !== false) saldoFoi = (await A.enviarLista(A.infoLista().origem === true)).assumida || saldoFoi;
+      if (!saldoFoi) saldoFoi = await mandar();
       if (novas.length) dados.conferencias = (await A.chamar('enviarConferencias', { auth: A.auth(), ids: novas.map(c => c.id) })).conferencias;
       avisoInicio = (novas.length ? novas.length + (novas.length === 1 ? ' conferência enviada.' : ' conferências enviadas.') : '') +
-        (saldoFoi ? ' Saldo enviado.' : ' O saldo deste computador não mudou os aparelhos.');
+        (erroSaldo ? ' O saldo NÃO foi: ' + erroSaldo : saldoFoi ? ' Saldo enviado.' : ' O saldo deste computador não mudou os aparelhos.');
     } catch (e) { avisoInicio = 'Não foi possível enviar. ' + recusa(e); }
     P.pintar();
   }

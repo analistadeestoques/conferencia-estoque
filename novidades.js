@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [98, '04/12/2026', 'Todos os usuários enviam o saldo para o celular, também no computador do administrador. Depois de atualizar, informe de novo o saldo que não tinha chegado.'],
   [97, '03/12/2026', 'Celular: com o topo recolhido, o ✔ de enviar para o computador continua visível ao lado da lupa quando todos os itens estão contados.'],
   [96, '03/12/2026', 'Motéis: as telas de saldo passam a falar em Sismotel. Na etapa Ajustar saíram o botão de copiar, o aviso e a caixa “O que será copiado”, porque o ajuste é manual.'],
   [95, '03/12/2026', 'Celular: com o topo recolhido, a lupa continua visível. Celular: depois de enviada, a contagem sai da tela. Para rever, toque no aviso do alto e escolha a conferência “Enviada”.'],

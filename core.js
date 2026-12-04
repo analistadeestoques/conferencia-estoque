@@ -939,13 +939,14 @@
     return copia;
   }
 
-  /* O que o administrador libera para cada usuário (contar é de todos; o administrador tem tudo). */
-  const PERMISSOES = [['importar', 'Importar saldo'], ['enviar', 'Enviar saldo aos aparelhos'], ['conferir', 'Conferir contagens'],
+  /* O que o administrador libera para cada usuário (contar e enviar saldo são de todos; o administrador tem tudo). */
+  const PERMISSOES = [['importar', 'Importar saldo'], ['conferir', 'Conferir contagens'],
     ['recontagem', 'Pedir recontagem'], ['tratamento', 'Tratamento'], ['inventario', 'Nova conferência e zerar saldos'], ['restaurar', 'Restaurar backup']];
   /* Quem ainda não teve as marcas definidas continua com isto. */
   const PADRAO = ['importar', 'conferir', 'recontagem'];
   function permitido(estado, usuario, p) {
-    if (!estado.admin || usuario === estado.admin) return true;
+    /* Enviar saldo é de todos: não é permissão que se marca. */
+    if (!estado.admin || usuario === estado.admin || p === 'enviar') return true;
     const marcas = (estado.permissoes || {})[usuario];
     /* "consulta" = abrir o Tratamento: sem marcas definidas, só consulta e observação. */
     if (p === 'consulta') return !marcas || marcas.includes('tratamento');
