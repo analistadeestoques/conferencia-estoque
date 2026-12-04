@@ -70,7 +70,8 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 /* Barra lateral igual à das outras telas. */
 #lado{background:linear-gradient(180deg,#172d4d,#0a1424);border:0;color:#fff}
 #lado a{color:#fff}#lado a[aria-current]{background:#b58a45;color:#10203a}
-#quem{margin-top:auto;color:#d6deea}
+#quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
+#sair{display:block;background:none;border:0;color:#d6deea;padding:4px 12px;font-weight:600;text-decoration:underline}#ver{display:block;padding:0 12px;font-size:13px;opacity:.75}
 </style>
 </head>
 <body>
@@ -83,7 +84,8 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
   <a href="./#cadastros">Cadastros</a>
   <a href="./#config">Configurações</a>
   <a href="./#ajuda">Ajuda</a>
-  <span id="quem"></span>
+  <div id="rodape"><span id="quem" style="display:block;padding-bottom:0"></span>
+    <button type="button" id="sair" hidden>Sair</button><small id="ver"></small></div>
 </nav>
 <main>
 <div class="miolo">
@@ -190,6 +192,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 <script src="comparar.js"></script>
 <script src="conferencias.js"></script>
 <script src="faltas.js"></script>
+<script src="novidades.js"></script>
 <script src="tratamento.js"></script>
 </body>
 </html>

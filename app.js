@@ -528,7 +528,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 103;
+  const VERSAO = 104;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1063,6 +1063,11 @@
   $('dUser').addEventListener('cancel', e => { if (!identificado()) e.preventDefault(); });
   $('dUser').addEventListener('close', () => { if (!identificado()) setTimeout(pedirUsuario); });
   $('bTrocar').onclick = pedirUsuario;
+  /* Sair: encerra o acesso deste computador; só volta com login e senha. */
+  function sair() {
+    try { sessionStorage.removeItem(SESSAO); } catch (e) { /* sem sessão */ }
+    cabecalho(); pedirUsuario();
+  }
   /* App deixado aberto de um dia para o outro: atualiza a data e pede o nome. */
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { cabecalho(); if (!identificado()) pedirUsuario(); } });
 
@@ -1463,7 +1468,7 @@
   setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
 
   /* O que a tela de conferência das contagens usa. */
-  window.App = { emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
+  window.App = { sair, emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
     abrirEmpresa: id => { estado.sel = { emp: id, set: '' }; salvar(); tudo(); salvar(); },
     podeVerResultado: () => souAdmin() || !estado.admin,
     enviarPacote: async pacote => {

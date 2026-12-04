@@ -449,7 +449,7 @@
     if (!$('mTrat').hidden) return s === 'comp' ? void (location.href = 'tratamento.html?setores=1') : $('mTrat').click();
     alert(A.servidor() ? 'A Conferência não está liberada para o seu usuário.' : 'Conecte ao Google em Configurações para usar a Conferência.');
   };
-  $('pcTrocar').onclick = () => $('bTrocar').click();
+  $('pcTrocar').onclick = () => A.sair();
 
   window.PC = { ativo, pintar, ir, contarAqui, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
   pagina = ROTAS[location.hash] || 'inicio';

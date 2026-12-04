@@ -12,6 +12,10 @@
   const msg = t => { $('msg').textContent = t; };
   const num = n => n === null || n === undefined ? '' : C.fmt(n);
 
+  /* Versão no rodapé do menu (a primeira linha do histórico é a atual) e botão Sair. */
+  const atualV = ((window.NOVIDADES || [])[0] || [])[0];
+  if (atualV) $('ver').textContent = 'Versão ' + String(atualV).split('').join('.');
+  $('sair').onclick = () => { try { sessionStorage.removeItem(KEY + '-sessao'); } catch (e) { /* sem sessão */ } location.href = './'; };
   let estado = null;
   try { estado = C.lerBackup(localStorage.getItem(KEY)); } catch (e) { /* sem dados */ }
   const servidor = ler(KEY + '-servidor', null);
@@ -30,7 +34,8 @@
   const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = estado.pins[estado.usuario];
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
   const podeEncerrar = admin;
-  $('quem').textContent = estado.usuario + (estado.usuario === estado.admin ? ' (administrador)' : '');
+  $('quem').textContent = estado.usuario;
+  $('sair').hidden = false;
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
   for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
 
