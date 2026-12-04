@@ -106,7 +106,13 @@
       if (tipo === 'empresa') r = A.cad.criarEmpresa(nome.value, copia.checked ? copiaDe.value : '');
       else if (tipo === 'setor') r = A.cad.criarSetor(selEmp.value, nome.value);
       else if (tipo === 'grupo') r = A.cad.criarGrupo(selEmp.value, selLoc.value, nome.value);
-      else r = A.cad.criarItem(selEmp.value, selLoc.value, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+      else {
+        const e = empAtual(), n = C.norm(nome.value.trim()), k = cod.value.trim() ? C.chaveCod(cod.value) : '';
+        const outro = n && e.setores.filter(s => s.id !== selGrp.value)
+          .map(s => ({ s, it: s.itens.find(i => C.localItem(i) === selLoc.value && (C.norm(i.nome) === n || (k && i.cod && C.chaveCod(i.cod) === k))) })).find(x => x.it);
+        if (outro && !confirm('Já existe “' + outro.it.nome + '”' + (outro.it.cod ? ' (código ' + outro.it.cod + ')' : '') + ' no grupo ' + outro.s.nome + '.\n\nCriar mesmo assim no grupo escolhido?')) return;
+        r = A.cad.criarItem(selEmp.value, selLoc.value, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+      }
       if (r && r.erro) { erro.textContent = r.erro; return; }
       d.close(); grupo = '';
       passoCad = { empresa: 0, setor: 1, grupo: 2, item: 3 }[tipo]; pintar();

@@ -20,6 +20,12 @@
   try { estado = C.lerBackup(localStorage.getItem(KEY)); } catch (e) { /* sem dados */ }
   const servidor = ler(KEY + '-servidor', null);
   let sessao = ''; try { sessao = sessionStorage.getItem(KEY + '-sessao'); } catch (e) { /* sem sessão */ }
+  /* Aparelho já ligado, só falta entrar: vai para a tela de entrada e volta para cá depois. */
+  if (estado && servidor && (estado.usuarios || []).length && (sessao !== hoje() || !estado.usuario)) {
+    let guardou = false;
+    try { sessionStorage.setItem(KEY + '-voltar', 'tratamento.html' + location.search); guardou = true; } catch (e) { /* sem sessão: fica o aviso */ }
+    if (guardou) return location.replace('./');
+  }
   if (!estado || !servidor || sessao !== hoje() || !estado.usuario) {
     msg('Abra o app neste computador, conecte ao Google e entre com o seu login. Depois toque em Conferência.');
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;

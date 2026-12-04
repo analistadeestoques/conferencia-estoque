@@ -528,7 +528,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 106;
+  const VERSAO = 107;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -668,6 +668,10 @@
     trocando = null; recPendente = '';
     /* Redesenha já com a pessoa identificada: sem conferência, o celular mostra o robô sem precisar atualizar. */
     salvar(); tudo(); $('dUser').close();
+    /* Quem abriu a Conferência sem ter entrado volta para ela. */
+    let voltar = '';
+    try { voltar = sessionStorage.getItem(KEY + '-voltar') || ''; sessionStorage.removeItem(KEY + '-voltar'); } catch (e) { /* sem sessão */ }
+    if (/^tratamento\.html(\?[\w=&]*)?$/.test(voltar)) return location.replace(voltar);
     setTimeout(mostrarRecebidas, 300);
   }
   const guardarSenha = (nome, hash) => {
@@ -887,7 +891,7 @@
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
-  function atalhoImportar() { return !!servidor() && !!estado.admin && !soConfere() && pode('importar') && pode('enviar'); }
+  function atalhoImportar() { return !!servidor() && !!estado.admin && !soConfere() && pode('importar') && pode('enviar') && !matchMedia('(pointer: coarse)').matches; }
   function ajustarMenu() {
     $('mSouAdm').hidden = !!estado.admin || !identificado();
     $('mServ').hidden = !!estado.admin && !souAdmin();

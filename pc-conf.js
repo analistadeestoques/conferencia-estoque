@@ -115,11 +115,12 @@
   let dia = '', avisoInicio = '';
   function situacao(c) {
     const e = A.emp(), ver = '' + c.id;
-    const conferir = texto => botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo');
+    const conferir = texto => A.pode('consulta') ? botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo') : null;
+    const saldo = (texto, cls) => A.pode('importar') ? botao(texto, () => abrirSaldo(c), cls) : null;
     if (c.concluida) return c.encerrada || c.motivoEncerramento || c.motivo ? { texto: 'Cancelada', cls: 'cancelada', acao: conferir('Ver'), dica: c.motivo || c.motivoEncerramento } : { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
     if (!c.enviada) {
-      return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: botao('Ver saldo', () => abrirSaldo(c), 'btn fixo') }
-        : { texto: 'Falta o saldo', cls: 'falta', acao: botao('Informar saldo', () => abrirSaldo(c), 'btn fixo p') };
+      return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: saldo('Ver saldo', 'btn fixo') }
+        : { texto: 'Falta o saldo', cls: 'falta', acao: saldo('Informar saldo', 'btn fixo p') };
     }
     const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
@@ -347,8 +348,10 @@
       const l = Q.lerSaldo(e, local, sal.texto).map((x, n) => {
         x.n = n;
         const c = sal.escolhas[n];
-        if (x.estado === 'confirmar' && c === 'pular') x.estado = 'pulada';
-        else if (x.estado === 'confirmar' && c) {
+        /* Nome em dúvida ou código repetido: vale o que a pessoa escolheu. */
+        const duvida = x.estado === 'confirmar' || x.estado === 'repetido';
+        if (duvida && c === 'pular') x.estado = 'pulada';
+        else if (duvida && c) {
           const y = x.candidatos.find(k => k.it.id === c);
           if (y) Object.assign(x, { s: y.s, it: y.it, cod: y.it.cod || '', nome: y.it.nome, un: y.it.un || '', estado: 'pronto', manual: true });
         }
@@ -369,7 +372,13 @@
       const resumoFaixa = el('span'); resumoFaixa.append(el('strong', '', n + (n === 1 ? ' linha colada' : ' linhas coladas') + ' do ' + sis),
         el('span', 'nota', ' · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas') + ' · para trocar, aperte Ctrl+V'));
       faixa.replaceChildren(resumoFaixa, botao('Limpar', () => { sal.texto = ''; sal.escolhas = {}; desenhar(); }, 'btn peq'));
-      const duvidas = todas.filter(x => x.estado === 'confirmar').length;
+      const duvidas = todas.filter(x => x.estado === 'confirmar' || x.estado === 'repetido').length;
+      /* O mesmo item em mais de uma linha: os saldos são somados; avisa quais. */
+      const soma = {};
+      for (const x of prontas) { const k = x.s.id + '|' + x.it.id, g = soma[k] || (soma[k] = { n: 0, q: 0 }); g.n++; g.q += x.q; }
+      const somaDe = x => x.estado === 'pronto' ? soma[x.s.id + '|' + x.it.id] : null;
+      const repetidos = Object.values(soma).filter(g => g.n > 1).length;
+      if (repetidos) resumoFaixa.append(el('strong', 'avisoSoma', ' · ' + repetidos + (repetidos === 1 ? ' item repetido: os saldos serão somados' : ' itens repetidos: os saldos serão somados')));
       if (duvidas) resumoFaixa.append(el('strong', 'nota', ' · ' + duvidas + (duvidas === 1 ? ' linha para confirmar' : ' linhas para confirmar')));
       bGravar.disabled = !prontas.length || duvidas > 0 || !A.pode('importar');
       const ver = todas.filter(x => sal.mostrar === 'todos' || (sal.mostrar === 'pronto') === (x.estado === 'pronto'));
@@ -378,9 +387,10 @@
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
         celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
         if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome)) tdNome.append(el('div', 'nota', 'No ' + sis + ': ' + x.omie));
+        if (somaDe(x) && somaDe(x).n > 1) tdNome.append(el('div', 'avisoSoma', 'Repetido em ' + somaDe(x).n + ' linhas: vai gravar a soma, ' + C.fmt(somaDe(x).q)));
         celula(tr, x.q === null ? '' : C.fmt(x.q), 'n neg');
         const vai = celula(tr, '');
-        if (x.estado === 'confirmar') {
+        if (x.estado === 'confirmar' || x.estado === 'repetido') {
           const sel = el('select'); sel.setAttribute('aria-label', 'Qual item é: ' + x.nome);
           sel.append(new Option('Escolha o item…', ''));
           for (const y of x.candidatos) sel.append(new Option(y.it.nome + (y.it.cod ? ' (' + y.it.cod + ')' : '') + ' · ' + y.s.nome, y.it.id));
