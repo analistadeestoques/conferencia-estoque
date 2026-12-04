@@ -675,7 +675,7 @@
   }
 
   /* Arquivo para levar os usuários (com senhas embaralhadas) a outro aparelho. */
-  const CHAVES_USU = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes'];
+  const CHAVES_USU = ['visiveis', 'usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes'];
   function arquivoUsuarios(estado) {
     const o = { app: 'conferencia-estoque', tipo: 'usuarios' };
     for (const k of CHAVES_USU) if (estado[k] !== undefined) o[k] = estado[k];
@@ -837,7 +837,7 @@
     return mudou;
   }
 
-  const CHAVES_PRIVADAS = ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario'];
+  const CHAVES_PRIVADAS = ['visiveis', 'usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario'];
   function backupSemPins(estado) {
     const o = Object.assign({}, estado);
     for (const k of CHAVES_PRIVADAS) delete o[k];
@@ -953,6 +953,14 @@
     return (marcas || PADRAO).includes(p);
   }
 
+  /* Empresas que o usuário enxerga. Sem marcas (ou administrador), todas. É só o que aparece na tela: os dados continuam no aparelho. */
+  function empresasVisiveis(estado, usuario) {
+    const marcas = estado.admin && usuario && usuario !== estado.admin && (estado.visiveis || {})[usuario];
+    if (!marcas || !marcas.length) return estado.empresas;
+    const nomes = new Set(marcas.map(norm)), minhas = estado.empresas.filter(e => nomes.has(norm(e.nome)));
+    return minhas.length ? minhas : estado.empresas;
+  }
+
   /* Saldo enviado por quem não é a origem da lista: vai só o saldo, item por item. */
   const chaveSaldo = x => [norm(x.e), norm(x.s), x.cat || '', chaveCod(x.cod), norm(x.nome)].join('|');
   function fotoSaldo(estado) {
@@ -1011,6 +1019,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

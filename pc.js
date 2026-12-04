@@ -34,11 +34,11 @@
   const MATIZES = [210, 150, 28, 280, 350, 185, 55];
   /* Cada empresa tem a sua cor: quem cadastra vê na faixa se está na empresa certa. */
   function corDe(empresaId) {
-    const i = Math.max(0, A.empresas().findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
+    const i = Math.max(0, A.estado().empresas.findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
     return 'background:hsl(' + h + ' 75% 90%);color:hsl(' + h + ' 70% 20%);border-color:hsl(' + h + ' 55% 60%)';
   }
   const corSuave = empresaId => {
-    const i = Math.max(0, A.empresas().findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
+    const i = Math.max(0, A.estado().empresas.findIndex(x => x.id === empresaId)), h = MATIZES[i % MATIZES.length];
     return 'background:hsl(' + h + ' 70% 94%)';
   };
   document.addEventListener('click', () => { const m = document.querySelector('#pc .menuCad'); if (m) m.hidden = true; });

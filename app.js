@@ -30,7 +30,9 @@
   if (!bloqueado) converter();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-  const emp = () => estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0];
+  /* Só as empresas liberadas para quem entrou. */
+  const minhas = () => C.empresasVisiveis(estado, identificado() ? estado.usuario : '');
+  const emp = () => { const l = minhas(); return l.find(e => e.id === estado.sel.emp) || l[0]; };
   /* Setor escolhido (o Almoxarifado é o padrão) e o grupo aberto nele. */
   const loc = () => C.locaisDe(emp()).includes(estado.sel.loc) ? estado.sel.loc : C.ALMOX;
   const grupos = () => C.gruposNoLocal(emp(), loc());
@@ -47,7 +49,7 @@
     const e = emp(), l = loc(), s = setor(), g = grupos();
     estado.sel = { emp: e.id, set: s.id, loc: l };
     s.data = hoje();
-    opcoes($('emp'), estado.empresas.map(x => [x.id, x.nome]), e.id);
+    opcoes($('emp'), minhas().map(x => [x.id, x.nome]), e.id);
     opcoes($('loc'), C.locaisDe(e).map(x => [x, x]), l);
     opcoes($('set'), g.length ? g.map(x => [x.id, x.nome]) : [['', 'Nenhum grupo']], g.length ? s.id : '');
     /* A contagem cega saiu do app: desliga onde tinha ficado marcada (inclusive vinda de backup). */
@@ -526,7 +528,9 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 98;
+  const VERSAO = 99;
+  /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
+  const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
@@ -538,7 +542,7 @@
     document.body.classList.toggle('fora', !identificado());
     $('resp').textContent = $('respC').textContent = (identificado() && estado.usuario) || '—';
     $('dataC').textContent = $('data').textContent;
-    $('verC').textContent = VERSAO;
+    $('verC').textContent = rotuloVersao(VERSAO);
     dispatchEvent(new Event('conf:mudou'));
   }
   /* Senha: evita contar no nome de outra pessoa por engano. Não é segurança forte. */
@@ -575,12 +579,15 @@
   /* A lista do servidor vale para todos os aparelhos. */
   function aplicarUsuarios(r) {
     if (!r.usuarios || !r.usuarios.length) return;
-    for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes']) if (r[k] !== undefined) estado[k] = r[k];
+    const viaAntes = minhas().map(e => e.id).join();
+    for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis']) if (r[k] !== undefined) estado[k] = r[k];
     if (estado.usuario && !estado.usuarios.includes(estado.usuario)) {
       estado.usuario = '';
       try { sessionStorage.removeItem(SESSAO); } catch (e) { /* sem sessão */ }
     }
-    salvar(); cabecalho();
+    salvar();
+    /* Mudaram as empresas liberadas: redesenha já. */
+    if (minhas().map(e => e.id).join() !== viaAntes) { tudo(); salvar(); } else cabecalho();
   }
   async function sincronizar() {
     if (!servidor() || recPendente) return;
@@ -733,7 +740,7 @@
 
   /* ---------- Conferências com ID (preparadas no computador) ---------- */
   const toque = () => matchMedia('(pointer: coarse)').matches;
-  const recebidasConf = () => (infoLista().conferencias || []).filter(c => !c.concluida && Q.empresaDe(estado.empresas, c.empresa));
+  const recebidasConf = () => (infoLista().conferencias || []).filter(c => !c.concluida && Q.empresaDe(minhas(), c.empresa));
   const chaveGrupo = (empresaId, local, grupo) => [empresaId, local, grupo].join('|');
   /* A conferência que vale para a família aberta (passe o nome dela): a primeira ainda não enviada. */
   /* Conferência aberta por “Contar aqui” no computador: vale ela, e não outra do mesmo grupo. */
@@ -934,12 +941,23 @@
       lab.append(cx, rotulo); return lab;
     }));
     marcasIniciais = marcadas().join();
+    const ve = (estado.visiveis || {})[nome];
+    $('aEmp').hidden = $('aPerm').hidden;
+    $('aEmp').replaceChildren(el('legend', '', 'Empresas que pode ver'), ...estado.empresas.map(e => {
+      const lab = el('label'), cx = el('input'); cx.type = 'checkbox'; cx.value = e.nome;
+      cx.checked = !ve || !ve.length || ve.some(v => C.norm(v) === C.norm(e.nome));
+      lab.append(cx, e.nome); return lab;
+    }));
+    empresasIniciais = empresasMarcadas().join();
   }
-  let marcasIniciais = '';
+  let marcasIniciais = '', empresasIniciais = '';
+  const empresasMarcadas = () => [...$('aEmp').querySelectorAll('input:checked')].map(c => c.value);
   const marcadas = () => [...$('aPerm').querySelectorAll('input:checked')].map(c => c.value);
   const resumoMarcas = n => {
     const m = (estado.permissoes || {})[n];
-    return m ? ['Conta', ...C.PERMISSOES.filter(([id]) => m.includes(id)).map(p => p[1])].join(', ') : 'permissões padrão';
+    const ve = (estado.visiveis || {})[n];
+    return (m ? ['Conta', ...C.PERMISSOES.filter(([id]) => m.includes(id)).map(p => p[1])].join(', ') : 'permissões padrão') +
+      (ve && ve.length ? ' · vê só ' + ve.join(', ') : '');
   };
   const abrirForm = nome => { editar(nome); $('aForm').hidden = false; $('aForm').scrollIntoView({ block: 'nearest' }); (nome ? $('aPin') : $('aNome')).focus(); };
   const fecharForm = () => { editar(''); $('aForm').hidden = true; };
@@ -962,7 +980,7 @@
             catch (e) { $('aMsg').textContent = e.message; return; }
           }
           estado.usuarios = estado.usuarios.filter(u => u !== n);
-          for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes']) delete (estado[k] || {})[n];
+          for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes', 'visiveis']) delete (estado[k] || {})[n];
           salvar(); listaUsuarios(); fecharForm();
         };
         d.append(x);
@@ -983,6 +1001,8 @@
     if ((estado.usuarios || []).some(n => n !== antigo && atual[n] === login)) return erro(loginEmUso(login));
     if (senha && senha.length < 6) return erro(SENHA_CURTA);
     if (!antigo && !senha) return erro('Informe uma senha provisória para o novo usuário.');
+    const vaiRestringir = antigo !== estado.admin && empresasMarcadas().join() !== empresasIniciais;
+    if (vaiRestringir && !empresasMarcadas().length) return erro('Marque pelo menos uma empresa.');
     for (const k of ['pins', 'sais', 'definida']) estado[k] = estado[k] || {};
     estado.usuarios = estado.usuarios || [];
     estado.logins = atual;
@@ -991,18 +1011,21 @@
     const hash = senha ? await resumoSal(sal, senha) : '';
     /* As marcas só são gravadas quando mudam: quem nunca teve continua no padrão. */
     const permissoes = antigo !== estado.admin && marcadas().join() !== marcasIniciais ? marcadas() : undefined;
-    let semScript = false;
+    /* Lista vazia = todas, inclusive as que forem criadas depois. */
+    const visiveis = !vaiRestringir ? undefined : empresasMarcadas().length === estado.empresas.length ? [] : empresasMarcadas();
+    let semScript = false, semEmpresas = false;
     if (servidor()) {
       try {
-        const r = await chamar('salvar', { auth: estado.pins[estado.admin], antigo, nome: novo, login, hash, permissoes });
+        const r = await chamar('salvar', { auth: estado.pins[estado.admin], antigo, nome: novo, login, hash, permissoes, visiveis });
         semScript = !!permissoes && !r.permissoes;
+        semEmpresas = !!visiveis && !r.visiveis;
       } catch (e) { return erro(e.message); }
     }
     if (!antigo) { estado.usuarios.push(novo); estado.sais[novo] = sal; }
     else if (antigo !== novo) {
       estado.sais[novo] = sal; delete estado.sais[antigo];
-      estado.permissoes = estado.permissoes || {};
-      for (const k of ['pins', 'logins', 'definida', 'permissoes']) { if (estado[k][antigo] !== undefined) estado[k][novo] = estado[k][antigo]; delete estado[k][antigo]; }
+      estado.permissoes = estado.permissoes || {}; estado.visiveis = estado.visiveis || {};
+      for (const k of ['pins', 'logins', 'definida', 'permissoes', 'visiveis']) { if (estado[k][antigo] !== undefined) estado[k][novo] = estado[k][antigo]; delete estado[k][antigo]; }
       estado.usuarios[estado.usuarios.indexOf(antigo)] = novo;
       if (estado.usuario === antigo) estado.usuario = novo;
       if (estado.admin === antigo) estado.admin = novo;
@@ -1010,9 +1033,10 @@
     }
     estado.logins[novo] = login;
     if (permissoes && !semScript) { estado.permissoes = estado.permissoes || {}; estado.permissoes[novo] = permissoes; }
+    if (visiveis && !semEmpresas) { estado.visiveis = estado.visiveis || {}; if (visiveis.length) estado.visiveis[novo] = visiveis; else delete estado.visiveis[novo]; }
     if (hash) { estado.pins[novo] = hash; estado.definida[novo] = novo === estado.admin; }
     salvar(); cabecalho(); listaUsuarios(); fecharForm();
-    if (semScript) return erro('Salvo, mas as permissões NÃO: o script do Google ainda não está atualizado.');
+    if (semScript || semEmpresas) return erro('Salvo, mas as permissões NÃO: o script do Google ainda não está atualizado.');
     erro(antigo ? 'Salvo.' : 'Salvo. “' + novo + '” entra com o login ' + login + ' e a senha provisória.');
   }
   /* Abre mostrando o que já tem e busca no Google quem se cadastrou em outro aparelho. */
@@ -1052,7 +1076,7 @@
   /* todos: lista todos os grupos (para cadastrar num grupo que o setor ainda não tem). */
   function onde(selEmp, selLoc, selSet, depois, todos) {
     const encher = (grupoId) => {
-      opcoes($(selEmp), estado.empresas.map(x => [x.id, x.nome]), emp().id);
+      opcoes($(selEmp), minhas().map(x => [x.id, x.nome]), emp().id);
       if (selLoc) opcoes($(selLoc), C.locaisDe(emp()).map(x => [x, x]), loc());
       if (!selSet) return;
       const g = todos ? emp().setores : grupos();
@@ -1135,8 +1159,8 @@
       const resumo = 'Saldo atualizado: ' + r.total + (r.total === 1 ? ' item' : ' itens') + (r.novos ? ' (' + r.novos + (r.novos === 1 ? ' novo)' : ' novos)') : '') + '.';
       if (!conferirDepois) return alert('Pronto. ' + resumo + avisoSaldo());
       /* Arquivo do Portal importado com outra empresa aberta: mostra o Portal. */
-      const portal = estado.empresas.filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
-      if (r.destino === 'Portal Beach e Portal A&B' && !portal.includes(emp())) { estado.sel = { emp: (portal.find(e => e.nome === 'Portal Beach') || portal[0]).id, set: '' }; salvar(); tudo(); salvar(); }
+      const portal = minhas().filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
+      if (r.destino === 'Portal Beach e Portal A&B' && portal.length && !portal.includes(emp())) { estado.sel = { emp: (portal.find(e => e.nome === 'Portal Beach') || portal[0]).id, set: '' }; salvar(); tudo(); salvar(); }
       if (pode('conferir')) window.Conferir.abrirEBuscar(resumo);
       else alert('Pronto. ' + resumo + avisoSaldo());
     } catch (e) { alert('Não foi possível importar. ' + e.message); }
@@ -1450,7 +1474,7 @@
       return erro;
     },
     podeEnviar, enviarLista: auto => enviarLista(auto), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm,
-    empresas: () => estado.empresas, chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
+    empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
   const fechar = () => $('dMenu').close();
@@ -1470,7 +1494,7 @@
         $('nLista').append(h, cartao);
       }
       const linha = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span');
-      n.textContent = 'v' + v; t.textContent = texto;
+      n.textContent = 'v' + rotuloVersao(v); t.textContent = texto;
       linha.append(n, t); cartao.append(linha);
     }
     fechar(); $('dNov').showModal(); $('dNov').scrollTop = 0;
@@ -1509,7 +1533,7 @@
     empresas: {
       titulo: () => 'Empresas', novo: '+ Nova empresa',
       criar: () => { const n = pedir('Nome da nova empresa'); if (!n) return false; const e = C.novaEmpresa(n, ['Geral']); C.vincular(e, C.ALMOX, 'Geral', true); estado.empresas.push(e); estado.sel = { emp: e.id, set: e.setores[0].id }; return true; },
-      linhas: () => estado.empresas.map(e => [e.nome, [
+      linhas: () => minhas().map(e => [e.nome, [
         ['Renomear', () => renomear(e, 'Novo nome da empresa')],
         ['Excluir', () => {
           if (estado.empresas.length < 2) { alert('É preciso manter pelo menos uma empresa.'); return false; }
@@ -1522,7 +1546,7 @@
     },
     zerar: {
       titulo: () => 'Zerar saldos', txt: 'Escolha a empresa. Zera saldos, contagens e observações de todas as famílias dela. Um backup é baixado antes.',
-      linhas: () => estado.empresas.map(e => [e.nome, [['Zerar saldos', () => {
+      linhas: () => minhas().map(e => [e.nome, [['Zerar saldos', () => {
         if (!confirm('Zerar saldos, contagens e observações de TODAS as famílias de “' + e.nome + '”?' + avisoZerar())) return false;
         baixar('backup_antes_de_zerar_' + hoje() + '.json', C.backup(estado), 'application/json');
         zerarEnviando(e.setores); $('filtro').value = ''; return true; }, 'x']]])
@@ -1759,7 +1783,7 @@
     let novo;
     try { novo = C.lerBackup(await f.text()); } catch (e) { return alert('Arquivo de backup inválido.'); }
     if (!confirm('Substituir TODOS os dados deste tablet pelo backup?')) return;
-    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario']) novo[k] = estado[k];
+    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis', 'usuario']) novo[k] = estado[k];
     estado = novo; bloqueado = false; aviso(''); converter(); mudou();
   };
 
@@ -1906,7 +1930,7 @@
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
   mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();
-  document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + VERSAO; });
+  document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + rotuloVersao(VERSAO); });
   /* Versão nova: janela obrigatória, sem “Depois”. O que mudou vem do novidades.js já guardado pela versão nova. */
   let recarregando = false;
   async function avisarVersaoNova() {
@@ -1916,7 +1940,7 @@
       const txt = await (await fetch('novidades.js')).text(), w = {}; new Function('window', txt)(w);
       const n = (w.NOVIDADES || [])[0]; if (n) { v = n[0]; itens = String(n[2]).split(/(?<=\.)\s+/).filter(Boolean).slice(0, 4); }
     } catch (e) { /* sem lista: só o aviso */ }
-    $('nvV').textContent = v || ''; $('nvT').firstChild.textContent = v ? 'Versão ' : 'Nova versão'; if (!v) { $('nvV').textContent = ''; $('nvT').lastChild.textContent = ' pronta'; }
+    $('nvV').textContent = v ? rotuloVersao(v) : ''; $('nvT').firstChild.textContent = v ? 'Versão ' : 'Nova versão'; if (!v) { $('nvV').textContent = ''; $('nvT').lastChild.textContent = ' pronta'; }
     $('nvL').replaceChildren(...itens.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
     d.addEventListener('cancel', ev => ev.preventDefault()); d.addEventListener('close', () => { if (!recarregando) d.showModal(); });
     $('nvB').onclick = () => { recarregando = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setTimeout(() => location.reload(), 60); };

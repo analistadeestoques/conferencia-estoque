@@ -484,8 +484,9 @@
   $('recontar').onclick = () => { if (confirm('Pedir recontagem de ' + selecionados.size + ' item(ns)? A contagem anterior deles é apagada nos aparelhos de contagem.')) recontagem([...selecionados], 'Recontagem pedida.'); };
   $('encerrar').onclick = () => { if (confirm('Encerrar todas as recontagens pedidas desta empresa?')) recontagem([], 'Recontagens encerradas.'); };
 
-  $('emp').replaceChildren(...estado.empresas.map(e => el('option', '', e.nome)));
-  $('emp').value = (estado.empresas.find(e => e.id === estado.sel.emp) || estado.empresas[0]).nome;
+  const minhas = C.empresasVisiveis(estado, estado.usuario);
+  $('emp').replaceChildren(...minhas.map(e => el('option', '', e.nome)));
+  $('emp').value = (minhas.find(e => e.id === estado.sel.emp) || minhas[0]).nome;
   $('data').value = hoje();
   $('buscar').onclick = buscar;
   $('emp').onchange = () => { verHist = false; escolher(null); if (!modoSetores) escolher(daVez()); if (!conf) $('data').value = hoje(); buscar(); };
@@ -512,7 +513,7 @@
     /* Comparar setores não usa o ID: não busca a lista de conferências. */
     if (!modoSetores) try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
     const pedida = conferencias.find(c => String(c.id) === new URLSearchParams(location.search).get('id'));
-    if (pedida) { const e = Q.empresaDe(estado.empresas, pedida.empresa); if (e) $('emp').value = e.nome; }
+    if (pedida) { const e = Q.empresaDe(minhas, pedida.empresa); if (e) $('emp').value = e.nome; }
     if (modoSetores) escolher(null); else escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
     buscar();
   })();
