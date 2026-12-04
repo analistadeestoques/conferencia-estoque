@@ -297,10 +297,38 @@
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
         msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.' + extra);
+        perguntarProxima(extra);
       } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.'); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
   }
+
+  /* Depois de finalizar: se há outra aberta na empresa, pergunta o que fazer, em vez de mudar sozinho. */
+  function perguntarProxima(extra) {
+    const abertas = doId().filter(c => !finalizada(c));
+    if (!abertas.length) return;
+    $('xTit').textContent = '✔ Conferência ' + Q.idTxt(conf.id) + ' finalizada';
+    $('xExtra').textContent = extra.trim();
+    $('xLista').replaceChildren(...abertas.map(c => {
+      const caixa = el('div'), nome = Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' · ' + dataBR(c.data).slice(0, 5);
+      caixa.className = 'prox';
+      caixa.style.cssText = 'border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px';
+      caixa.append(el('b', '', nome), el('div', 'nota', c.enviada ? 'Contagem recebida' : 'Aguardando contagem'));
+      if (!c.enviada) return caixa;
+      const botoes = el('div');
+      botoes.style.cssText = 'display:flex;gap:6px;margin-top:6px';
+      botoes.append(...[['Conferir', 'pend'], ['Ajustar', 'aj'], ['Finalizar', 'fim']].map(([texto, aba]) => {
+        const b = botao(texto, () => { $('dProx').close(); abaAtual = passo = aba; verHist = false; escolher(c); buscar(); window.scrollTo(0, 0); });
+        b.setAttribute('aria-label', texto + ' a conferência ' + Q.idTxt(c.id));
+        b.style.cssText = 'flex:1;min-width:0;padding:8px 4px';
+        return b;
+      }));
+      caixa.append(botoes);
+      return caixa;
+    }));
+    $('dProx').showModal();
+  }
+  $('xFicar').onclick = () => $('dProx').close();
 
   /* ---------- planilha de faltas do mês: só grava depois da confirmação ---------- */
   const F = window.Faltas;

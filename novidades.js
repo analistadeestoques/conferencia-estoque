@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [103, '04/12/2026', 'Depois de finalizar, se houver outra conferência aberta na empresa, o app pergunta se você quer conferir, ajustar ou finalizar.'],
   [102, '04/12/2026', 'Ao finalizar: lupa dentro da lista para digitar e filtrar a linha da planilha. Os vinhos escritos como V. na planilha passam a ser encontrados.'],
   [101, '04/12/2026', 'Computador: ao finalizar a conferência, o app mostra a planilha de faltas do mês e, depois da sua confirmação, grava as diferenças na coluna do dia. No Almoxarifado do Portal, pode gerar uma planilha nova na pasta do mês.'],
   [100, '04/12/2026', 'Computador: todas as telas passam a usar a largura toda do monitor. A numeração das versões agora aparece com pontos.'],
