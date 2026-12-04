@@ -4,8 +4,10 @@
   const K = typeof module !== 'undefined' ? require('./comparar.js') : root.Comparar;
   const limpo = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const exato = s => limpo(s).replace(/[^a-z0-9]/g, '');
-  /* Sem a medida (50mL, 55G) e sem as palavras que as planilhas costumam omitir. */
-  const curto = s => exato(limpo(s).replace(/\b\d+\s*(ml|g)\b/g, ' ').replace(/\b(de|xarope)\b/g, ' '));
+  /* Sem a medida (50mL, 55G), sem as palavras que as planilhas costumam omitir e com VINHO igual a V. */
+  const curto = s => exato(limpo(s).replace(/\b\d+\s*(ml|g)\b/g, ' ').replace(/\b(de|xarope)\b/g, ' ').replace(/\bvinho\b/g, 'v'));
+  /* Filtro da escolha de linha: todas as palavras digitadas, em qualquer ordem. */
+  const filtrar = (nomes, texto) => { const p = limpo(texto).split(/\s+/).map(exato).filter(Boolean); return nomes.filter(n => p.every(x => exato(n).includes(x))); };
 
   const sufixo = empresa => ({ portalab: 'PORTAL_BEACH', portalbeach: 'PORTAL_BEACH', shangrila: 'SHANGRILA' })[exato(empresa)] || '';
   const temPlanilha = (empresa, local) => !!sufixo(empresa) && ['bardapiscina', 'cozinha', 'recepcao'].includes(exato(local));
@@ -60,6 +62,6 @@
       [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
   }
 
-  const api = { arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox };
+  const api = { arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar };
   if (typeof module !== 'undefined') module.exports = api; else root.Faltas = api;
 })(this);

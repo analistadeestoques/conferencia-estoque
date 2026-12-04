@@ -329,10 +329,37 @@
     mostrarDif('pDif', i => (r.semPar.some(x => x.item === i.nome) ? ' (não encontrado na planilha)' : ''));
     $('pAbrir').href = plano.url; $('pAbrir').hidden = false;
     for (const x of r.semPar) {
-      const l = el('label', 'linha'), s = el('select');
-      s.append(el('option', '', 'Escolha a linha da planilha'), ...r.livres.map(n => el('option', '', n)));
-      s.onchange = () => { if (!s.selectedIndex) return; pares[x.item] = s.value; localStorage.setItem(KEY + '-pares-faltas', JSON.stringify(pares)); mostrarPlano(); };
-      l.append(el('span', '', x.item + ' (' + C.sinal(x.valor) + ') não encontrado:'), s); caixa.push(l);
+      const l = el('div'), abre = el('button'), painel = el('div'), topo = el('div'), busca = el('input'), nomesEl = el('div');
+      const esc = (e, css) => { e.style.cssText = css; return e; };
+      abre.type = 'button'; abre.className = 'escolhe'; abre.setAttribute('aria-expanded', 'false'); abre.setAttribute('aria-label', 'Escolha a linha da planilha para ' + x.item);
+      abre.append(el('span', '', 'Escolha a linha da planilha'), el('span', '', '▾'));
+      esc(abre, 'display:flex;justify-content:space-between;width:100%;margin-top:6px;border-radius:10px;font-weight:400;text-align:left');
+      esc(painel, 'border:1px solid var(--bd);border-radius:10px;margin-top:4px;overflow:hidden'); painel.hidden = true;
+      esc(topo, 'display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--bd)');
+      busca.type = 'search'; busca.placeholder = 'Digite o item'; busca.autocomplete = 'off'; busca.setAttribute('aria-label', 'Filtrar a linha de ' + x.item);
+      esc(busca, 'flex:1;min-width:0'); topo.append(el('span', '', '🔍'), busca);
+      esc(nomesEl, 'max-height:220px;overflow:auto');
+      const escolher = n => { pares[x.item] = n; localStorage.setItem(KEY + '-pares-faltas', JSON.stringify(pares)); mostrarPlano(); };
+      const encher = () => {
+        const nomes = F.filtrar(r.livres, busca.value);
+        nomesEl.replaceChildren(...nomes.map(n => {
+          const o = el('button', '', n); o.type = 'button'; o.className = 'opcao';
+          esc(o, 'display:block;width:100%;border:0;border-radius:0;font-weight:400;text-align:left'); o.onclick = () => escolher(n); return o;
+        }));
+        if (!nomes.length) nomesEl.append(esc(el('div', 'nota', 'Nenhum item com esse nome'), 'padding:10px'));
+      };
+      const mostrar = sim => { painel.hidden = !sim; abre.setAttribute('aria-expanded', String(sim)); };
+      abre.onclick = () => {
+        mostrar(painel.hidden);
+        if (painel.hidden) return;
+        busca.value = ''; encher(); busca.focus(); painel.scrollIntoView({ block: 'nearest' });
+      };
+      busca.oninput = encher;
+      /* Esc fecha só a lista, não a janela. */
+      painel.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); mostrar(false); abre.focus(); } };
+      painel.append(topo, nomesEl);
+      l.style.marginBottom = '12px';
+      l.append(el('div', '', x.item + ' (' + C.sinal(x.valor) + ') não encontrado:'), abre, painel); caixa.push(l);
     }
     if (r.fora.length) caixa.push(lista('Não serão gravados (sem contagem, sem saldo, conflito ou recontagem):', r.fora));
     if (r.trocados) caixa.push(el('p', 'nota', r.trocados + ' item(ns) já têm outro número neste dia e serão substituídos.'));
