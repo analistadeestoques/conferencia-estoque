@@ -16,28 +16,40 @@
   const recusa = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
   async function contagensDe(conf, forcar) {
     const lidas = [];
-    for (const d of Q.dias(conf.data, A.hoje())) {
+    await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
       const k = conf.empresa + '|' + d, guardada = dados.contagens[k];
-      if (!guardada || forcar || d === A.hoje() && Date.now() - guardada.quando > 20000) {
+      if (!guardada || guardada.velha || forcar || d === A.hoje() && Date.now() - guardada.quando > 20000) {
         const r = await A.chamar('contagens', { auth: A.auth(), empresa: conf.empresa, data: d });
         dados.contagens[k] = { quando: Date.now(), l: r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean) };
       }
-      lidas.push(...dados.contagens[k].l);
-    }
+    }));
+    for (const d of Q.dias(conf.data, A.hoje())) lidas.push(...dados.contagens[conf.empresa + '|' + d].l);
     return lidas;
+  }
+  /* Antes da resposta do Google, mostra o que este computador viu por último. */
+  function lembrar() {
+    const v = Q.lerVisto(A.usuario());
+    dados.conferencias = v.conferencias; dados.antigo = !!v.conferencias; dados.contagens = {};
+    for (const [k, x] of Object.entries(v.contagens)) dados.contagens[k] = { quando: x.quando, l: x.l, velha: true };
   }
   const contagensGuardadas = conf => Q.dias(conf.data, A.hoje()).flatMap(d => (dados.contagens[conf.empresa + '|' + d] || { l: [] }).l);
   function carregar(forcar) {
     if (buscando || !A.servidor() || !A.identificado()) return buscando;
     const quem = A.usuario() + '|' + nomeArq();
     if (!forcar && dados.quem === quem && Date.now() - dados.quando < 20000) return null;
+    if (dados.quem !== quem) lembrar();
     dados.quem = quem; dados.quando = Date.now();
     buscando = (async () => {
       try {
         const r = await A.chamar('conferencias', { auth: A.auth() });
         dados.conferencias = r.conferencias; dados.erro = '';
+        P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         const empresa = nomeArq();
-        for (const c of r.conferencias.filter(c => c.empresa === empresa && c.enviada && !c.concluida)) await contagensDe(c, forcar);
+        await Promise.all(r.conferencias.filter(c => c.empresa === empresa && c.enviada && !c.concluida).map(c => contagensDe(c, forcar)));
+        dados.antigo = false;
+        const v = Q.lerVisto(A.usuario());
+        v.conferencias = r.conferencias; Object.assign(v.contagens, dados.contagens);
+        Q.guardarVisto(v);
       } catch (e) { dados.erro = recusa(e); }
     })().finally(() => { buscando = null; P.depois(); });
     return buscando;
@@ -177,6 +189,7 @@
     }
     carregar();
     if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
+    else if (dados.antigo) raiz.append(el('p', 'nota', 'Mostrando o último resultado. Atualizando…'));
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
     const caixa = el('div', 'caixa rolar'), lista = doDia(), e = A.emp();
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));

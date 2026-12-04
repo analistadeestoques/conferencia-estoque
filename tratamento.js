@@ -597,15 +597,32 @@
     const data = $('data').value, v = ++vez;
     if (!data) return msg('Escolha a data.');
     $('encerrarSem').hidden = true;
-    msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; mostrarAba();
+    msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; $('corpo').inert = false; mostrarAba();
+    const dias = conf ? Q.dias(conf.data, hoje()) : [data], emp = pasta(), memoria = Q.lerVisto(estado.usuario);
+    /* O que foi visto antes aparece na hora, travado, até o Google responder. */
+    const guardados = dias.map(d => memoria.contagens[emp + '|' + d]);
+    let antigo = null;
+    if (guardados.every(Boolean) && guardados.some(x => x.l.length)) {
+      const r = montar(guardados.flatMap(x => x.l), memoria.pedidos[emp], data);
+      if (r.enviadas) {
+        antigo = new Date(Math.min(...guardados.map(x => x.quando))).toTimeString().slice(0, 5);
+        pedido = memoria.pedidos[emp] || null;
+        desenhar(r, memoria.marcas[emp + '|' + data] || {});
+        $('corpo').inert = true; msg('Mostrando o último resultado. Atualizando…');
+      }
+    }
     try {
       /* As consultas saem juntas: cada ida ao Google demora, e em fila os tempos se somavam. */
-      const dias = conf ? Q.dias(conf.data, hoje()) : [data], emp = pasta();
+      const porDia = {};
       const pContagens = (async () => {
         const todas = [];
         for (let i = 0; i < dias.length; i += 6) { /* no máximo 6 dias de uma vez */
           const rs = await Promise.all(dias.slice(i, i + 6).map(d => chamar('contagens', { empresa: emp, data: d })));
-          for (const r of rs) todas.push(...r.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean));
+          rs.forEach((r, n) => {
+            const l = r.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
+            porDia[emp + '|' + dias[i + n]] = { quando: Date.now(), l };
+            todas.push(...l);
+          });
         }
         return todas;
       })();
@@ -615,15 +632,28 @@
       const contagens = await pContagens;
       if (v !== vez) return;
       /* Nada enviado na data: avisa já, sem esperar o resto. */
-      if (!conf && !contagens.length) return msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
+      if (!conf && !contagens.length) return esconder(), msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
       const [lista, guardadas] = await Promise.all([pLista, pMarcas]);
       if (v !== vez) return;
       pedido = (lista.recontagens || {})[pasta()] || null;
-      const r = conf ? Q.resultado(empresa(), conf, contagens, pedido) : K.comparar(empresa(), contagens, { data, pedido });
+      const r = montar(contagens, pedido, data);
+      const nova = Q.lerVisto(estado.usuario);
+      Object.assign(nova.contagens, porDia); nova.pedidos[emp] = pedido;
+      if (guardadas) nova.marcas[emp + '|' + data] = guardadas.marcas || {};
+      Q.guardarVisto(nova);
+      $('corpo').inert = false;
+      if (!r.enviadas) esconder();
       if (!r.enviadas && conf && !conf.concluida && podeEncerrar) $('encerrarSem').hidden = false;
       if (!r.enviadas) return msg(conf ? 'A contagem da conferência ' + Q.idTxt(conf.id) + ' ainda não chegou.' : 'Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
-      comMarcas = !!guardadas; marcas = (guardadas && guardadas.marcas) || {}; base = r;
+      comMarcas = !!guardadas;
       msg(comMarcas ? '' : 'Só consulta e recontagem: falta atualizar o script do Google para salvar observações, motivos e ajustes.');
+      desenhar(r, (guardadas && guardadas.marcas) || {});
+    } catch (e) { if (v === vez) msg(e.message + (antigo ? ' Mostrando o que foi visto às ' + antigo + '; toque em Atualizar (↻).' : '')); }
+  }
+  const montar = (contagens, ped, data) => conf ? Q.resultado(empresa(), conf, contagens, ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
+  const esconder = () => { base = atual = null; $('corpo').hidden = true; mostrarAba(); };
+  function desenhar(r, m) {
+      marcas = m; base = r;
       const unicos = k => [...new Set(r.linhas.map(l => l[k]).filter(Boolean))].sort().map(x => [x, x]);
       opcoes('fSetor', 'Todos os setores', unicos('local'));
       opcoes('fGrupo', 'Todos os grupos', unicos('familia'));
@@ -635,7 +665,6 @@
       $('sB').value = locais.includes(antesB) ? antesB : padraoB;
       $('corpo').hidden = false;
       recalcular();
-    } catch (e) { if (v === vez) msg(e.message); }
   }
 
   let ocupado = false;
@@ -686,10 +715,25 @@
   (async () => {
     msg('Buscando…');
     /* Comparar setores não usa o ID: não busca a lista de conferências. */
-    if (!modoSetores) try { conferencias = (await chamar('conferencias')).conferencias; } catch (e) { conferencias = []; /* sem internet ou script antigo: segue por data */ }
-    const pedida = conferencias.find(c => String(c.id) === new URLSearchParams(location.search).get('id'));
-    if (pedida) { const e = Q.empresaDe(minhas, pedida.empresa); if (e) $('emp').value = e.nome; }
-    if (modoSetores) escolher(null); else escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
-    buscar();
+    const pedidaId = new URLSearchParams(location.search).get('id');
+    const abrir = () => {
+      const pedida = conferencias.find(c => String(c.id) === pedidaId);
+      if (pedida) { const e = Q.empresaDe(minhas, pedida.empresa); if (e) $('emp').value = e.nome; }
+      if (modoSetores) escolher(null); else escolher(pedida && pasta() === pedida.empresa ? pedida : daVez());
+      buscar();
+    };
+    const memoria = Q.lerVisto(estado.usuario);
+    const lembrada = !modoSetores && memoria.conferencias;
+    if (lembrada) { conferencias = lembrada; abrir(); }
+    if (modoSetores) return abrir();
+    try {
+      const novas = (await chamar('conferencias')).conferencias;
+      const antes = conf && JSON.stringify(conf), id = conf && conf.id;
+      conferencias = novas;
+      const m = Q.lerVisto(estado.usuario); m.conferencias = novas; Q.guardarVisto(m);
+      if (!lembrada) return abrir();
+      const igual = novas.find(c => c.id === id);
+      if (!igual || JSON.stringify(igual) !== antes) abrir(); else { conf = igual; listarIds(); }
+    } catch (e) { if (!lembrada) { conferencias = []; /* sem internet ou script antigo: segue por data */ abrir(); } }
   })();
 })();

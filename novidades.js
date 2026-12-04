@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [105, '04/12/2026', 'Computador: Início e Conferência mostram na hora o último resultado e atualizam em seguida. Enquanto atualiza, a Conferência não deixa alterar nada.'],
   [104, '04/12/2026', 'Computador: no rodapé do menu, em todas as telas, botão Sair e o número da versão. Sair pede login e senha para voltar.'],
   [103, '04/12/2026', 'Depois de finalizar, se houver outra conferência aberta na empresa, o app pergunta se você quer conferir, ajustar ou finalizar.'],
   [102, '04/12/2026', 'Ao finalizar: lupa dentro da lista para digitar e filtrar a linha da planilha. Os vinhos escritos como V. na planilha passam a ser encontrados.'],

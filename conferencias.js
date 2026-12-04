@@ -65,6 +65,17 @@
     return Math.max(0, C.arred(v.reduce((a, b) => a + b, 0) - contado));
   }
 
-  const api = { casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
+  /* Último resultado visto neste navegador: Início e Conferência mostram na hora e atualizam por trás. */
+  const VISTO = 'conferencia-estoque-v1-visto';
+  function lerVisto(quem) {
+    try { const v = JSON.parse(root.localStorage.getItem(VISTO)); if (v && v.quem === quem) return v; } catch (e) { /* sem memória */ }
+    return { quem, conferencias: null, contagens: {}, pedidos: {}, marcas: {} };
+  }
+  function guardarVisto(v) {
+    for (const g of [v.contagens, v.marcas]) for (const k of Object.keys(g).sort((a, b) => a.split('|')[1] < b.split('|')[1] ? 1 : -1).slice(40)) delete g[k];
+    try { root.localStorage.setItem(VISTO, JSON.stringify(v)); } catch (e) { /* sem espaço: segue sem memória */ }
+  }
+
+  const api = { lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);
