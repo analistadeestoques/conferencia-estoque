@@ -18,10 +18,9 @@ window.AJUDA = {
         'Em locais com mais de um ponto (como o Bar da piscina), cada ponto tem o seu campo e o Físico é a soma deles.',
         'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.'
       ]],
-      ['3. Andamento, filtros e busca', [
-        'A barra abaixo dos filtros mostra quantos itens já foram contados (por exemplo, 1 de 21).',
+      ['3. Andamento e busca', [
+        'A barra abaixo dos filtros #0001, #0002… mostra quantos itens já foram contados (por exemplo, 1 de 21).',
         'Ao rolar a lista, o topo some e ficam só os filtros #0001, #0002… e a barra de andamento. Toque na barra para mostrar o topo de novo.',
-        'No funil, escolha o que ver: Contar (todos), Não contados, Divergências ou Recontagem.',
         'A lupa busca um item pelo nome ou pelo código.'
       ]],
       ['4. Motivo, observação e recontagem', [
@@ -30,14 +29,16 @@ window.AJUDA = {
         'Recontar é contar de novo o item pedido e conferir se a diferença mudou.'
       ]],
       ['5. Enviar para o computador', [
-        'Quando todos os itens estiverem contados, aparece o ✔ no topo. Também dá para enviar pelo funil, em “Enviar para o computador”.',
+        'O ✔ de enviar só aparece no topo quando todos os itens estiverem contados. Se não houver o produto no local, digite 0.',
+        'Nos itens com mais de um campo, preencha todos, com 0 onde não houver nada.',
+        'Toque no ✔ para abrir o envio.',
         'Escolha o grupo, confira o resumo e toque em “Enviar”. A mensagem “Contagem enviada” indica que deu certo; quem finaliza a conferência é o computador.',
         'Sem internet, a contagem fica PENDENTE e é enviada quando a conexão voltar, com o app aberto.',
         'Se o app pedir conexão, abra o link de conexão que o administrador enviou.'
       ]],
       ['6. Cuidados', [
         'Cada aparelho guarda as próprias contagens. Limpar os “dados do site” no Chrome apaga tudo o que não foi enviado.',
-        'Depois de uma atualização, abra o app com internet duas vezes. A versão aparece no topo (por exemplo, v.67).',
+        'Depois de uma atualização, abra o app com internet duas vezes. A versão aparece no topo, ao lado da data.',
         'Dúvida ou erro de saldo: avise o responsável pelo computador. O saldo vem de lá.'
       ]]
     ]

@@ -290,8 +290,7 @@
   function importarCadastro(setor, texto, opc = {}) {
     /* Com setor escolhido, só os itens dele são procurados ou removidos. */
     const doLocal = i => !opc.local || localItem(i) === opc.local;
-    let ls = linhas(texto);
-    if (ls.length && ehCabecalho(ls[0])) ls = ls.slice(1);
+    const ls = linhasCadastro(texto);
     const vistos = new Set();
     let novos = 0, atualizados = 0;
     const ignorados = [];
@@ -324,6 +323,40 @@
       setor.itens = setor.itens.filter(i => { if (vistos.has(i.id) || !doLocal(i)) return true; apagarDados(setor, i.id); removidos++; return false; });
     }
     return { novos, atualizados, removidos, ignorados };
+  }
+
+  /* Linhas coladas já sem o título. Aceita também a lista de linhas já separadas. */
+  function linhasCadastro(texto) {
+    if (Array.isArray(texto)) return texto;
+    const ls = linhas(texto);
+    return ls.length && ehCabecalho(ls[0]) ? ls.slice(1) : ls;
+  }
+  /* Prévia do Colar itens: o que a gravação vai fazer com cada linha, com a mesma procura dela.
+     "outro" = não está no grupo escolhido, mas o nome ou o código já está em outro grupo deste setor. */
+  function previaCadastro(empresa, setor, local, texto) {
+    const doLocal = i => localItem(i) === local;
+    const itens = setor.itens.filter(doLocal).map(i => Object.assign({}, i)), vistos = new Set();
+    return linhasCadastro(texto).map(l => {
+      const [cod, nome, terceira] = l.length === 1 ? ['', l[0]] : l;
+      const x = { l, cod: cod || '', nome: nome || '', un: numSistema(terceira) === null ? terceira || '' : '' };
+      const diz = (estado, mais) => Object.assign(x, { estado }, mais);
+      if (!nome) return diz('invalido');
+      let it = achar({ itens }, cod, nome);
+      if (it) {
+        /* de = a linha que criaria o item; se ela for recusada, a repetida também não entra. */
+        if (vistos.has(it.id)) return diz('repetido', { de: it.origem });
+        it.nome = nome; if (cod) it.cod = cod; vistos.add(it.id);
+        return diz('existe');
+      }
+      if ((empresa.desligados || []).some(d => localItem(d) === local && igualCod(d, { cod, nome }))) return diz('desligado');
+      it = { id: 'previa' + itens.length, cod: cod || '', nome, origem: x }; itens.push(it); vistos.add(it.id);
+      const n = norm(nome), k = cod ? chaveCod(cod) : '';
+      for (const s of empresa.setores) {
+        const outro = s.id !== setor.id && s.itens.find(i => doLocal(i) && (norm(i.nome) === n || (k && i.cod && chaveCod(i.cod) === k)));
+        if (outro) return diz('outro', { grupo: s.nome, outro: outro.nome });
+      }
+      return diz('novo');
+    });
   }
 
   /* Primeira coluna = código (ou nome); última coluna = saldo. Substitui o saldo anterior. */
@@ -1019,6 +1052,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

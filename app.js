@@ -528,7 +528,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 107;
+  const VERSAO = 108;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -878,9 +878,10 @@
   }
 
   /* Tela Colar itens: cadastra a lista colada no setor e grupo escolhidos. */
-  function colarItens(empresaId, local, setorId, texto) {
+  /* linhas: o texto colado ou só as linhas que a tela mandou gravar. */
+  function colarItens(empresaId, local, setorId, linhas) {
     const e = estado.empresas.find(z => z.id === empresaId), s = e.setores.find(z => z.id === setorId);
-    const r = C.importarCadastro(s, texto, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
+    const r = C.importarCadastro(s, linhas, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
     salvar(); tudo(); salvar();
     return r;
   }

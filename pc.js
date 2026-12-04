@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
-  const largo = matchMedia('(min-width:1000px) and (pointer:fine)');
+  const largo = matchMedia('(pointer:fine)');
   const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req', '#ajuda': 'ajuda' };
 
   const telas = {};

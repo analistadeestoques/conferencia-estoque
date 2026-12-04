@@ -210,7 +210,7 @@
     if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
     else if (dados.antigo) raiz.append(el('p', 'nota', 'Mostrando o último resultado. Atualizando…'));
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
-    const caixa = el('div', 'caixa rolar'), lista = doDia(), e = A.emp();
+    const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
     else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));
     else {
@@ -428,7 +428,7 @@
   });
 
   /* ---------- Colar itens ---------- */
-  const ci = { texto: '', grupo: '' };
+  const ci = { texto: '', grupo: '', escolhas: {} };
   P.telas.itens = raiz => {
     const e = A.emp(), local = A.loc();
     if (!e.setores.some(s => s.id === ci.grupo)) ci.grupo = (e.setores[0] || {}).id || '';
@@ -441,41 +441,44 @@
       filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => A.irPara(e.id, v)),
       filtro('Grupo', e.setores.map(s => [s.id, s.nome]), ci.grupo, v => { ci.grupo = v; P.pintar(); }));
     const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
-    const chave = s => C.norm(String(s || '').trim());
-    function lidas() {
-      let ls = C.linhas(ci.texto);
-      if (ls.length && C.ehCabecalho(ls[0])) ls = ls.slice(1);
-      const aqui = e.setores.flatMap(s => s.itens.filter(i => C.localItem(i) === local));
-      return ls.map(l => {
-        const [cod, nome, un] = l.length === 1 ? ['', l[0], ''] : l;
-        const nomeOk = String(nome || '').trim();
-        const existe = aqui.some(i => (cod && chave(i.cod) === chave(cod)) || chave(i.nome) === chave(nomeOk));
-        return { cod: cod || '', nome: nomeOk, un: C.numSistema(un) === null ? (un || '') : '', estado: !nomeOk ? 'invalido' : existe ? 'existe' : 'novo' };
-      });
-    }
+    /* Item que já está em outro grupo: quem decide é a pessoa. As escolhas valem para este grupo. */
+    const marca = (x, n) => [e.id, local, grupo && grupo.id, n, x.cod, x.nome].join('|');
+    const lidas = () => grupo ? C.previaCadastro(e, grupo, local, ci.texto).map((x, n) => Object.assign(x, { marca: marca(x, n) })) : [];
+    const entra = x => x.estado === 'novo' || x.estado === 'existe' || (x.estado === 'outro' && ci.escolhas[x.marca] === 'criar');
     function desenhar() {
       if (!ci.texto.trim()) {
         const x = el('textarea'); x.id = 'pcColarItens'; x.placeholder = 'Copie a lista (código e nome) e cole aqui (Ctrl+V)'; x.setAttribute('aria-label', 'Lista de itens');
-        x.oninput = () => { if (x.value.trim()) { ci.texto = x.value; desenhar(); } };
+        x.oninput = () => { if (x.value.trim()) { ci.texto = x.value; ci.escolhas = {}; desenhar(); } };
         faixa.replaceChildren(x); bGravar.disabled = true;
         return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e nome) ou só o nome. A unidade pode vir numa terceira coluna.'));
       }
-      const todas = lidas(), novos = todas.filter(x => x.estado === 'novo').length, existem = todas.filter(x => x.estado === 'existe').length;
+      const todas = lidas(), conta = estado => todas.filter(x => x.estado === estado).length;
+      const novos = conta('novo'), existem = conta('existe'), outros = conta('outro');
+      const duvidas = todas.filter(x => x.estado === 'outro' && !ci.escolhas[x.marca]).length;
       const resumo = el('span'); resumo.append(el('strong', '', todas.length + (todas.length === 1 ? ' linha colada' : ' linhas coladas')),
-        el('span', 'nota', ' · ' + novos + (novos === 1 ? ' nova' : ' novas') + ' · ' + existem + (existem === 1 ? ' já existe' : ' já existem') + ' · para trocar, aperte Ctrl+V'));
-      faixa.replaceChildren(resumo, botao('Limpar', () => { ci.texto = ''; desenhar(); }, 'btn peq'));
-      bGravar.disabled = !grupo || !(novos + existem) || !A.pode('importar');
-      const SIT = { novo: 'Item novo', existe: 'Já existe (atualiza)', invalido: 'Sem nome' };
+        el('span', 'nota', ' · ' + novos + (novos === 1 ? ' nova' : ' novas') + ' · ' + existem + (existem === 1 ? ' já existe' : ' já existem') + (outros ? ' · ' + outros + ' em outro grupo' : '') + ' · para trocar, aperte Ctrl+V'));
+      if (duvidas) resumo.append(el('strong', 'nota', ' · ' + duvidas + (duvidas === 1 ? ' linha para confirmar' : ' linhas para confirmar')));
+      faixa.replaceChildren(resumo, botao('Limpar', () => { ci.texto = ''; ci.escolhas = {}; desenhar(); }, 'btn peq'));
+      bGravar.disabled = duvidas > 0 || !todas.some(entra) || !A.pode('importar');
+      const SIT = { novo: 'Item novo', existe: 'Já existe (atualiza)', invalido: 'Sem nome', repetido: 'Repetido (não entra)', desligado: 'Desligado (não entra)' };
       caixa.replaceChildren(tabela(['Cód.', 'Item', 'Unid.', 'Situação'], todas.map(x => {
-        const tr = el('tr'); celula(tr, x.cod); celula(tr, x.nome, 'semi'); celula(tr, x.un);
-        celula(tr, el('span', 'sit' + (x.estado === 'novo' ? ' ok' : ' pilula falta'), SIT[x.estado])); return tr;
-      })), el('p', 'nota', 'Vai para ' + e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '') + '. Itens que já existem só têm o nome, a unidade e o código atualizados; o saldo e a contagem ficam.'));
+        const tr = el('tr'); celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        if (x.estado !== 'outro') { celula(tr, el('span', 'sit' + (x.estado === 'novo' ? ' ok' : ' pilula falta'), SIT[x.estado])); return tr; }
+        tdNome.append(el('div', 'avisoSoma', 'Já está no grupo ' + x.grupo + (C.norm(x.outro) !== C.norm(x.nome) ? ' como “' + x.outro + '”' : '')));
+        const sel = el('select'); sel.setAttribute('aria-label', 'O que fazer com ' + x.nome);
+        for (const [v, t] of [['', 'Escolha…'], ['nao', 'Não criar (fica em ' + x.grupo + ')'], ['criar', 'Criar também em ' + grupo.nome]]) { const o = el('option', '', t); o.value = v; sel.append(o); }
+        sel.value = ci.escolhas[x.marca] || '';
+        sel.onchange = () => { ci.escolhas[x.marca] = sel.value; const topoAntes = caixa.scrollTop; desenhar(); caixa.scrollTop = topoAntes; };
+        celula(tr, sel); return tr;
+      })), el('p', 'nota', 'Vai para ' + e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '') + '. Itens que já existem neste grupo só têm o nome, a unidade e o código atualizados; o saldo e a contagem ficam.'));
     }
     bGravar.onclick = () => {
       if (!grupo || !ci.texto.trim()) return;
-      const r = A.colarItens(e.id, local, grupo.id, ci.texto);
-      ci.texto = '';
-      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + '\n\nToque em Enviar para o celular para levar a lista.');
+      const todas = lidas(), recusada = x => x.estado === 'outro' && !entra(x), fora = todas.filter(recusada).length;
+      /* As repetidas, sem nome e desligadas seguem para a gravação, que as lista como ignoradas. */
+      const r = A.colarItens(e.id, local, grupo.id, todas.filter(x => !recusada(x) && !(x.de && recusada(x.de))).map(x => x.l));
+      ci.texto = ''; ci.escolhas = {};
+      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + (fora ? ', ' + fora + (fora === 1 ? ' não criado (já está em outro grupo)' : ' não criados (já estão em outro grupo)') : '') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + '\n\nToque em Enviar para o celular para levar a lista.');
       P.ir('cad');
     };
     desenhar();

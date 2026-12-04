@@ -31,6 +31,9 @@
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
     return;
   }
+  /* Já entrou: nome e Sair aparecem mesmo sem permissão, para dar para trocar de usuário. */
+  $('quem').textContent = estado.usuario;
+  $('sair').hidden = false;
   if (!C.permitido(estado, estado.usuario, 'consulta')) {
     msg('A Conferência não está liberada para o seu usuário. Fale com o administrador.');
     for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
@@ -40,8 +43,6 @@
   const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = estado.pins[estado.usuario];
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
   const podeEncerrar = admin;
-  $('quem').textContent = estado.usuario;
-  $('sair').hidden = false;
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
   for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
 

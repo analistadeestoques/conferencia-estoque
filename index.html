@@ -362,7 +362,7 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 #oMsg,#rMsg{font-weight:600;color:#a34700}
 #lado{display:none}
 /* Computador (tela larga com mouse): menu ao lado no lugar do botão Menu. */
-@media (min-width:1000px) and (pointer:fine){
+@media (pointer:fine){
 body{padding-left:200px}
 #lado{display:flex;flex-direction:column;gap:4px;position:fixed;left:0;top:0;bottom:0;width:200px;z-index:6;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;overflow-y:auto}
 #lado b{padding:0 12px 16px;font-size:15px}
@@ -526,6 +526,22 @@ body[data-contando] #lista .it .menuit{top:calc(50% + 24px);right:10px;max-width
 .fisLin button{min-height:32px;min-width:32px;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);font-size:13px}.fisTotal{font-weight:700}
 .fisCab{display:flex;align-items:center;gap:8px;margin-bottom:4px}.dFisico .fisCab h3{flex:1;min-width:0;margin:0}.dFisico .fisFechar{flex:none;width:32px;min-width:32px;min-height:32px;padding:0;border:0;background:none;box-shadow:none;font-size:18px;color:var(--tx)}
 body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6px}body[data-contando] #lista .it:first-child{border-top-width:1px;border-radius:12px 12px 0 0}body[data-contando] #lista .it:last-child{border-radius:0 0 12px 12px}
+/* Janela estreita no computador: menu mais fino e nada cortado. */
+@media (max-width:999px) and (pointer:fine){
+body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
+#pc{padding:16px 14px 90px}#pc .caixa{overflow-x:auto}#pc .faixa{flex-wrap:wrap}
+#pc .colunas{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+#pc .passos{flex-wrap:wrap;gap:0 16px}#pc .linhaCad{flex-wrap:wrap}
+}
+/* Lista do Início: sem Data e Última conferência quando falta espaço; mais estreita ainda, sem Responsável e Itens. */
+@media (max-width:1199px) and (pointer:fine){
+#pc .doDia :is(th,td):is(:nth-child(4),:nth-child(7)){display:none}
+#pc .doDia table th,#pc .doDia table td{padding:10px 6px;font-size:13px}#pc .doDia .btn.fixo{width:112px}#pc .doDia td.acoes>*{margin-left:0}
+}
+@media (max-width:899px) and (pointer:fine){
+#pc .doDia :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
+#pc .doDia{padding:4px 6px}#pc .doDia .btn.fixo{width:92px;white-space:normal;line-height:1.15}#pc .doDia .pilula{white-space:normal}
+}
 </style>
 </head>
 <body>

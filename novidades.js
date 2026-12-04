@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [108, '04/12/2026', 'Colar lista de itens: item que já está em outro grupo pergunta se é para criar, e linha repetida não entra. Computador: janela estreita mantém a tela nova, sem cortar botões. Conferência sem permissão mostra o nome e o Sair. Ajuda do celular atualizada.'],
   [107, '04/12/2026', 'Aviso quando o saldo colado repete um item e quando um item novo já existe em outro grupo. Código repetido no saldo colado agora deixa escolher o item. Quem não tem permissão não vê mais Conferir, Ver e Informar saldo no Início. A Conferência sem entrada leva à tela de entrar e volta. No celular, saiu o botão “Importar e conferir” da contagem. Menu igual no Início e na Conferência.'],
   [106, '04/12/2026', 'Computador: ao gravar na planilha, se o Google não responder, o app confere se gravou e avisa, em vez de ficar em “Gravando…”. Os botões ficam travados durante a gravação e uma barra mostra a etapa (gravar, finalizar, pronto), também na planilha do Almoxarifado. Menos pedidos repetidos ao Google.'],
   [105, '04/12/2026', 'Computador: Início e Conferência mostram na hora o último resultado e atualizam em seguida. Enquanto atualiza, a Conferência não deixa alterar nada.'],
