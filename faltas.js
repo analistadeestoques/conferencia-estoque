@@ -1,0 +1,65 @@
+/* Planilha de faltas do mês: qual arquivo, qual linha e o que gravar (sem tela). */
+(function (root) {
+  'use strict';
+  const K = typeof module !== 'undefined' ? require('./comparar.js') : root.Comparar;
+  const limpo = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const exato = s => limpo(s).replace(/[^a-z0-9]/g, '');
+  /* Sem a medida (50mL, 55G) e sem as palavras que as planilhas costumam omitir. */
+  const curto = s => exato(limpo(s).replace(/\b\d+\s*(ml|g)\b/g, ' ').replace(/\b(de|xarope)\b/g, ' '));
+
+  const sufixo = empresa => ({ portalab: 'PORTAL_BEACH', portalbeach: 'PORTAL_BEACH', shangrila: 'SHANGRILA' })[exato(empresa)] || '';
+  const temPlanilha = (empresa, local) => !!sufixo(empresa) && ['bardapiscina', 'cozinha', 'recepcao'].includes(exato(local));
+
+  /* O mês vai do dia 29 do anterior ao dia 28: data 'AAAA-MM-DD'. */
+  function arquivo(empresa, data) {
+    let [a, m, d] = data.split('-').map(Number);
+    if (d >= 29 && ++m > 12) { m = 1; a++; }
+    return String(m).padStart(2, '0') + '.' + String(a % 100).padStart(2, '0') + '_FALTAS_PDVS_' + sufixo(empresa);
+  }
+
+  /* itens: linhas da conferência; linhas: [{l, nome, atual}] da planilha; pares: escolhas já feitas {nome no app: nome na planilha}. */
+  function casar(itens, linhas, pares) {
+    const gravar = [], semPar = [], fora = [], usadas = new Set(), pendentes = [];
+    for (const i of itens) {
+      const etapa = K.etapa(i);
+      if (etapa === 'recontagem' || !['ok', 'falta', 'sobra'].includes(i.tipo)) { fora.push(i.nome); continue; }
+      pendentes.push(i);
+    }
+    const passo = acha => {
+      for (let n = pendentes.length - 1; n >= 0; n--) {
+        const i = pendentes[n], alvo = acha(i);
+        if (!alvo || usadas.has(alvo.l)) continue;
+        usadas.add(alvo.l); pendentes.splice(n, 1);
+        gravar.push({ l: alvo.l, nome: alvo.nome, item: i.nome, valor: i.dif, atual: alvo.atual });
+      }
+    };
+    const unica = (lista, f) => { const x = lista.filter(f); return x.length === 1 ? x[0] : null; };
+    passo(i => (pares || {})[i.nome] && unica(linhas, r => r.nome === pares[i.nome]));
+    passo(i => unica(linhas, r => exato(r.nome) === exato(i.nome)));
+    /* Sem a medida só vale quando não há dúvida dos dois lados. */
+    passo(i => unica(itens, o => curto(o.nome) === curto(i.nome)) && unica(linhas, r => curto(r.nome) === curto(i.nome)));
+    for (const i of pendentes.reverse()) semPar.push({ item: i.nome, valor: i.dif });
+    gravar.sort((a, b) => a.l - b.l);
+    return { gravar, semPar, fora, livres: linhas.filter(r => !usadas.has(r.l)).map(r => r.nome),
+      trocados: gravar.filter(g => g.atual !== '' && Number(String(g.atual).replace(',', '.')) !== g.valor).length };
+  }
+
+  const idDoLink = t => { const m = String(t || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : ''; };
+  /* ---------- Almoxarifado: uma planilha nova por conferência ---------- */
+  const PASTAS = ['01_JANEIRO', '02_FEVEREIRO', '03_MARÇO', '04_ABRIL', '05_MAIO', '06_JUNHO', '07_JULHO', '08_AGOSTO', '09_SETEMBRO', '10_OUTUBRO', '11_NOVEMBRO', '12_DEZEMBRO'];
+  const ehAlmox = (empresa, local) => sufixo(empresa) === 'PORTAL_BEACH' && exato(local) === 'almoxarifado';
+  function almox(empresa, grupo, data) {
+    const [mes, ano] = arquivo(empresa, data).split('_')[0].split('.');
+    return { ano: 2000 + Number(ano), mes: PASTAS[Number(mes) - 1],
+      nome: data.slice(8) + '-' + data.slice(5, 7) + '_PORTAL_BEACH_' + (grupo === 'CEREAIS_DIVERSOS' ? 'CEREAIS_E_DIVERSOS' : grupo) };
+  }
+  /* Cód, Produto, Und, Conferência, OMIE, Falta, Sobra, Obs. */
+  function linhasAlmox(itens, textoMotivos) {
+    const n = v => (typeof v === 'number' ? v : '');
+    return itens.map(i => [i.cod, i.nome, i.un, n(i.fisico), n(i.saldo), i.tipo === 'falta' ? i.dif : '', i.tipo === 'sobra' ? i.dif : '',
+      [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
+  }
+
+  const api = { arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox };
+  if (typeof module !== 'undefined') module.exports = api; else root.Faltas = api;
+})(this);

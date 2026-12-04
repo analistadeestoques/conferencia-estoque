@@ -284,6 +284,11 @@
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const falta = K.ajustes(atual).length;
     if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Finalizar mesmo assim?')) return;
+    if (conf && window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha();
+    if (conf && window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
+    finalizar('');
+  };
+  async function finalizar(extra) {
     $('guardar').disabled = true;
     try {
       const resultado = K.historico(atual);
@@ -291,10 +296,120 @@
         conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length })).conferencias;
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
-        msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.');
+        msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.' + extra);
       } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.'); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
+  }
+
+  /* ---------- planilha de faltas do mês: só grava depois da confirmação ---------- */
+  const F = window.Faltas;
+  let plano = null, idManual = '';
+  const alvo = () => ({ arquivo: F.arquivo($('emp').value, conf.data), id: idManual, setor: conf.local, dia: Number(conf.data.slice(8)) });
+  const lista = (titulo, nomes) => { const p = el('p', 'nota', titulo + ' ' + nomes.join(', ') + '.'); return p; };
+  const qtd = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
+  /* Faltas e sobras, com a quantidade ao lado, para conferir antes de gravar. */
+  function mostrarDif(id, nota) {
+    const dif = atual.linhas.filter(i => (i.tipo === 'falta' || i.tipo === 'sobra') && K.etapa(i) !== 'recontagem');
+    $(id).replaceChildren(el('b', '', dif.length ? 'Itens com falta ou sobra' : 'Nenhum item com falta ou sobra.'), ...dif.map(i => {
+      const d = el('div', 'linha entre'), q = el('b', '', (i.tipo === 'falta' ? 'Falta ' : 'Sobra ') + C.sinal(i.dif));
+      d.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap';
+      q.style.cssText = 'white-space:nowrap;color:' + (i.tipo === 'falta' ? '#b00020' : '#1b6e3a');
+      d.append(el('span', '', i.nome + nota(i)), q);
+      return d;
+    }));
+  }
+  function mostrarPlano() {
+    const pares = ler(KEY + '-pares-faltas', {}), r = F.casar(atual.linhas, plano.linhas, pares), caixa = [];
+    plano.casado = r;
+    $('pNome').textContent = plano.nome;
+    const faltas = r.gravar.filter(g => g.valor < 0).length, sobras = r.gravar.filter(g => g.valor > 0).length;
+    $('pInfo').replaceChildren(el('div', '', 'Aba ' + plano.aba + ' · coluna do dia ' + alvo().dia),
+      el('div', '', Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + qtd(r.gravar.length, 'item', 'itens') + ' · ' + qtd(faltas, 'falta', 'faltas') + ' · ' + qtd(sobras, 'sobra', 'sobras')));
+    mostrarDif('pDif', i => (r.semPar.some(x => x.item === i.nome) ? ' (não encontrado na planilha)' : ''));
+    $('pAbrir').href = plano.url; $('pAbrir').hidden = false;
+    for (const x of r.semPar) {
+      const l = el('label', 'linha'), s = el('select');
+      s.append(el('option', '', 'Escolha a linha da planilha'), ...r.livres.map(n => el('option', '', n)));
+      s.onchange = () => { if (!s.selectedIndex) return; pares[x.item] = s.value; localStorage.setItem(KEY + '-pares-faltas', JSON.stringify(pares)); mostrarPlano(); };
+      l.append(el('span', '', x.item + ' (' + C.sinal(x.valor) + ') não encontrado:'), s); caixa.push(l);
+    }
+    if (r.fora.length) caixa.push(lista('Não serão gravados (sem contagem, sem saldo, conflito ou recontagem):', r.fora));
+    if (r.trocados) caixa.push(el('p', 'nota', r.trocados + ' item(ns) já têm outro número neste dia e serão substituídos.'));
+    $('pPend').replaceChildren(...caixa);
+    $('pOk').textContent = r.trocados ? 'Substituir e gravar' : 'Confirmar e gravar';
+    $('pOk').disabled = !r.gravar.length;
+  }
+  /* Aviso de virada: aparece na primeira gravação de um mês novo (neste computador). */
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function avisarVirada(nome) {
+    const antes = ler(KEY + '-faltas-ultima', {})[nome.split('_FALTAS_PDVS_')[1]];
+    $('pVirada').hidden = !!idManual || !antes || antes === nome;
+    if ($('pVirada').hidden) return;
+    const mes = Number(nome.slice(0, 2)), ano = 2000 + Number(nome.slice(3, 5));
+    const inicio = new Date(ano, mes - 2, 29), mesAntes = Number(antes.slice(0, 2));
+    $('pVirada').replaceChildren(el('b', '', '🔔 O mês virou'), el('div', '', 'A partir de ' + dataBR([inicio.getFullYear(), String(inicio.getMonth() + 1).padStart(2, '0'), String(inicio.getDate()).padStart(2, '0')].join('-')).slice(0, 5)
+      + ' você está preenchendo a planilha de ' + MESES[mes - 1] + '. A de ' + MESES[mesAntes - 1] + ' foi até 28/' + String(mesAntes).padStart(2, '0') + '.'));
+  }
+  async function procurar() {
+    plano = null;
+    const a = alvo();
+    $('pNome').textContent = a.arquivo; $('pInfo').textContent = ''; $('pDif').replaceChildren(); $('pPend').replaceChildren(); $('pAbrir').hidden = true;
+    $('pOk').disabled = true; $('pOk').textContent = 'Confirmar e gravar'; $('pMsg').textContent = 'Procurando a planilha…';
+    try {
+      const r = await chamar('planilhaFaltas', a);
+      if (r.problema) return ($('pMsg').textContent = r.problema);
+      plano = r; $('pMsg').textContent = '';
+      avisarVirada(a.arquivo);
+      mostrarPlano();
+    } catch (e) { $('pMsg').textContent = e.message; }
+  }
+  function abrirPlanilha() {
+    idManual = ''; $('pLink').value = ''; $('pLinkLinha').hidden = $('pVirada').hidden = true;
+    $('pTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
+    $('dPla').showModal(); procurar();
+  }
+  $('pTrocar').onclick = e => { e.preventDefault(); $('pLinkLinha').hidden = false; $('pLink').focus(); };
+  $('pUsar').onclick = () => {
+    const id = F.idDoLink($('pLink').value);
+    if (!id) return ($('pMsg').textContent = 'Esse não parece o link de uma planilha.');
+    idManual = id; procurar();
+  };
+  $('pCancelar').onclick = () => $('dPla').close();
+  $('pSem').onclick = () => { $('dPla').close(); finalizar(' Nada foi gravado na planilha.'); };
+  $('pOk').onclick = async () => {
+    const r = plano.casado, faltam = r.semPar.length;
+    if (faltam && !confirm(faltam + ' item(ns) não foram encontrados e ficarão sem gravar. Continuar?')) return;
+    $('pOk').disabled = true; $('pMsg').textContent = 'Gravando…';
+    try {
+      const a = alvo(), g = await chamar('gravarFaltas', Object.assign({}, a, { id: plano.id, itens: r.gravar.map(x => ({ l: x.l, nome: x.nome, valor: x.valor })) }));
+      const ultimas = ler(KEY + '-faltas-ultima', {});
+      if (!idManual) ultimas[a.arquivo.split('_FALTAS_PDVS_')[1]] = a.arquivo;
+      localStorage.setItem(KEY + '-faltas-ultima', JSON.stringify(ultimas));
+      $('dPla').close(); finalizar(' ' + g.gravados + ' item(ns) gravados em ' + plano.nome + '.');
+    } catch (e) { $('pMsg').textContent = e.message; $('pOk').disabled = false; }
+  };
+
+  /* ---------- Almoxarifado: gerar uma planilha nova ---------- */
+  function abrirAlmox() {
+    const a = F.almox($('emp').value, conf.grupo, conf.data);
+    $('aTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
+    $('aSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
+    $('aPasta').textContent = a.ano + '_ALMOXARIFADO / ' + a.mes;
+    $('aNome').textContent = a.nome;
+    $('aMsg').textContent = ''; $('aGerar').disabled = false;
+    mostrarDif('aDif', () => '');
+    $('dAlm').showModal();
+  }
+  $('aCancelar').onclick = () => $('dAlm').close();
+  $('aSo').onclick = () => { $('dAlm').close(); finalizar(''); };
+  $('aGerar').onclick = async () => {
+    $('aGerar').disabled = $('aSo').disabled = true; $('aMsg').textContent = 'Gerando a planilha…';
+    try {
+      const g = await chamar('gerarPlanilhaAlmox', Object.assign(F.almox($('emp').value, conf.grupo, conf.data), { linhas: F.linhasAlmox(atual.linhas, C.textoMotivos) }));
+      $('dAlm').close(); finalizar(' Planilha ' + g.nome + ' criada na pasta do Almoxarifado.');
+    } catch (e) { $('aMsg').textContent = e.message; $('aGerar').disabled = false; }
+    $('aSo').disabled = false;
   };
 
   /* ---------- encerrar a contagem sem concluir, dizendo o motivo ---------- */

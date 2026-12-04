@@ -149,6 +149,27 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
   </div>
 </div>
 </main>
+<dialog id="dPla" aria-labelledby="pTit" style="width:min(560px,94vw)">
+  <h3 id="pTit">Finalizar conferência</h3>
+  <div id="pVirada" role="status" hidden style="background:#fdf0d5;color:#6b4a00;border-radius:8px;padding:10px;margin-bottom:10px"></div>
+  <p class="nota">Os resultados vão para esta planilha:</p>
+  <div style="border:1px solid #ccc;border-radius:8px;padding:10px;overflow-wrap:anywhere"><b id="pNome"></b><div class="nota" id="pInfo"></div></div>
+  <div id="pDif" style="margin-top:10px;max-height:30vh;overflow:auto"></div>
+  <p><a id="pAbrir" target="_blank" rel="noopener">Abrir planilha</a> · <a href="#" id="pTrocar" role="button">Trocar planilha</a></p>
+  <div class="linha" id="pLinkLinha" hidden><input type="url" id="pLink" placeholder="Cole o link da planilha" aria-label="Link da planilha"><button type="button" id="pUsar">Usar</button></div>
+  <div id="pPend"></div>
+  <p class="nota" id="pMsg" role="alert"></p>
+  <div class="linha" style="justify-content:flex-end"><button type="button" id="pCancelar">Cancelar</button><button type="button" id="pSem">Finalizar sem gravar</button><button type="button" class="p" id="pOk">Confirmar e gravar</button></div>
+</dialog>
+<dialog id="dAlm" aria-labelledby="aTit" style="width:min(560px,94vw)">
+  <h3 id="aTit">Finalizar conferência</h3>
+  <p class="nota" id="aSub"></p>
+  <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;overflow-wrap:anywhere"><div class="nota">Pasta</div><div id="aPasta"></div><div class="nota">Nome da nova planilha</div><b id="aNome"></b></div>
+  <div id="aDif" style="margin-top:10px;max-height:30vh;overflow:auto"></div>
+  <p class="nota">A planilha leva todos os itens da conferência.</p>
+  <p class="nota" id="aMsg" role="alert"></p>
+  <div style="display:flex;flex-wrap:nowrap;gap:6px;margin-top:12px"><button type="button" id="aCancelar" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Cancelar</button><button type="button" id="aSo" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Só finalizar</button><button type="button" class="p" id="aGerar" style="flex:1.4;min-width:0;padding:8px 4px;white-space:nowrap">Gerar planilha</button></div>
+</dialog>
 <dialog id="dEnc" aria-labelledby="eTit">
   <h3 id="eTit">Encerrar contagem</h3>
   <p class="nota" id="eInfo">Encerra a conferência sem passar por Ajustar e Finalizar. Diga por que ela não foi concluída:</p>
@@ -161,6 +182,7 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 <script src="xlsx.js"></script>
 <script src="comparar.js"></script>
 <script src="conferencias.js"></script>
+<script src="faltas.js"></script>
 <script src="tratamento.js"></script>
 </body>
 </html>
