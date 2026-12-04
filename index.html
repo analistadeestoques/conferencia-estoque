@@ -374,7 +374,7 @@ body[data-pc] :is(header,#lista,#bImpConf){display:none!important}
 body[data-pc] #pc{display:block}
 body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 }
-#pc{display:none;max-width:1040px;margin:0 auto;padding:24px 32px 100px}
+#pc{display:none;padding:24px 32px 100px}
 #pc h1{font-size:24px;margin:0}
 #pc .topoPc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 #pc .topoPc h1{flex-basis:100%}
@@ -512,7 +512,7 @@ header{border-bottom:4px solid #b58a45}
 .menuPontos{position:fixed;z-index:20;min-width:160px;background:#fff;border:1px solid #c9d1da;border-radius:12px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.14)}
 .menuPontos button{display:block;width:100%;text-align:left;border:0;background:none;box-shadow:none;min-height:38px;padding:0 12px;font-size:14px;font-weight:500;color:#1b2330}.menuPontos button:hover{background:#f4f1ea}
 body[data-contando] :is(header,#bImpConf){display:none!important}
-#contaPc{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;max-width:1000px;margin:0 auto;padding:22px 12px 6px}#contaPc h1{margin:0;font-size:22px}#contaPc .sub{color:var(--mut);font-size:14px}
+#contaPc{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 12px 6px}body[data-contando] main,body[data-contando] .row{max-width:none}#contaPc h1{margin:0;font-size:22px}#contaPc .sub{color:var(--mut);font-size:14px}
 #contaPc .cpAcoes{display:flex;gap:8px}#contaPc .cpBt{min-height:44px;padding:0 18px;font-weight:700;white-space:nowrap}
 body[data-contando] #lista .it{grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) 70px 70px 85px}
 body[data-contando] #lista .titulo{display:block;white-space:normal;line-height:1.4;font-size:inherit!important}body[data-contando] #lista .titulo .cod{margin-right:.5em}body[data-contando] #lista .titulo .un{margin-left:.5em}
