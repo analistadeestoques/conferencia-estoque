@@ -58,11 +58,36 @@
     });
   }
 
-  /* Requisitar = soma das colunas preenchidas menos o contado. */
-  function requisitar(ideal, contado) {
+  /* Saldo colado dentro de uma requisição: só os itens dela entram, e o mesmo item em duas linhas soma.
+     escolhas[n] = id do item escolhido para a linha em dúvida, ou "pular". */
+  function saldoDaRequisicao(lidas, chaves, escolhas) {
+    const daqui = new Set(chaves), saldos = {};
+    const linhas = lidas.map((x, n) => {
+      x.n = n;
+      if (x.estado === 'confirmar' || x.estado === 'repetido') {
+        const c = escolhas[n];
+        if (!x.candidatos.some(y => daqui.has(K.chave(y.it)))) x.estado = 'fora';
+        else if (c === 'pular') x.estado = 'pulada';
+        else if (c !== undefined) {
+          const y = x.candidatos.find(k => String(k.it.id) === String(c));
+          if (y) Object.assign(x, { s: y.s, it: y.it, cod: y.it.cod || '', nome: y.it.nome, estado: 'pronto', manual: true });
+        }
+      }
+      if (x.estado === 'pronto') {
+        const k = K.chave(x.it);
+        if (!daqui.has(k)) x.estado = 'fora';
+        else { x.chave = k; saldos[k] = C.arred((saldos[k] || 0) + x.q); }
+      }
+      return x;
+    });
+    return { linhas, saldos };
+  }
+
+  /* Requisitar = soma das colunas preenchidas menos o saldo. */
+  function requisitar(ideal, saldo) {
     const v = (ideal || []).filter(n => typeof n === 'number');
-    if (!v.length || contado === null || contado === undefined) return null;
-    return Math.max(0, C.arred(v.reduce((a, b) => a + b, 0) - contado));
+    if (!v.length || saldo === null || saldo === undefined) return null;
+    return Math.max(0, C.arred(v.reduce((a, b) => a + b, 0) - saldo));
   }
 
   /* Último resultado visto neste navegador: Início e Conferência mostram na hora e atualizam por trás. */
@@ -91,6 +116,6 @@
     }
   }
 
-  const api = { daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
+  const api = { daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, saldoDaRequisicao, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);

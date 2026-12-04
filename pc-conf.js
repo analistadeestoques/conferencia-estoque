@@ -1,4 +1,4 @@
-/* Telas do computador ligadas às conferências: Início, Informar saldo e Requisição. */
+/* Telas do computador ligadas às conferências: Início, Informar saldo e Requisição (a aba e o cadastro dela). */
 (function () {
   'use strict';
   const A = window.App, C = window.Core, K = window.Comparar, Q = window.Conf, P = window.PC;
@@ -490,154 +490,13 @@
     if (t && t.trim()) { ev.preventDefault(); ci.texto = t; P.pintar(); }
   });
 
-  /* ---------- Requisição ---------- */
-  const req = { id: '', grupo: '', mostrar: 'todos' };
-  const ideais = { empresa: '', v: null, erro: '', pendentes: {}, estado: '' };
-  const extras = { chave: '', marcas: {}, pronto: false };
-  async function carregarIdeais() {
-    const empresa = nomeArq();
-    if (ideais.empresa === empresa) return;
-    Object.assign(ideais, { empresa, v: null, erro: '', pendentes: {}, estado: '' });
-    try { ideais.v = (await A.chamar('ideais', { auth: A.auth(), empresa })).ideais; }
-    catch (e) { ideais.erro = recusa(e); }
-    P.depois();
-  }
-  let gravando = Promise.resolve();
-  function gravarIdeais(avisar) {
-    const empresa = ideais.empresa;
-    gravando = gravando.then(async () => {
-      const itens = Object.assign({}, ideais.pendentes);
-      if (!Object.keys(itens).length) return;
-      avisar('Salvando…');
-      try {
-        await A.chamar('salvarIdeais', { auth: A.auth(), empresa, itens });
-        for (const k in itens) if (ideais.pendentes[k] === itens[k]) delete ideais.pendentes[k];
-        avisar('Ideal salvo.');
-      } catch (e) { avisar('O ideal NÃO foi salvo. ' + recusa(e)); }
-    });
-  }
-  /* A conferência de cada grupo: a do ID escolhido ou a última já enviada. */
-  const enviadas = local => daEmpresa().filter(c => c.local === local && (c.enviada || c.concluida)).sort((a, b) => b.id - a.id);
-  async function carregarContados(confs) {
-    const chave = confs.map(c => c.id).join(',') + '|' + (confs[0] || {}).empresa;
-    if (extras.chave === chave && Date.now() - extras.quando < 20000) return;
-    Object.assign(extras, { chave, quando: Date.now(), pronto: extras.chave === chave && extras.pronto });
-    try {
-      const marcas = {};
-      for (const c of confs) {
-        await contagensDe(c);
-        try { Object.assign(marcas, (await A.chamar('marcacoes', { auth: A.auth(), empresa: c.empresa, data: c.data })).marcas); } catch (e) { /* sem observações: segue */ }
-      }
-      Object.assign(extras, { marcas, pronto: true });
-    } catch (e) { dados.erro = recusa(e); }
-    P.depois();
-  }
-
-  /* Tela de antes: só enquanto o script do Google não tem as requisições. */
-  const telaAntiga = raiz => {
-    const e = A.emp(), local = A.loc();
-    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar';
-    const cab = cabecaAcao('Requisição', bCopiar, true), topo = filtros();
-    raiz.replaceChildren(cab, topo);
-    if (!A.servidor()) { topo.append(empresaFiltro()); return semServidor(raiz); }
-    carregar(); carregarIdeais();
-    const escolhida = daEmpresa().find(c => String(c.id) === req.id && c.local === local);
-    if (!escolhida) req.id = '';
-    const grupos = Q.gruposDoLocal(e, local);
-    if (escolhida) req.grupo = escolhida.grupo;
-    if (req.grupo && !grupos.includes(req.grupo)) req.grupo = '';
-    const verGrupos = req.grupo ? [req.grupo] : grupos;
-    const confs = escolhida ? [escolhida] : verGrupos.map(g => enviadas(local).find(c => c.grupo === g)).filter(Boolean);
-    topo.append(
-      filtro('ID', [['', 'Última de cada grupo'], ...daEmpresa().filter(c => c.enviada || c.concluida).sort((a, b) => b.id - a.id)
-        .map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo) + ' ' + curta(c.data)])], req.id, v => {
-        const c = daEmpresa().find(x => String(x.id) === v);
-        req.id = v; if (!v) req.grupo = '';
-        if (c && c.local !== local) A.irPara(e.id, c.local); else P.pintar();
-      }),
-      empresaFiltro(() => { req.id = ''; req.grupo = ''; dados.quando = 0; }),
-      filtro('Setor', C.locaisDe(e).map(x => [x, x]), local, v => { req.id = ''; req.grupo = ''; A.irPara(e.id, v); }),
-      filtro('Grupo', [['', 'Todos'], ...grupos.map(g => [g, Q.nomeGrupo(e, g)])], req.grupo, v => { req.grupo = v; req.id = ''; P.pintar(); }),
-      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }));
-    if (dados.erro || ideais.erro) raiz.append(el('p', 'nota', dados.erro || ideais.erro));
-    if (!dados.conferencias || !ideais.v) return raiz.append(el('p', 'nota', dados.erro || ideais.erro ? 'Nada para mostrar.' : 'Buscando…'));
-    if (confs.length) carregarContados(confs);
-
-    const contados = new Map();
-    for (const c of confs) {
-      const r = K.aplicarMarcas(Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c)), extras.marcas);
-      for (const l of r.linhas) if (l.fisico !== null && K.etapa(l) !== 'recontagem') contados.set(l.chave, l.fisico);
-    }
-    const linhas = verGrupos.flatMap(g => Q.itens(e, local, g)).map(x => {
-      const k = K.chave(x.it);
-      return { k, it: x.it, contado: contados.has(k) ? contados.get(k) : null };
-    }).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
-    const pedirDe = l => Q.requisitar(ideais.v[l.k], l.contado);
-    const aPedir = () => linhas.filter(l => pedirDe(l) > 0);
-
-    const resumo = el('strong'), salvo = el('span', 'nota');
-    salvo.setAttribute('role', 'status'); resumo.id = 'pcResumo';
-    const avisar = t => { salvo.textContent = t; };
-    const contar = () => {
-      const n = aPedir().length;
-      resumo.textContent = 'A requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
-      bCopiar.disabled = !n;
-    };
-    bCopiar.onclick = async () => {
-      const texto = aPedir().map(l => l.it.nome + '  ' + C.fmt(pedirDe(l))).join('\n');
-      try { await navigator.clipboard.writeText(texto); avisar('Lista copiada (' + aPedir().length + ').'); }
-      catch (x) { prompt('Copie a lista:', texto); }
-    };
-    const lote = el('div', 'lote plano');
-    lote.append(resumo, el('span', 'nota', confs.length ? 'Contagem: ' + confs.map(c => Q.idTxt(c.id)).join(', ') + (extras.pronto ? '' : ' (buscando…)') : 'Nenhuma conferência enviada neste setor.'), salvo);
-
-    const ver = linhas.filter(l => req.mostrar === 'todos' || pedirDe(l) > 0);
-    const t = el('table'), h1 = el('tr'), h2 = el('tr');
-    const th = (texto, cls, linhasTh, colunas) => { const c = el('th', cls || '', texto); if (linhasTh) c.rowSpan = linhasTh; if (colunas) c.colSpan = colunas; return c; };
-    h1.append(th('Cód.', '', 2), th('Produto', '', 2), th('Ideal', 'c grupoIdeal', 0, 3), th('Contado', 'n', 2), th('Requisitar', 'n', 2));
-    h2.append(th('Restaurante', 'n'), th('Bar da Piscina', 'n'), th('Bar Molhado', 'n'));
-    t.append(h1, h2);
-    for (const l of ver) {
-      const tr = el('tr');
-      celula(tr, l.it.cod); celula(tr, l.it.nome, 'semi');
-      const campos = ['Restaurante', 'Bar da Piscina', 'Bar Molhado'].map((ponto, i) => {
-        const c = el('input', 'ideal'), v = (ideais.v[l.k] || [])[i];
-        c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
-        c.disabled = !pode(); c.setAttribute('aria-label', 'Ideal ' + ponto + ': ' + l.it.nome);
-        celula(tr, c, 'n');
-        return c;
-      });
-      celula(tr, l.contado === null ? '—' : C.fmt(l.contado), 'n');
-      const pedirTd = celula(tr, '', 'n pedir');
-      const mostrarPedir = () => {
-        const q = pedirDe(l);
-        pedirTd.replaceChildren(...(q === null ? [] : [el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q))]));
-      };
-      campos.forEach(c => {
-        c.onchange = () => {
-          const novos = campos.map(x => { if (!x.value.trim()) return null; const n = C.numsContagem(x.value); return n ? C.arred(n.reduce((a, b) => a + b, 0)) : undefined; });
-          if (novos.includes(undefined)) { avisar('Digite só números no ideal.'); return; }
-          const vazio = novos.every(n => n === null);
-          if (vazio) delete ideais.v[l.k]; else ideais.v[l.k] = novos;
-          ideais.pendentes[l.k] = vazio ? null : novos;
-          mostrarPedir(); contar(); gravarIdeais(avisar);
-        };
-      });
-      mostrarPedir();
-      t.append(tr);
-    }
-    const caixa = el('div', 'caixa rolar');
-    raiz.append(lote);
-    caixa.append(ver.length ? t : el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha o ideal em “Todos os itens”.' : 'Nenhum item neste setor.'));
-    raiz.append(caixa);
-    contar();
-  };
-
-  /* ---------- Requisições personalizadas ---------- */
-  const rq = { lista: null, erro: '', quando: 0, quem: '', antigo: false, buscando: false, id: '', conf: '', pendentes: {} };
+  /* ---------- Requisição pré-definida ----------
+     As quantidades se montam em Cadastros › Requisição; na aba Requisição entra só o saldo colado,
+     que fica na memória desta tela: não é gravado nem muda o saldo das conferências. */
+  const rq = { lista: null, erro: '', quando: 0, quem: '', antigo: false, buscando: false, id: '', pendentes: {}, saldos: {}, colar: null, aviso: '' };
   const LEMBRA = 'conferencia-estoque-v1-requisicao';
   const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
-  const escolherReq = id => { rq.id = String(id); rq.conf = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
+  const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
   /* O que ainda não chegou ao Google continua na tela. */
   function receber(lista) {
     for (const r of lista) for (const [k, v] of Object.entries(rq.pendentes[r.id] || {})) { if (v) r.valores[k] = v; else delete r.valores[k]; }
@@ -646,6 +505,7 @@
   async function carregarReqs() {
     const quem = A.usuario() || '';
     if (rq.buscando || (rq.quem === quem && Date.now() - rq.quando < 20000)) return;
+    if (rq.quem && rq.quem !== quem) { rq.saldos = {}; rq.colar = null; }
     Object.assign(rq, { buscando: true, quem, quando: Date.now() });
     try { receber((await A.chamar('requisicoes', { auth: A.auth() })).requisicoes); rq.antigo = false; rq.erro = ''; }
     catch (e) { if (/desconhecid/i.test(e.message)) rq.antigo = true; else rq.erro = recusa(e); }
@@ -749,42 +609,51 @@
   }
   async function excluirReq(r) {
     if (!confirm('Excluir a requisição ' + rotuloReq(r) + '? As quantidades digitadas nela serão apagadas.')) return;
-    try { receber((await A.chamar('excluirRequisicao', { auth: A.auth(), id: r.id })).requisicoes); delete rq.pendentes[r.id]; rq.erro = ''; }
+    try { receber((await A.chamar('excluirRequisicao', { auth: A.auth(), id: r.id })).requisicoes); delete rq.pendentes[r.id]; delete rq.saldos[r.id]; rq.erro = ''; }
     catch (e) { rq.erro = recusa(e); }
     P.pintar();
   }
 
-  P.telas.req = raiz => {
-    if (A.servidor()) carregarReqs();
-    if (rq.antigo) {
-      telaAntiga(raiz);
-      raiz.append(el('p', 'nota', 'Para criar as suas próprias requisições, falta atualizar o script do Google.'));
-      return;
-    }
-    const bCopiar = botao('Copiar lista', null, 'botao p'); bCopiar.id = 'pcCopiar'; bCopiar.disabled = true;
-    const acoes = el('div', 'acoesPc'), bNova = botao('+ Nova requisição', () => janelaRequisicao(), 'btn');
-    bNova.id = 'pcNovaReq'; bNova.disabled = !rq.lista;
-    if (pode()) acoes.append(bNova);
-    acoes.append(bCopiar);
-    raiz.replaceChildren(cabecaAcao('Requisição', acoes, true));
-    if (!A.servidor()) return semServidor(raiz);
-    carregar();
-    if (rq.erro) raiz.append(el('p', 'nota', rq.erro));
-    if (!rq.lista) return raiz.append(el('p', 'nota', rq.erro ? 'Nada para mostrar.' : 'Buscando…'));
-    const todas = rq.lista.filter(empDe).sort((a, b) => rotuloReq(a).localeCompare(rotuloReq(b), 'pt-BR'));
-    if (!todas.length) return raiz.append(el('p', 'nota', 'Nenhuma requisição criada. Use “+ Nova requisição” para escolher a empresa, o setor e os grupos.'));
+  const doReq = () => (rq.lista || []).filter(empDe).sort((a, b) => rotuloReq(a).localeCompare(rotuloReq(b), 'pt-BR'));
+  function reqAtual(todas) {
     const achar = id => todas.find(x => String(x.id) === id);
     const r = achar(rq.id) || achar(lembrada()) || todas.find(x => x.empresa === nomeArq()) || todas[0];
     rq.id = String(r.id);
-    const e = empDe(r), local = r.local;
+    return r;
+  }
+  /* Os itens dos grupos da requisição, sem repetir o mesmo item. */
+  function itensDaReq(r) {
+    const e = empDe(r), m = new Map();
+    for (const g of r.grupos) for (const x of Q.itens(e, r.local, g)) if (!m.has(K.chave(x.it))) m.set(K.chave(x.it), x.it);
+    return [...m].map(([k, it]) => ({ k, it })).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
+  }
+  /* Quantidade ideal = soma das colunas preenchidas. */
+  const colunasDe = (r, k) => r.colunas.map(c => (r.valores[k] || {})[c.id]);
+  const idealDe = (r, k) => Q.requisitar(colunasDe(r, k), 0);
+  const traco = v => v === null || v === undefined ? '—' : C.fmt(v);
+  /* O que impede de mostrar a lista; null quando está tudo pronto. */
+  function semLista() {
+    if (!A.servidor()) return [el('p', 'nota', 'Este computador ainda não está conectado ao Google.'), botao('Conectar ao Google', () => $('mServ').click(), 'botao p')];
+    carregarReqs();
+    if (rq.antigo) return [el('p', 'nota', 'Para usar as requisições, falta atualizar o script do Google.')];
+    if (!rq.lista) return [el('p', 'nota', rq.erro || 'Buscando…')];
+    return null;
+  }
 
-    const doSetor = (dados.conferencias || []).filter(c => c.empresa === r.empresa && c.local === local && r.grupos.includes(c.grupo) && (c.enviada || c.concluida) && !(c.concluida && (c.encerrada || c.motivoEncerramento || c.motivo))).sort((a, b) => b.id - a.id);
-    const escolhida = doSetor.find(c => String(c.id) === rq.conf);
-    if (!escolhida) rq.conf = '';
-    const verGrupos = escolhida ? [escolhida.grupo] : r.grupos;
-    const confs = escolhida ? [escolhida] : verGrupos.map(g => doSetor.find(c => c.grupo === g)).filter(Boolean);
-
-    const topo = filtros();
+  /* Cadastros › Requisição: quanto cada lugar precisa ter. */
+  P.novaRequisicao = () => {
+    if (!pode() || !A.servidor()) return null;
+    carregarReqs();
+    return rq.lista ? () => janelaRequisicao() : null;
+  };
+  P.cadRequisicao = () => {
+    const falta = semLista();
+    if (falta) return falta;
+    const nos = rq.erro ? [el('p', 'nota', rq.erro)] : [];
+    const todas = doReq();
+    if (!todas.length) return [...nos, el('p', 'nota', 'Nenhuma requisição criada. Use “+ Novo cadastro › Nova requisição” para escolher a empresa, o setor e os grupos.')];
+    const r = reqAtual(todas);
+    const topo = el('div', 'topoPc linha');
     const sel = filtro('Requisição', todas.map(x => [String(x.id), rotuloReq(x)]), rq.id, v => { escolherReq(v); P.pintar(); });
     sel.classList.add('seletorReq');
     topo.append(sel);
@@ -793,60 +662,28 @@
       tres.setAttribute('aria-label', 'Opções da requisição'); tres.classList.add('tresReq');
       topo.append(tres);
     }
-    topo.append(
-      filtro('ID', [['', 'Última de cada grupo'], ...doSetor.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + Q.nomeGrupo(e, c.grupo) + ' ' + curta(c.data)])], rq.conf, v => { rq.conf = v; P.pintar(); }),
-      filtro('Mostrar', [['todos', 'Todos os itens'], ['req', 'Só a requisitar']], req.mostrar, v => { req.mostrar = v; P.pintar(); }));
-    raiz.append(topo);
-    if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
-    if (!dados.conferencias) return raiz.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
-    if (confs.length) carregarContados(confs);
-
-    const contados = new Map();
-    for (const c of confs) {
-      const res = K.aplicarMarcas(Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c)), extras.marcas);
-      for (const l of res.linhas) if (l.fisico !== null && K.etapa(l) !== 'recontagem') contados.set(l.chave, l.fisico);
-    }
-    const linhas = verGrupos.flatMap(g => Q.itens(e, local, g)).map(x => {
-      const k = K.chave(x.it);
-      return { k, it: x.it, contado: contados.has(k) ? contados.get(k) : null };
-    }).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
-    const pedirDe = l => Q.requisitar(r.colunas.map(c => (r.valores[l.k] || {})[c.id]), l.contado);
-    const aPedir = () => linhas.filter(l => pedirDe(l) > 0);
-
-    const resumo = el('strong'), salvo = el('span', 'nota');
-    salvo.setAttribute('role', 'status'); resumo.id = 'pcResumo';
+    const salvo = el('span', 'nota'); salvo.setAttribute('role', 'status'); salvo.id = 'pcSalvoReq';
     const avisar = t => { salvo.textContent = t; };
-    const contar = () => {
-      const n = aPedir().length;
-      resumo.textContent = 'A requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
-      bCopiar.disabled = !n;
-    };
-    bCopiar.onclick = async () => {
-      const texto = aPedir().map(l => l.it.nome + '  ' + C.fmt(pedirDe(l))).join('\n');
-      try { await navigator.clipboard.writeText(texto); avisar('Lista copiada (' + aPedir().length + ').'); }
-      catch (x) { prompt('Copie a lista:', texto); }
-    };
-    const lote = el('div', 'lote plano');
-    lote.append(resumo, el('span', 'nota', confs.length ? 'Contagem: ' + confs.map(c => Q.idTxt(c.id)).join(', ') + (extras.pronto ? '' : ' (buscando…)') : 'Nenhuma conferência enviada neste setor.'), salvo);
-    if (!r.colunas.length && pode()) lote.append(el('span', 'nota', 'Use o + da tabela para criar a primeira coluna.'));
+    const dica = el('div', 'lote plano');
+    dica.append(el('span', 'nota', r.colunas.length ? 'Quanto cada lugar precisa ter. Salva sozinho ao digitar.' : 'Use o + da tabela para criar a primeira coluna.'), salvo);
 
-    const ver = linhas.filter(l => req.mostrar === 'todos' || pedirDe(l) > 0);
+    const itens = itensDaReq(r), mais = pode() && r.colunas.length < 12;
     const t = el('table', 'tabReq'), h = el('tr');
-    h.append(el('th', '', 'Cód.'), el('th', '', 'Produto'));
+    h.append(el('th', '', 'Produto'));
     for (const c of r.colunas) {
       const th = el('th', 'n', c.nome);
       if (pode()) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
       h.append(th);
     }
-    if (pode() && r.colunas.length < 12) {
+    if (mais) {
       const th = el('th', 'c colMais'), b = botao('+', () => janelaColuna(r), 'maisCol');
       b.setAttribute('aria-label', 'Nova coluna'); th.append(b); h.append(th);
     }
-    h.append(el('th', 'n', 'Contado'), el('th', 'n', 'Requisitar'));
+    h.append(el('th', 'n', 'Total'));
     t.append(h);
-    for (const l of ver) {
+    for (const l of itens) {
       const tr = el('tr');
-      celula(tr, l.it.cod); celula(tr, l.it.nome, 'semi');
+      celula(tr, l.it.nome, 'semi');
       const campos = r.colunas.map(col => {
         const c = el('input', 'ideal'), v = (r.valores[l.k] || {})[col.id];
         c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
@@ -854,13 +691,8 @@
         celula(tr, c, 'n');
         return c;
       });
-      if (pode() && r.colunas.length < 12) celula(tr, '');
-      celula(tr, l.contado === null ? '—' : C.fmt(l.contado), 'n');
-      const pedirTd = celula(tr, '', 'n pedir');
-      const mostrarPedir = () => {
-        const q = pedirDe(l);
-        pedirTd.replaceChildren(...(q === null ? [] : [el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q))]));
-      };
+      if (mais) celula(tr, '');
+      const total = celula(tr, traco(idealDe(r, l.k)), 'n total');
       campos.forEach(c => {
         c.onchange = () => {
           const novos = {};
@@ -874,19 +706,155 @@
           /* A lista pode ter sido relida enquanto a tela estava aberta. */
           for (const alvo of new Set([r, rq.lista.find(x => x.id === r.id)])) if (alvo) { if (vazio) delete alvo.valores[l.k]; else alvo.valores[l.k] = novos; }
           (rq.pendentes[r.id] = rq.pendentes[r.id] || {})[l.k] = vazio ? null : novos;
-          mostrarPedir(); contar(); gravarQuantidades(r.id, avisar);
+          total.textContent = traco(idealDe(r, l.k)); gravarQuantidades(r.id, avisar);
         };
       });
-      mostrarPedir();
       t.append(tr);
     }
-    const tabelaCaixa = el('div', 'caixa rolar');
-    raiz.append(lote);
-    tabelaCaixa.append(t);
-    if (!ver.length) tabelaCaixa.append(el('p', 'nota', req.mostrar === 'req' ? 'Nada a requisitar. Preencha as quantidades em “Todos os itens”.' : 'Nenhum item nesses grupos.'));
-    raiz.append(tabelaCaixa);
-    contar();
+    const caixa = el('div', 'caixa rolar');
+    caixa.append(t);
+    if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
+    return [...nos, topo, dica, caixa];
   };
+
+  /* Aba Requisição › Informar saldo: mesma conferência de linhas do Início, sem gravar. */
+  const SIT_REQ = { pronto: '✓ Pronto', novo: 'Item novo', outro: 'É de outro setor', invalido: 'Sem quantidade', repetido: 'Código repetido', confirmar: 'Confirmar', fora: 'Fora desta requisição', pulada: 'Não usada' };
+  const horaAgora = () => new Date().toTimeString().slice(0, 5).replace(':', 'h');
+  const quandoSaldo = s => (s.dia === A.hoje() ? 'às ' : 'em ' + curta(s.dia) + ' às ') + s.hora;
+  function informarSaldo(raiz, r) {
+    const e = empDe(r), local = r.local, sis = C.sistemaDe(e.nome), col = rq.colar, itens = itensDaReq(r);
+    const bUsar = botao('Usar este saldo', null, 'btn p'); bUsar.id = 'pcUsar';
+    const cab = el('div', 'cabPc'), tit = el('div');
+    tit.append(botao('← Requisição', () => { rq.colar = null; P.pintar(); }, 'liga volta'), el('h1', '', 'Informar saldo · ' + local), el('div', 'sub', rotuloReq(r)));
+    const acoes = el('div', 'acoesPc'); acoes.append(bUsar);
+    cab.append(tit, acoes);
+    const faixa = el('div', 'faixa'), caixa = el('div', 'caixa rolar');
+    const topo = filtros(filtro('Mostrar', [['todos', 'Todas as linhas'], ['pronto', 'Só prontas'], ['fora', 'Só as que não entram']], col.mostrar, v => { col.mostrar = v; desenhar(); }));
+    const ler = () => Q.saldoDaRequisicao(Q.lerSaldo(e, local, col.texto), itens.map(x => x.k), col.escolhas);
+    function desenhar() {
+      if (!col.texto.trim()) {
+        const t = el('textarea'); t.id = 'pcColarReq'; t.placeholder = 'Copie as linhas no ' + sis + ' e cole aqui (Ctrl+V)'; t.setAttribute('aria-label', 'Linhas copiadas do ' + sis);
+        t.oninput = () => { if (t.value.trim()) { col.texto = t.value; col.escolhas = {}; desenhar(); } };
+        faixa.replaceChildren(t);
+        bUsar.disabled = true; topo.hidden = true;
+        return caixa.replaceChildren(el('p', 'nota', 'Nada colado ainda. Valem duas colunas (código e quantidade) ou as linhas copiadas do ' + sis + '.'));
+      }
+      topo.hidden = false;
+      const { linhas, saldos } = ler();
+      const prontas = linhas.filter(x => x.estado === 'pronto');
+      const duvidas = linhas.filter(x => x.estado === 'confirmar' || x.estado === 'repetido').length;
+      const faltam = itens.filter(x => saldos[x.k] === undefined);
+      const resumo = el('span');
+      resumo.append(el('strong', '', linhas.length + (linhas.length === 1 ? ' linha colada' : ' linhas coladas') + ' do ' + sis),
+        el('span', 'nota', ' · ' + prontas.length + (prontas.length === 1 ? ' pronta' : ' prontas') +
+          (faltam.length ? ' · ' + faltam.length + (faltam.length === 1 ? ' item da requisição não veio' : ' itens da requisição não vieram') : '') + ' · para trocar, aperte Ctrl+V'));
+      const somas = {};
+      for (const x of prontas) somas[x.chave] = (somas[x.chave] || 0) + 1;
+      const repetidos = Object.values(somas).filter(n => n > 1).length;
+      if (repetidos) resumo.append(el('strong', 'avisoSoma', ' · ' + repetidos + (repetidos === 1 ? ' item repetido: os saldos serão somados' : ' itens repetidos: os saldos serão somados')));
+      if (duvidas) resumo.append(el('strong', 'nota', ' · ' + duvidas + (duvidas === 1 ? ' linha para confirmar' : ' linhas para confirmar')));
+      faixa.replaceChildren(resumo, botao('Limpar', () => { col.texto = ''; col.escolhas = {}; desenhar(); }, 'btn peq'));
+      bUsar.disabled = !prontas.length || duvidas > 0;
+
+      /* Primeiro o que é da requisição; o resto do que foi colado vai para o fim. */
+      const resto = x => x.estado === 'fora' || x.estado === 'novo' || x.estado === 'outro';
+      const todas = [...linhas.filter(x => !resto(x)), ...faltam.map(x => ({ estado: 'naoVeio', chave: x.k, cod: x.it.cod || '', nome: x.it.nome, q: null })), ...linhas.filter(resto)];
+      const ver = todas.filter(x => col.mostrar === 'todos' || (col.mostrar === 'pronto') === (x.estado === 'pronto'));
+      caixa.replaceChildren(tabela(['Cód.', 'Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, 'Situação'], ver.map(x => {
+        const tr = el('tr');
+        celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi');
+        if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome) && C.norm(x.omie) !== C.norm(x.linha[0])) tdNome.append(el('div', 'nota', 'No ' + sis + ': ' + x.omie));
+        if (x.estado === 'pronto' && somas[x.chave] > 1) tdNome.append(el('div', 'avisoSoma', 'Repetido em ' + somas[x.chave] + ' linhas: vale a soma, ' + C.fmt(saldos[x.chave])));
+        celula(tr, x.chave ? traco(idealDe(r, x.chave)) : '', 'n');
+        celula(tr, x.q === null ? '—' : C.fmt(x.q), 'n');
+        const sit = celula(tr, '');
+        if (x.estado === 'confirmar' || x.estado === 'repetido') {
+          const s = el('select'); s.setAttribute('aria-label', 'Qual item é: ' + x.nome);
+          s.append(new Option('Escolha o item…', ''));
+          for (const y of x.candidatos) s.append(new Option(y.it.nome + (y.it.cod ? ' (' + y.it.cod + ')' : '') + ' · ' + y.s.nome, y.it.id));
+          s.append(new Option('Não usar esta linha', 'pular'));
+          s.onchange = () => { if (s.value) col.escolhas[x.n] = s.value; else delete col.escolhas[x.n]; desenhar(); };
+          sit.append(s);
+        } else {
+          sit.append(el('span', 'sit' + (x.estado === 'pronto' ? ' ok' : ' pilula falta'),
+            x.estado === 'naoVeio' ? 'Não veio' : x.estado === 'outro' ? 'É do setor ' + x.local : SIT_REQ[x.estado]));
+          if (x.manual || x.estado === 'pulada') sit.append(' ', botao('Mudar', () => { delete col.escolhas[x.n]; desenhar(); }, 'btn peq'));
+        }
+        return tr;
+      })));
+    }
+    bUsar.onclick = () => {
+      const { saldos } = ler();
+      if (!Object.keys(saldos).length) return;
+      rq.saldos[r.id] = { q: saldos, dia: A.hoje(), hora: horaAgora() };
+      rq.colar = null; P.pintar(); scrollTo(0, 0);
+    };
+    desenhar();
+    raiz.replaceChildren(cab, faixa, topo, caixa);
+  }
+
+  P.telas.req = raiz => {
+    const cab = cabecaAcao('Requisição', null, true);
+    const falta = semLista();
+    if (falta) return raiz.replaceChildren(cab, ...falta);
+    const todas = doReq();
+    if (!todas.length) {
+      raiz.replaceChildren(cab, el('p', 'nota', 'Nenhuma requisição criada. Monte a primeira em Cadastros › Requisição.'));
+      if (pode()) raiz.append(botao('Ir para Cadastros', () => P.verCadRequisicao(), 'btn p'));
+      return;
+    }
+    const r = reqAtual(todas);
+    if (rq.colar && rq.colar.id === r.id) return informarSaldo(raiz, r);
+    rq.colar = null;
+
+    const cartoes = el('div', 'cartoesReq');
+    for (const x of todas) {
+      const e = empDe(x), b = botao('', () => { escolherReq(x.id); P.pintar(); }, 'cartaoReq' + (x === r ? ' on' : ''));
+      b.setAttribute('aria-pressed', x === r ? 'true' : 'false');
+      b.append(el('strong', '', e.nome + ' · ' + x.local), el('small', '', x.grupos.map(g => Q.nomeGrupo(e, g)).join(', ')));
+      cartoes.append(b);
+    }
+
+    const itens = itensDaReq(r), saldo = rq.saldos[r.id];
+    const saldoDe = k => saldo && saldo.q[k] !== undefined ? saldo.q[k] : null;
+    const pedirDe = k => Q.requisitar(colunasDe(r, k), saldoDe(k));
+    const resumo = el('strong'), info = el('span', 'nota');
+    resumo.id = 'pcResumo';
+    const bSaldo = botao('Informar saldo', () => { rq.colar = { id: r.id, texto: '', mostrar: 'todos', escolhas: {} }; P.pintar(); scrollTo(0, 0); }, saldo ? 'btn' : 'btn p');
+    bSaldo.id = 'pcInformarReq'; bSaldo.disabled = !itens.length;
+    const esq = el('div', 'resumoReq');
+    if (saldo) {
+      const n = itens.filter(l => pedirDe(l.k) > 0).length, sem = itens.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
+      resumo.textContent = 'Requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
+      info.textContent = 'Saldo informado ' + quandoSaldo(saldo);
+      esq.append(resumo, info);
+      if (sem) esq.append(el('strong', 'semSaldo', sem + (sem === 1 ? ' item sem saldo' : ' itens sem saldo')));
+    } else {
+      info.textContent = itens.length + (itens.length === 1 ? ' item' : ' itens') + ' · saldo ainda não informado';
+      esq.append(info);
+    }
+    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(bSaldo); barra.append(esq, acoes);
+
+    const caixa = el('div', 'caixa rolar');
+    caixa.append(tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }], itens.map(l => {
+      const tr = el('tr'), q = pedirDe(l.k), s = saldoDe(l.k);
+      celula(tr, l.it.nome, 'semi'); celula(tr, traco(idealDe(r, l.k)), 'n total');
+      celula(tr, !saldo ? '—' : s === null ? el('span', 'semSaldo', 'sem saldo') : C.fmt(s), 'n');
+      celula(tr, !saldo ? '—' : q === null ? '' : el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q)), 'n pedir');
+      return tr;
+    })));
+    if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
+    else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));
+    raiz.replaceChildren(cab, ...(rq.erro ? [el('p', 'nota', rq.erro)] : []), cartoes, barra, caixa);
+  };
+  /* Quem clica em Requisição no menu volta para a lista, mesmo que estivesse colando saldo. */
+  document.querySelector('#lado button[data-secao="req"]').addEventListener('click', () => { rq.colar = null; }, true);
+  /* Ctrl+V fora de um campo também vale. */
+  addEventListener('paste', ev => {
+    if (!P.desk() || P.pagina() !== 'req' || !rq.colar || /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || document.querySelector('dialog[open]')) return;
+    const t = ev.clipboardData && ev.clipboardData.getData('text');
+    if (t && t.trim()) { ev.preventDefault(); rq.colar.texto = t; rq.colar.escolhas = {}; P.pintar(); }
+  });
 
   /* A tela Início se atualiza sozinha enquanto está aberta. */
   setInterval(() => {

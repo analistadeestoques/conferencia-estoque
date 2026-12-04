@@ -236,12 +236,18 @@
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
     const comAptos = ehMotel(e) && A.podeVerResultado();
     if (passoCad === 4 && !comAptos) passoCad = 3;
-    (comAptos ? PASSOS.concat('Apartamentos') : PASSOS).forEach((nome, i) => {
+    /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
+    const comReq = A.identificado() && A.pode('conferir');
+    if (passoCad === 'req' && !comReq) passoCad = 3;
+    const passos = PASSOS.map((nome, i) => [i, nome]);
+    if (comReq) passos.push(['req', 'Requisição']);
+    if (comAptos) passos.push([4, 'Apartamentos']);
+    for (const [i, nome] of passos) {
       const b = botao('', () => { passoCad = i; marcados.clear(); pintar(); }, 'passo' + (i === passoCad ? ' on' : ''));
       b.append(document.createTextNode(nome));
-      if (i === 4) b.classList.add('largo');
+      if (i === 4 || i === 'req') b.classList.add('largo');
       barra.append(b);
-    });
+    }
     const entradas = [];
     if (pode('mEmpresas')) entradas.push(['Nova empresa', '', () => novoCadastro('empresa')]);
     if (pode('mLocais')) entradas.push(['Novo setor', 'em ' + e.nome, () => novoCadastro('setor')]);
@@ -254,6 +260,8 @@
       const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
       it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
     });
+    const novaReq = window.PC.novaRequisicao && window.PC.novaRequisicao();
+    if (novaReq) entradas.push(['Nova requisição', '', () => { passoCad = 'req'; pintar(); novaReq(); }]);
     monta(entradas); monta(imp);
     if (entradas.length || imp.length) {
       const novo = botao('+ Novo cadastro', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn p novoCad');
@@ -263,6 +271,11 @@
 
     const filtroEmp = () => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), e.id, v => { grupo = ''; marcados.clear(); A.irPara(v, C.ALMOX); });
     const filtroSetor = () => filtro('Setor', C.locaisDe(e).map(x => [x, x]), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); });
+
+    if (passoCad === 'req') {
+      raiz.replaceChildren(titulo(), barra, ...(window.PC.cadRequisicao ? window.PC.cadRequisicao() : []));
+      return;
+    }
 
     if (passoCad === 4) {
       const motel = filtro('Empresa', A.empresas().filter(ehMotel).map(x => [x.id, x.nome]), e.id, v => { rasc = null; A.irPara(v, C.ALMOX); });
@@ -457,7 +470,8 @@
   };
   $('pcTrocar').onclick = () => A.sair();
 
-  window.PC = { ativo, pintar, ir, contarAqui, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
+  const verCadRequisicao = () => { passoCad = 'req'; ir('cad'); };
+  window.PC = { ativo, pintar, ir, contarAqui, verCadRequisicao, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
   pagina = ROTAS[location.hash] || 'inicio';
   pintar();
 })();

@@ -87,9 +87,10 @@ window.AJUDA = {
         'Os dois setores precisam ter contagem na data e saldo informado em Informar saldo.'
       ]],
       ['6. Requisição', [
-        'Clique em + Nova requisição e escolha a empresa, o setor e os grupos. Para trocar entre elas, use a lista no alto; os três pontinhos editam ou excluem.',
-        'Crie as colunas pelo + da tabela, com o nome que quiser (✎ renomeia ou exclui), e preencha as quantidades de cada item. Requisitar é a soma das colunas menos o contado.',
-        'A tela mostra o que precisa ser requisitado, e você copia a lista para usar onde for preciso.'
+        'Monte uma vez em Cadastros › Requisição: + Novo cadastro › Nova requisição (empresa, setor e grupos). Crie as colunas pelo +, com o nome que quiser, e preencha quanto cada lugar precisa ter. Os três pontinhos editam ou excluem.',
+        'Na aba Requisição, clique no botão da requisição: aparecem os itens e a quantidade ideal, que é a soma das colunas.',
+        'Clique em Informar saldo, cole as linhas do sistema (Ctrl+V), confira e clique em Usar este saldo. Requisitar é a quantidade ideal menos o saldo.',
+        'Esse saldo não é gravado nem altera o saldo das conferências: ao fechar ou recarregar o app, cole de novo.'
       ]],
       ['7. Configurações', [
         'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, enviar o link de conexão para um celular ou tablet novo, enviar a lista de itens e conectar ao Google.',
