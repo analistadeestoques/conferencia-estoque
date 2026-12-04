@@ -14,14 +14,27 @@
   const dados = { conferencias: null, contagens: {}, erro: '', quando: 0, quem: '' };
   let buscando = null;
   const recusa = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
+  const lerContagens = r => r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+  /* Hoje vale por 20 s; dia que já passou, 5 min (ainda pode chegar contagem atrasada de aparelho sem internet). */
+  const vencida = (k, d, forcar) => {
+    const g = dados.contagens[k];
+    if (!g || g.velha) return true;
+    const idade = Date.now() - g.quando;
+    return d === A.hoje() ? idade > 20000 : !!forcar && idade > 300000;
+  };
+  /* Conferências do mesmo dia aproveitam o mesmo pedido. */
+  const voando = {};
+  function buscarDia(empresa, d) {
+    const k = empresa + '|' + d;
+    if (!voando[k]) voando[k] = A.chamar('contagens', { auth: A.auth(), empresa, data: d })
+      .then(r => { dados.contagens[k] = { quando: Date.now(), l: lerContagens(r) }; })
+      .finally(() => { delete voando[k]; });
+    return voando[k];
+  }
   async function contagensDe(conf, forcar) {
     const lidas = [];
     await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
-      const k = conf.empresa + '|' + d, guardada = dados.contagens[k];
-      if (!guardada || guardada.velha || forcar || d === A.hoje() && Date.now() - guardada.quando > 20000) {
-        const r = await A.chamar('contagens', { auth: A.auth(), empresa: conf.empresa, data: d });
-        dados.contagens[k] = { quando: Date.now(), l: r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean) };
-      }
+      if (vencida(conf.empresa + '|' + d, d, forcar)) await buscarDia(conf.empresa, d);
     }));
     for (const d of Q.dias(conf.data, A.hoje())) lidas.push(...dados.contagens[conf.empresa + '|' + d].l);
     return lidas;
@@ -41,11 +54,16 @@
     dados.quem = quem; dados.quando = Date.now();
     buscando = (async () => {
       try {
-        const r = await A.chamar('conferencias', { auth: A.auth() });
+        const empresa = nomeArq(), auth = A.auth(), paraContar = c => c.empresa === empresa && c.enviada && !c.concluida;
+        /* Um pedido só traz o que o Google já tem pronto, pelas conferências vistas por último. */
+        const dias = [...new Set((dados.conferencias || []).filter(paraContar).flatMap(c => Q.dias(c.data, A.hoje())))]
+          .filter(d => vencida(empresa + '|' + d, d, forcar));
+        const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d }))]);
+        dias.forEach((d, i) => { if (prontos[i + 1]) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(prontos[i + 1]) }; });
+        const r = prontos[0] || await A.chamar('conferencias', { auth });
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
-        const empresa = nomeArq();
-        await Promise.all(r.conferencias.filter(c => c.empresa === empresa && c.enviada && !c.concluida).map(c => contagensDe(c, forcar)));
+        await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
         dados.antigo = false;
         const v = Q.lerVisto(A.usuario());
         v.conferencias = r.conferencias; Object.assign(v.contagens, dados.contagens);

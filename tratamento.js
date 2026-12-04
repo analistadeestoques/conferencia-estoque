@@ -39,10 +39,13 @@
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
   for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
 
-  async function chamar(acao, dados) {
+  /* Sem resposta no prazo, desiste: nenhuma tela fica esperando para sempre. */
+  async function chamar(acao, dados, prazo) {
+    const corta = new AbortController(), t = setTimeout(() => corta.abort(), prazo || 60000);
     let r;
-    try { r = await (await fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)) })).json(); }
-    catch (e) { throw new Error('Sem conexão com o Google. Tente de novo.'); }
+    try { r = await (await fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal })).json(); }
+    catch (e) { throw Object.assign(new Error('Sem conexão com o Google. Tente de novo.'), { semResposta: true }); }
+    finally { clearTimeout(t); }
     if (!r || !r.ok) throw new Error((r && r.erro) || 'O Google não respondeu como esperado.');
     return r;
   }
@@ -293,7 +296,8 @@
     if (conf && window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
     finalizar('');
   };
-  async function finalizar(extra) {
+  async function finalizar(extra, antesDePerguntar) {
+    let certo = false;
     $('guardar').disabled = true;
     try {
       const resultado = K.historico(atual);
@@ -302,10 +306,13 @@
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
         msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.' + extra);
+        certo = true;
+        if (antesDePerguntar) await antesDePerguntar();
         perguntarProxima(extra);
       } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.'); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
+    return certo;
   }
 
   /* Depois de finalizar: se há outra aberta na empresa, pergunta o que fazer, em vez de mudar sozinho. */
@@ -426,10 +433,11 @@
   }
   function abrirPlanilha() {
     idManual = ''; $('pLink').value = ''; $('pLinkLinha').hidden = $('pVirada').hidden = true;
+    semBarra('pMsg'); botoesDe('pOk').style.visibility = '';
     $('pTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
     $('dPla').showModal(); procurar();
   }
-  $('pTrocar').onclick = e => { e.preventDefault(); $('pLinkLinha').hidden = false; $('pLink').focus(); };
+  $('pTrocar').onclick = e => { e.preventDefault(); if (gravando) return; $('pLinkLinha').hidden = false; $('pLink').focus(); };
   $('pUsar').onclick = () => {
     const id = F.idDoLink($('pLink').value);
     if (!id) return ($('pMsg').textContent = 'Esse não parece o link de uma planilha.');
@@ -437,17 +445,78 @@
   };
   $('pCancelar').onclick = () => $('dPla').close();
   $('pSem').onclick = () => { $('dPla').close(); finalizar(' Nada foi gravado na planilha.'); };
+  /* Enquanto grava, nada na janela pode ser tocado nem fechado. */
+  let gravando = false;
+  function travar(sim) {
+    gravando = sim;
+    for (const id of ['pCancelar', 'pSem', 'pOk', 'pUsar']) $(id).disabled = sim;
+    $('pPend').inert = sim;
+  }
+  /* Barra de etapas dentro da janela, acima dos botões. Mostra em que etapa está (o Google não informa porcentagem). */
+  let relogio = 0;
+  function barra(msgId, nomes, atual, texto, aviso, desde) {
+    const m = $(msgId), id = msgId + 'Barra';
+    clearInterval(relogio);
+    let caixa = $(id);
+    if (!caixa) { caixa = el('div'); caixa.id = id; caixa.style.marginTop = '12px'; m.before(caixa); }
+    const trilho = el('div'); trilho.style.cssText = 'display:flex;gap:6px'; trilho.setAttribute('aria-hidden', 'true');
+    trilho.append(...nomes.map((n, i) => {
+      const e = el('div'), faixa = el('div'), nome = el('div', '', (i < atual ? '✔ ' : '') + n);
+      e.style.flex = '1';
+      faixa.style.cssText = 'height:6px;border-radius:3px;background:' + (i < atual ? '#1b6e3a' : i === atual ? (aviso ? '#b7791f' : '#172c4c') : '#d9dce1');
+      nome.style.cssText = 'font-size:12px;margin-top:4px;font-weight:' + (i === atual ? 700 : 400) + ';opacity:' + (i <= atual ? 1 : .5);
+      e.append(faixa, nome); return e;
+    }));
+    const linha = el('div'), fala = el('span', '', texto), tempo = el('span');
+    linha.style.cssText = 'font-size:14px;margin-top:8px'; fala.setAttribute('role', 'status'); linha.append(fala, tempo);
+    caixa.replaceChildren(trilho, linha);
+    m.textContent = '';
+    if (!desde) return;
+    const contar = () => { tempo.textContent = ' ' + Math.round((Date.now() - desde) / 1000) + ' s'; };
+    contar(); relogio = setInterval(contar, 1000);
+  }
+  function semBarra(msgId) { clearInterval(relogio); const c = $(msgId + 'Barra'); if (c) c.remove(); }
+  const botoesDe = id => $(id).parentElement;
+  /* Finaliza com a janela aberta; fecha sozinha depois de mostrar “Pronto”, antes de perguntar pela próxima. */
+  async function concluirNaJanela(janela, msgId, nomes, feito, extra, soltar) {
+    barra(msgId, nomes, 1, feito + ' Finalizando a conferência…');
+    const fechar = () => { soltar(); semBarra(msgId); $(janela).close(); };
+    const certo = await finalizar(extra, async () => {
+      barra(msgId, nomes, 3, 'Conferência ' + Q.idTxt(conf.id) + ' finalizada.' + extra);
+      botoesDe(janela === 'dPla' ? 'pOk' : 'aGerar').style.visibility = 'hidden';
+      await new Promise(r => setTimeout(r, 1800));
+      fechar();
+    });
+    if (!certo) { fechar(); msg(feito + ' Mas a conferência não foi finalizada: ' + $('msg').textContent + ' Finalize de novo.'); }
+  }
+  /* Esc não pode fechar a janela no meio. O foco sai do botão travado, por isso a escuta é na página. */
+  const preso = () => ($('dPla').open && gravando) || ($('dAlm').open && $('aCancelar').disabled);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && preso()) e.preventDefault(); }, true);
+  for (const id of ['dPla', 'dAlm']) $(id).addEventListener('cancel', e => { if (preso()) e.preventDefault(); });
   $('pOk').onclick = async () => {
     const r = plano.casado, faltam = r.semPar.length;
     if (faltam && !confirm(faltam + ' item(ns) não foram encontrados e ficarão sem gravar. Continuar?')) return;
-    $('pOk').disabled = true; $('pMsg').textContent = 'Gravando…';
-    try {
-      const a = alvo(), g = await chamar('gravarFaltas', Object.assign({}, a, { id: plano.id, itens: r.gravar.map(x => ({ l: x.l, nome: x.nome, valor: x.valor })) }));
-      const ultimas = ler(KEY + '-faltas-ultima', {});
-      if (!idManual) ultimas[a.arquivo.split('_FALTAS_PDVS_')[1]] = a.arquivo;
-      localStorage.setItem(KEY + '-faltas-ultima', JSON.stringify(ultimas));
-      $('dPla').close(); finalizar(' ' + g.gravados + ' item(ns) gravados em ' + plano.nome + '.');
-    } catch (e) { $('pMsg').textContent = e.message; $('pOk').disabled = false; }
+    const a = alvo(), id = plano.id, nome = plano.nome, itens = r.gravar.map(x => ({ l: x.l, nome: x.nome, valor: x.valor }));
+    const etapas = ['Gravar', 'Finalizar', 'Pronto'], desde = Date.now();
+    const parar = texto => { travar(false); semBarra('pMsg'); $('pMsg').textContent = texto; };
+    travar(true); barra('pMsg', etapas, 0, 'Gravando na planilha…', false, desde);
+    let gravados;
+    try { gravados = (await chamar('gravarFaltas', Object.assign({}, a, { id, itens }), 45000)).gravados; }
+    catch (e) {
+      if (!e.semResposta) return parar(e.message);
+      barra('pMsg', ['Conferir', 'Finalizar', 'Pronto'], 0, 'O Google não respondeu. Conferindo a planilha…', true, desde);
+      let linhas = null;
+      try { linhas = (await chamar('planilhaFaltas', Object.assign({}, a, { id }), 30000)).linhas || null; } catch (x) { /* segue sem saber */ }
+      if (!linhas || !F.gravou(linhas, itens)) {
+        return parar(linhas ? 'O Google não respondeu e os números ainda não estão na planilha. Toque em gravar de novo.'
+          : 'O Google não respondeu e não deu para conferir. Abra a planilha antes de continuar.');
+      }
+      gravados = itens.length;
+    }
+    const ultimas = ler(KEY + '-faltas-ultima', {});
+    if (!idManual) ultimas[a.arquivo.split('_FALTAS_PDVS_')[1]] = a.arquivo;
+    localStorage.setItem(KEY + '-faltas-ultima', JSON.stringify(ultimas));
+    await concluirNaJanela('dPla', 'pMsg', etapas, gravados + ' item(ns) gravados.', ' ' + gravados + ' item(ns) gravados em ' + nome + '.', () => travar(false));
   };
 
   /* ---------- Almoxarifado: gerar uma planilha nova ---------- */
@@ -457,19 +526,25 @@
     $('aSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
     $('aPasta').textContent = a.ano + '_ALMOXARIFADO / ' + a.mes;
     $('aNome').textContent = a.nome;
-    $('aMsg').textContent = ''; $('aGerar').disabled = false;
+    $('aMsg').textContent = ''; $('aGerar').disabled = $('aSo').disabled = $('aCancelar').disabled = false;
+    semBarra('aMsg'); botoesDe('aGerar').style.visibility = '';
     mostrarDif('aDif', () => '');
     $('dAlm').showModal();
   }
   $('aCancelar').onclick = () => $('dAlm').close();
   $('aSo').onclick = () => { $('dAlm').close(); finalizar(''); };
   $('aGerar').onclick = async () => {
-    $('aGerar').disabled = $('aSo').disabled = true; $('aMsg').textContent = 'Gerando a planilha…';
-    try {
-      const g = await chamar('gerarPlanilhaAlmox', Object.assign(F.almox($('emp').value, conf.grupo, conf.data), { linhas: F.linhasAlmox(atual.linhas, C.textoMotivos) }));
-      $('dAlm').close(); finalizar(' Planilha ' + g.nome + ' criada na pasta do Almoxarifado.');
-    } catch (e) { $('aMsg').textContent = e.message; $('aGerar').disabled = false; }
-    $('aSo').disabled = false;
+    const etapas = ['Gerar', 'Finalizar', 'Pronto'];
+    const soltar = () => { $('aSo').disabled = $('aCancelar').disabled = false; };
+    $('aGerar').disabled = $('aSo').disabled = $('aCancelar').disabled = true;
+    barra('aMsg', etapas, 0, 'Gerando a planilha…', false, Date.now());
+    let g;
+    try { g = await chamar('gerarPlanilhaAlmox', Object.assign(F.almox($('emp').value, conf.grupo, conf.data), { linhas: F.linhasAlmox(atual.linhas, C.textoMotivos) }), 90000); }
+    catch (e) {
+      semBarra('aMsg'); soltar(); $('aGerar').disabled = false;
+      return ($('aMsg').textContent = e.semResposta ? 'O Google não respondeu. Veja na pasta se a planilha foi criada antes de gerar de novo.' : e.message);
+    }
+    await concluirNaJanela('dAlm', 'aMsg', etapas, 'Planilha criada.', ' Planilha ' + g.nome + ' criada na pasta do Almoxarifado.', soltar);
   };
 
   /* ---------- encerrar a contagem sem concluir, dizendo o motivo ---------- */
@@ -612,12 +687,18 @@
       }
     }
     try {
+      /* Um pedido só traz o que o Google já tem pronto; o resto é buscado como antes. */
+      const pedidos = [...dias.map(d => ({ acao: 'contagens', auth, empresa: emp, data: d })),
+        { acao: 'lista', auth, versao: ler(KEY + '-lista', {}).versao || '' }, { acao: 'marcacoes', auth, empresa: emp, data }];
+      const prontos = await Q.daMemoria((acao, d) => chamar(acao, d, 10000), pedidos);
+      if (v !== vez) return;
+      const consultar = (i, pedir2) => prontos[i] ? Promise.resolve(prontos[i]) : pedir2();
       /* As consultas saem juntas: cada ida ao Google demora, e em fila os tempos se somavam. */
       const porDia = {};
       const pContagens = (async () => {
         const todas = [];
         for (let i = 0; i < dias.length; i += 6) { /* no máximo 6 dias de uma vez */
-          const rs = await Promise.all(dias.slice(i, i + 6).map(d => chamar('contagens', { empresa: emp, data: d })));
+          const rs = await Promise.all(dias.slice(i, i + 6).map((d, n) => consultar(i + n, () => chamar('contagens', { empresa: emp, data: d }))));
           rs.forEach((r, n) => {
             const l = r.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
             porDia[emp + '|' + dias[i + n]] = { quando: Date.now(), l };
@@ -626,8 +707,8 @@
         }
         return todas;
       })();
-      const pLista = chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' });
-      const pMarcas = pedir('marcacoes', { data }).catch(() => null);
+      const pLista = consultar(dias.length, () => chamar('lista', { versao: pedidos[dias.length].versao }));
+      const pMarcas = consultar(dias.length + 1, () => chamar('marcacoes', { empresa: emp, data })).catch(() => null);
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
       if (v !== vez) return;

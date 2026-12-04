@@ -46,6 +46,10 @@
       trocados: gravar.filter(g => g.atual !== '' && Number(String(g.atual).replace(',', '.')) !== g.valor).length };
   }
 
+  /* A gravação ficou sem resposta: a planilha já tem todos os números enviados? */
+  const gravou = (linhas, itens) => itens.every(x => linhas.some(r => r.l === x.l && r.nome === x.nome &&
+    String(r.atual).trim() !== '' && Number(String(r.atual).replace(',', '.')) === x.valor));
+
   const idDoLink = t => { const m = String(t || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : ''; };
   /* ---------- Almoxarifado: uma planilha nova por conferência ---------- */
   const PASTAS = ['01_JANEIRO', '02_FEVEREIRO', '03_MARÇO', '04_ABRIL', '05_MAIO', '06_JUNHO', '07_JULHO', '08_AGOSTO', '09_SETEMBRO', '10_OUTUBRO', '11_NOVEMBRO', '12_DEZEMBRO'];
@@ -62,6 +66,6 @@
       [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
   }
 
-  const api = { arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar };
+  const api = { gravou, arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar };
   if (typeof module !== 'undefined') module.exports = api; else root.Faltas = api;
 })(this);

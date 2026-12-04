@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [106, '04/12/2026', 'Computador: ao gravar na planilha, se o Google não responder, o app confere se gravou e avisa, em vez de ficar em “Gravando…”. Os botões ficam travados durante a gravação e uma barra mostra a etapa (gravar, finalizar, pronto), também na planilha do Almoxarifado. Menos pedidos repetidos ao Google.'],
   [105, '04/12/2026', 'Computador: Início e Conferência mostram na hora o último resultado e atualizam em seguida. Enquanto atualiza, a Conferência não deixa alterar nada.'],
   [104, '04/12/2026', 'Computador: no rodapé do menu, em todas as telas, botão Sair e o número da versão. Sair pede login e senha para voltar.'],
   [103, '04/12/2026', 'Depois de finalizar, se houver outra conferência aberta na empresa, o app pergunta se você quer conferir, ajustar ou finalizar.'],

@@ -76,6 +76,21 @@
     try { root.localStorage.setItem(VISTO, JSON.stringify(v)); } catch (e) { /* sem espaço: segue sem memória */ }
   }
 
-  const api = { lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
+  /* Memória rápida do script: um pedido só devolve o que o Google já tem pronto (null no que falta).
+     Com o script antigo, não pergunta de novo nesta sessão. Nunca derruba a consulta. */
+  const SEM_MEMORIA = 'conferencia-estoque-sem-memoria';
+  async function daMemoria(chamar, pedidos) {
+    const nada = pedidos.map(() => null);
+    try { if (root.sessionStorage.getItem(SEM_MEMORIA)) return nada; } catch (e) { /* sem sessão */ }
+    try {
+      const r = await chamar('memoria', { pedidos }, undefined);
+      return nada.map((x, i) => (r.respostas || [])[i] || null);
+    } catch (e) {
+      if (/desconhecid/i.test(e.message)) try { root.sessionStorage.setItem(SEM_MEMORIA, '1'); } catch (x) { /* sem sessão */ }
+      return nada;
+    }
+  }
+
+  const api = { daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);
