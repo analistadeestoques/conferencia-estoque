@@ -27,16 +27,16 @@
       if (etapa === 'recontagem' || !['ok', 'falta', 'sobra'].includes(i.tipo)) { fora.push(i.nome); continue; }
       pendentes.push(i);
     }
-    const passo = acha => {
+    const passo = (acha, escolha) => {
       for (let n = pendentes.length - 1; n >= 0; n--) {
         const i = pendentes[n], alvo = acha(i);
         if (!alvo || usadas.has(alvo.l)) continue;
         usadas.add(alvo.l); pendentes.splice(n, 1);
-        gravar.push({ l: alvo.l, nome: alvo.nome, item: i.nome, valor: i.dif, atual: alvo.atual });
+        gravar.push({ l: alvo.l, nome: alvo.nome, item: i.nome, valor: i.dif, atual: alvo.atual, escolha: !!escolha });
       }
     };
     const unica = (lista, f) => { const x = lista.filter(f); return x.length === 1 ? x[0] : null; };
-    passo(i => (pares || {})[i.nome] && unica(linhas, r => r.nome === pares[i.nome]));
+    passo(i => (pares || {})[i.nome] && unica(linhas, r => r.nome === pares[i.nome]), true);
     passo(i => unica(linhas, r => exato(r.nome) === exato(i.nome)));
     /* Sem a medida só vale quando não há dúvida dos dois lados. */
     passo(i => unica(itens, o => curto(o.nome) === curto(i.nome)) && unica(linhas, r => curto(r.nome) === curto(i.nome)));

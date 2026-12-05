@@ -74,6 +74,7 @@ window.AJUDA = {
         'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho. O motivo e a observação de cada item vêm do aplicativo de contagem; aqui você só consulta (passe o mouse no ⓘ).',
         'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA. Nos motéis o ajuste é manual, direto no Sismotel; marque “Feito” em cada item lançado.',
         'Finalizar: só é possível depois que todas as recontagens pedidas voltarem.',
+        'Finalizar sem escolher o número (Sem ID): o app reconhece as contagens do dia; marque as que quer finalizar. Para corrigir uma linha da planilha escolhida antes, abra “Linhas que você escolheu” e toque em Trocar.',
         'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Finalizar. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],

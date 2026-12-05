@@ -59,7 +59,7 @@
 
   /* tratamento.html?setores=1: tela Comparar setores (sem ID, usa as contagens da data). */
   const modoSetores = new URLSearchParams(location.search).has('setores');
-  let base = null, atual = null, marcas = {}, pedido = null, comMarcas = true, aberto = '', vez = 0;
+  let base = null, atual = null, lidas = [], marcas = {}, pedido = null, comMarcas = true, aberto = '', vez = 0;
   const selecionados = new Set();
   const empresa = () => estado.empresas.find(e => e.nome === $('emp').value);
   const pasta = () => C.nomeArq($('emp').value);
@@ -290,7 +290,7 @@
     if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só pode ser finalizada quando a recontagem voltar. Depois toque em Atualizar.');
     $('fAviso').textContent = avisos.join(' ');
     $('fNota').textContent = conf ? 'Finalizar encerra a conferência ' + Q.idTxt(conf.id) + ' e guarda no histórico as faltas e sobras dela.' + (conf.concluida ? ' Ela já foi finalizada: finalizar de novo substitui.' : '')
-      : 'Finalizar guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Finalizar de novo substitui.';
+      : 'Finalizar reconhece as contagens desta data. Nos PDVs, grava na planilha de faltas depois da sua confirmação e encerra as conferências.';
     $('guardar').disabled = !!n('recontagem');
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : '') + '.xlsx', K.planilha($('emp').value, atual));
@@ -299,10 +299,36 @@
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const falta = K.ajustes(atual).length;
     if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Finalizar mesmo assim?')) return;
-    if (conf && window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha();
-    if (conf && window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
+    if (!conf) return reconhecer();
+    if (window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha([{ c: conf, linhas: atual.linhas, marcada: true }]);
+    if (window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
     finalizar('');
   };
+  /* Sem ID: descobre de quais conferências abertas são as contagens da tela. */
+  async function reconhecer() {
+    const v = vez, data = atual.data;
+    $('guardar').disabled = true; msg('Reconhecendo as contagens…');
+    let novas;
+    try { novas = (await chamar('conferencias', {}, 30000)).conferencias; }
+    catch (e) { $('guardar').disabled = false; return msg(e.message + ' Nada foi finalizado.'); }
+    $('guardar').disabled = false;
+    if (v !== vez || !atual) return;
+    msg('');
+    conferencias = novas; listarIds();
+    const achadas = doId().filter(c => !finalizada(c) && c.data === data && Q.daConferencia(c, lidas).length)
+      .map(c => ({ c, linhas: K.aplicarMarcas(Q.resultado(empresa(), c, lidas, pedido), marcas).linhas })).filter(x => x.linhas.length);
+    if (!achadas.length) return finalizar(' Nada foi gravado na planilha.');
+    /* Duas contagens do mesmo grupo no mesmo setor: só a mais nova vem marcada (a lista já vem da mais nova). */
+    const vistos = new Set();
+    const lote = achadas.filter(x => F.temPlanilha($('emp').value, x.c.local)).map(x => {
+      const k = x.c.local + '|' + x.c.grupo, marcada = !vistos.has(k) && !x.linhas.some(l => K.etapa(l) === 'recontagem');
+      vistos.add(k);
+      return Object.assign(x, { marcada });
+    });
+    const fora = achadas.filter(x => !F.temPlanilha($('emp').value, x.c.local)).map(x => Q.idTxt(x.c.id) + ' ' + x.c.local);
+    if (!lote.length) return msg('Para finalizar, escolha o número na lista do alto: ' + fora.join(', ') + '.');
+    abrirPlanilha(lote, fora);
+  }
   async function finalizar(extra, antesDePerguntar) {
     let certo = false;
     $('guardar').disabled = true;
@@ -316,18 +342,18 @@
         certo = true;
         if (antesDePerguntar) await antesDePerguntar();
         perguntarProxima(extra);
-      } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.'); }
+      } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.' + extra); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
     return certo;
   }
 
   /* Depois de finalizar: se há outra aberta na empresa, pergunta o que fazer, em vez de mudar sozinho. */
-  function perguntarProxima(extra) {
+  function perguntarProxima(extra, titulo) {
     const abertas = doId().filter(c => !finalizada(c));
     if (!abertas.length) return;
-    $('xTit').textContent = '✔ Conferência ' + Q.idTxt(conf.id) + ' finalizada';
-    $('xExtra').textContent = extra.trim();
+    $('xTit').textContent = titulo ? '✔ Conferências finalizadas' : '✔ Conferência ' + Q.idTxt(conf.id) + ' finalizada';
+    $('xExtra').textContent = (titulo || extra).trim();
     $('xLista').replaceChildren(...abertas.map(c => {
       const caixa = el('div'), nome = Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' · ' + dataBR(c.data).slice(0, 5);
       caixa.className = 'prox';
@@ -351,13 +377,15 @@
 
   /* ---------- planilha de faltas do mês: só grava depois da confirmação ---------- */
   const F = window.Faltas;
-  let plano = null, idManual = '';
-  const alvo = () => ({ arquivo: F.arquivo($('emp').value, conf.data), id: idManual, setor: conf.local, dia: Number(conf.data.slice(8)) });
+  /* lote: conferências na janela [{ c, linhas, marcada }]. planos: a aba de cada setor delas. */
+  let planos = null, lote = [], deFora = [], semId = false, idManual = '', busca = 0;
+  const alvo = c => ({ arquivo: F.arquivo($('emp').value, c.data), id: idManual, setor: c.local, dia: Number(c.data.slice(8)) });
+  const marcadas = () => lote.filter(x => x.marcada);
   const lista = (titulo, nomes) => { const p = el('p', 'nota', titulo + ' ' + nomes.join(', ') + '.'); return p; };
   const qtd = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
   /* Faltas e sobras, com a quantidade ao lado, para conferir antes de gravar. */
-  function mostrarDif(id, nota) {
-    const dif = atual.linhas.filter(i => (i.tipo === 'falta' || i.tipo === 'sobra') && K.etapa(i) !== 'recontagem');
+  function mostrarDif(id, nota, linhas) {
+    const dif = (linhas || atual.linhas).filter(i => (i.tipo === 'falta' || i.tipo === 'sobra') && K.etapa(i) !== 'recontagem');
     $(id).replaceChildren(el('b', '', dif.length ? 'Itens com falta ou sobra' : 'Nenhum item com falta ou sobra.'), ...dif.map(i => {
       const d = el('div', 'linha entre'), q = el('b', '', (i.tipo === 'falta' ? 'Falta ' : 'Sobra ') + C.sinal(i.dif));
       d.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap';
@@ -366,16 +394,58 @@
       return d;
     }));
   }
+  /* Sem ID: as contagens reconhecidas, para marcar quais finalizar. */
+  function mostrarLote() {
+    $('pLote').replaceChildren();
+    if (!semId) return;
+    $('pLote').append(el('b', '', 'Contagens reconhecidas'), ...lote.map(x => {
+      const l = el('label'), cx = el('input'), texto = el('span'), n = t => x.linhas.filter(i => i.tipo === t && K.etapa(i) !== 'recontagem').length;
+      const itens = x.linhas.filter(i => ['ok', 'falta', 'sobra'].includes(i.tipo) && K.etapa(i) !== 'recontagem').length;
+      const rec = x.linhas.some(i => K.etapa(i) === 'recontagem'), varios = new Set(lote.map(y => y.c.local)).size > 1;
+      l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)';
+      cx.type = 'checkbox'; cx.checked = x.marcada; cx.disabled = rec || gravando;
+      cx.onchange = () => { x.marcada = cx.checked; mostrarPlano(); };
+      texto.append(el('div', '', Q.idTxt(x.c.id) + ' ' + Q.nomeGrupo(empresa(), x.c.grupo) + (varios ? ' · ' + x.c.local : '')),
+        el('div', 'nota', rec ? 'Em recontagem: ainda não pode finalizar' : qtd(itens, 'item', 'itens') + ' · ' + qtd(n('falta'), 'falta', 'faltas') + ' · ' + qtd(n('sobra'), 'sobra', 'sobras')));
+      l.append(cx, texto);
+      return l;
+    }));
+    if (deFora.length) $('pLote').append(el('p', 'nota', 'Sem planilha de faltas, finalize pelo número: ' + deFora.join(', ') + '.'));
+  }
   function mostrarPlano() {
-    const pares = ler(KEY + '-pares-faltas', {}), r = F.casar(atual.linhas, plano.linhas, pares), caixa = [];
-    plano.casado = r;
-    $('pNome').textContent = plano.nome;
-    const faltas = r.gravar.filter(g => g.valor < 0).length, sobras = r.gravar.filter(g => g.valor > 0).length;
-    $('pInfo').replaceChildren(el('div', '', 'Aba ' + plano.aba + ' · coluna do dia ' + alvo().dia),
-      el('div', '', Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + qtd(r.gravar.length, 'item', 'itens') + ' · ' + qtd(faltas, 'falta', 'faltas') + ' · ' + qtd(sobras, 'sobra', 'sobras')));
-    mostrarDif('pDif', i => (r.semPar.some(x => x.item === i.nome) ? ' (não encontrado na planilha)' : ''));
-    $('pAbrir').href = plano.url; $('pAbrir').hidden = false;
-    for (const x of r.semPar) {
+    mostrarLote();
+    $('pSem').disabled = !marcadas().length;
+    if (!planos) return;
+    const pares = ler(KEY + '-pares-faltas', {}), caixa = [];
+    for (const p of planos) {
+      p.linhasApp = marcadas().filter(x => x.c.local === p.setor).flatMap(x => x.linhas);
+      p.casado = F.casar(p.linhasApp, p.linhas, pares);
+    }
+    const emUso = planos.filter(p => p.linhasApp.length), juntar = k => emUso.flatMap(p => p.casado[k]);
+    const gravar = juntar('gravar'), semPar = emUso.flatMap(p => p.casado.semPar.map(x => Object.assign({ livres: p.casado.livres }, x)));
+    const fora = juntar('fora'), trocados = emUso.reduce((s, p) => s + p.casado.trocados, 0);
+    $('pNome').textContent = planos[0].nome;
+    const faltas = gravar.filter(g => g.valor < 0).length, sobras = gravar.filter(g => g.valor > 0).length;
+    $('pInfo').replaceChildren(...(emUso.length ? emUso : planos).map(p => el('div', '', 'Aba ' + p.aba + ' · coluna do dia ' + p.dia)));
+    if (!semId) $('pInfo').append(el('div', '', Q.nomeGrupo(empresa(), lote[0].c.grupo) + ' · ' + qtd(gravar.length, 'item', 'itens') + ' · ' + qtd(faltas, 'falta', 'faltas') + ' · ' + qtd(sobras, 'sobra', 'sobras')));
+    mostrarDif('pDif', i => (semPar.some(x => x.item === i.nome) ? ' (não encontrado na planilha)' : ''), marcadas().flatMap(x => x.linhas));
+    $('pAbrir').href = planos[0].url; $('pAbrir').hidden = false;
+    /* Linhas que a pessoa escolheu antes: dá para desfazer e escolher outra. */
+    const escolhidas = gravar.filter(g => g.escolha);
+    if (escolhidas.length) {
+      const d = el('details'), s = el('summary', '', 'Linhas que você escolheu (' + escolhidas.length + ')');
+      s.style.cursor = 'pointer'; d.style.marginBottom = '12px'; d.open = abertas;
+      d.ontoggle = () => { abertas = d.open; };
+      d.append(s, ...escolhidas.map(g => {
+        const l = el('div', 'linha entre'), b = botao('Trocar', () => { delete pares[g.item]; localStorage.setItem(KEY + '-pares-faltas', JSON.stringify(pares)); mostrarPlano(); });
+        l.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap';
+        b.setAttribute('aria-label', 'Trocar a linha de ' + g.item);
+        l.append(el('span', '', g.item + ' → ' + g.nome), b);
+        return l;
+      }));
+      caixa.push(d);
+    }
+    for (const x of semPar) {
       const l = el('div'), abre = el('button'), painel = el('div'), topo = el('div'), busca = el('input'), nomesEl = el('div');
       const esc = (e, css) => { e.style.cssText = css; return e; };
       abre.type = 'button'; abre.className = 'escolhe'; abre.setAttribute('aria-expanded', 'false'); abre.setAttribute('aria-label', 'Escolha a linha da planilha para ' + x.item);
@@ -388,7 +458,7 @@
       esc(nomesEl, 'max-height:220px;overflow:auto');
       const escolher = n => { pares[x.item] = n; localStorage.setItem(KEY + '-pares-faltas', JSON.stringify(pares)); mostrarPlano(); };
       const encher = () => {
-        const nomes = F.filtrar(r.livres, busca.value);
+        const nomes = F.filtrar(x.livres, busca.value);
         nomesEl.replaceChildren(...nomes.map(n => {
           const o = el('button', '', n); o.type = 'button'; o.className = 'opcao';
           esc(o, 'display:block;width:100%;border:0;border-radius:0;font-weight:400;text-align:left'); o.onclick = () => escolher(n); return o;
@@ -408,12 +478,13 @@
       l.style.marginBottom = '12px';
       l.append(el('div', '', x.item + ' (' + C.sinal(x.valor) + ') não encontrado:'), abre, painel); caixa.push(l);
     }
-    if (r.fora.length) caixa.push(lista('Não serão gravados (sem contagem, sem saldo, conflito ou recontagem):', r.fora));
-    if (r.trocados) caixa.push(el('p', 'nota', r.trocados + ' item(ns) já têm outro número neste dia e serão substituídos.'));
+    if (fora.length) caixa.push(lista('Não serão gravados (sem contagem, sem saldo, conflito ou recontagem):', fora));
+    if (trocados) caixa.push(el('p', 'nota', trocados + ' item(ns) já têm outro número neste dia e serão substituídos.'));
     $('pPend').replaceChildren(...caixa);
-    $('pOk').textContent = r.trocados ? 'Substituir e gravar' : 'Confirmar e gravar';
-    $('pOk').disabled = !r.gravar.length;
+    $('pOk').textContent = trocados ? 'Substituir e gravar' : 'Confirmar e gravar';
+    $('pOk').disabled = !gravar.length;
   }
+  let abertas = false;
   /* Aviso de virada: aparece na primeira gravação de um mês novo (neste computador). */
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function avisarVirada(nome) {
@@ -426,22 +497,29 @@
       + ' você está preenchendo a planilha de ' + MESES[mes - 1] + '. A de ' + MESES[mesAntes - 1] + ' foi até 28/' + String(mesAntes).padStart(2, '0') + '.'));
   }
   async function procurar() {
-    plano = null;
-    const a = alvo();
-    $('pNome').textContent = a.arquivo; $('pInfo').textContent = ''; $('pDif').replaceChildren(); $('pPend').replaceChildren(); $('pAbrir').hidden = true;
+    const v = ++busca, c0 = lote[0].c, nomeArquivo = alvo(c0).arquivo;
+    planos = null;
+    $('pNome').textContent = nomeArquivo; $('pInfo').textContent = ''; $('pDif').replaceChildren(); $('pPend').replaceChildren(); $('pAbrir').hidden = true;
     $('pOk').disabled = true; $('pOk').textContent = 'Confirmar e gravar'; $('pMsg').textContent = 'Procurando a planilha…';
+    mostrarPlano();
     try {
-      const r = await chamar('planilhaFaltas', a);
-      if (r.problema) return ($('pMsg').textContent = r.problema);
-      plano = r; $('pMsg').textContent = '';
-      avisarVirada(a.arquivo);
+      const novos = [];
+      for (const setor of [...new Set(lote.map(x => x.c.local))]) {
+        const c = lote.find(x => x.c.local === setor).c, r = await chamar('planilhaFaltas', alvo(c));
+        if (v !== busca) return;
+        if (r.problema) return ($('pMsg').textContent = r.problema);
+        novos.push(Object.assign(r, { setor, c, dia: alvo(c).dia }));
+      }
+      planos = novos; $('pMsg').textContent = '';
+      avisarVirada(nomeArquivo);
       mostrarPlano();
-    } catch (e) { $('pMsg').textContent = e.message; }
+    } catch (e) { if (v === busca) $('pMsg').textContent = e.message; }
   }
-  function abrirPlanilha() {
+  function abrirPlanilha(novoLote, fora) {
+    lote = novoLote; deFora = fora || []; semId = !conf; abertas = false;
     idManual = ''; $('pLink').value = ''; $('pLinkLinha').hidden = $('pVirada').hidden = true;
     semBarra('pMsg'); botoesDe('pOk').style.visibility = '';
-    $('pTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
+    $('pTit').textContent = (semId ? 'Finalizar conferências' : 'Finalizar conferência ' + Q.idTxt(conf.id)) + ' · ' + dataBR(lote[0].c.data);
     $('dPla').showModal(); procurar();
   }
   $('pTrocar').onclick = e => { e.preventDefault(); if (gravando) return; $('pLinkLinha').hidden = false; $('pLink').focus(); };
@@ -451,13 +529,32 @@
     idManual = id; procurar();
   };
   $('pCancelar').onclick = () => $('dPla').close();
-  $('pSem').onclick = () => { $('dPla').close(); finalizar(' Nada foi gravado na planilha.'); };
+  $('pSem').onclick = async () => {
+    $('dPla').close();
+    if (!semId) return finalizar(' Nada foi gravado na planilha.');
+    const feitas = [];
+    try {
+      for (const x of marcadas()) { await concluirId(x); feitas.push(Q.idTxt(x.c.id)); }
+      depoisDoLote(feitas, ' Nada foi gravado na planilha.');
+    } catch (e) { mostrarFim(); msg((feitas.length ? 'Finalizada(s): ' + feitas.join(', ') + '. ' : '') + e.message + ' Finalize de novo o que faltou.'); }
+  };
+  async function concluirId(x) {
+    const resultado = K.historico({ data: x.c.data, linhas: x.linhas });
+    conferencias = (await chamar('concluirConferencia', { id: x.c.id, resultado, diferencas: resultado.itens.length })).conferencias;
+  }
+  function depoisDoLote(feitas, extra) {
+    listarIds(); mostrarFim();
+    const texto = 'Finalizada(s): ' + feitas.join(', ') + '.' + extra;
+    msg(texto);
+    if (!doId().some(c => !finalizada(c))) return;
+    perguntarProxima(extra, texto);
+  }
   /* Enquanto grava, nada na janela pode ser tocado nem fechado. */
   let gravando = false;
   function travar(sim) {
     gravando = sim;
     for (const id of ['pCancelar', 'pSem', 'pOk', 'pUsar']) $(id).disabled = sim;
-    $('pPend').inert = sim;
+    $('pPend').inert = $('pLote').inert = sim;
   }
   /* Barra de etapas dentro da janela, acima dos botões. Mostra em que etapa está (o Google não informa porcentagem). */
   let relogio = 0;
@@ -500,30 +597,50 @@
   const preso = () => ($('dPla').open && gravando) || ($('dAlm').open && $('aCancelar').disabled);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && preso()) e.preventDefault(); }, true);
   for (const id of ['dPla', 'dAlm']) $(id).addEventListener('cancel', e => { if (preso()) e.preventDefault(); });
-  $('pOk').onclick = async () => {
-    const r = plano.casado, faltam = r.semPar.length;
-    if (faltam && !confirm(faltam + ' item(ns) não foram encontrados e ficarão sem gravar. Continuar?')) return;
-    const a = alvo(), id = plano.id, nome = plano.nome, itens = r.gravar.map(x => ({ l: x.l, nome: x.nome, valor: x.valor }));
-    const etapas = ['Gravar', 'Finalizar', 'Pronto'], desde = Date.now();
-    const parar = texto => { travar(false); semBarra('pMsg'); $('pMsg').textContent = texto; };
-    travar(true); barra('pMsg', etapas, 0, 'Gravando na planilha…', false, desde);
-    let gravados;
-    try { gravados = (await chamar('gravarFaltas', Object.assign({}, a, { id, itens }), 45000)).gravados; }
+  /* Grava um setor. Sem resposta, confere na planilha. Devolve quantos gravou; erro com a mensagem para a pessoa. */
+  async function gravarSetor(p, itens, etapas) {
+    const a = alvo(p.c), id = p.id;
+    try { return (await chamar('gravarFaltas', Object.assign({}, a, { id, itens }), 45000)).gravados; }
     catch (e) {
-      if (!e.semResposta) return parar(e.message);
-      barra('pMsg', ['Conferir', 'Finalizar', 'Pronto'], 0, 'O Google não respondeu. Conferindo a planilha…', true, desde);
+      if (!e.semResposta) throw e;
+      barra('pMsg', ['Conferir', 'Finalizar', 'Pronto'], 0, 'O Google não respondeu. Conferindo a planilha…', true, Date.now());
       let linhas = null;
       try { linhas = (await chamar('planilhaFaltas', Object.assign({}, a, { id }), 30000)).linhas || null; } catch (x) { /* segue sem saber */ }
       if (!linhas || !F.gravou(linhas, itens)) {
-        return parar(linhas ? 'O Google não respondeu e os números ainda não estão na planilha. Toque em gravar de novo.'
+        throw new Error(linhas ? 'O Google não respondeu e os números ainda não estão na planilha. Toque em gravar de novo.'
           : 'O Google não respondeu e não deu para conferir. Abra a planilha antes de continuar.');
       }
-      gravados = itens.length;
+      barra('pMsg', etapas, 0, 'Gravado.', false, Date.now());
+      return itens.length;
     }
+  }
+  $('pOk').onclick = async () => {
+    const emUso = planos.filter(p => p.casado.gravar.length), faltam = planos.reduce((s, p) => s + p.casado.semPar.length, 0);
+    if (faltam && !confirm(faltam + ' item(ns) não foram encontrados e ficarão sem gravar. Continuar?')) return;
+    const escolhidas = marcadas(), arquivo = alvo(lote[0].c).arquivo, nome = planos[0].nome;
+    const etapas = ['Gravar', 'Finalizar', 'Pronto'];
+    travar(true); barra('pMsg', etapas, 0, 'Gravando na planilha…', false, Date.now());
+    let gravados = 0;
+    try {
+      for (const p of emUso) gravados += await gravarSetor(p, p.casado.gravar.map(x => ({ l: x.l, nome: x.nome, valor: x.valor })), etapas);
+    } catch (e) { travar(false); semBarra('pMsg'); return ($('pMsg').textContent = e.message); }
     const ultimas = ler(KEY + '-faltas-ultima', {});
-    if (!idManual) ultimas[a.arquivo.split('_FALTAS_PDVS_')[1]] = a.arquivo;
+    if (!idManual) ultimas[arquivo.split('_FALTAS_PDVS_')[1]] = arquivo;
     localStorage.setItem(KEY + '-faltas-ultima', JSON.stringify(ultimas));
-    await concluirNaJanela('dPla', 'pMsg', etapas, gravados + ' item(ns) gravados.', ' ' + gravados + ' item(ns) gravados em ' + nome + '.', () => travar(false));
+    const extra = ' ' + gravados + ' item(ns) gravados em ' + nome + '.';
+    if (!semId) return concluirNaJanela('dPla', 'pMsg', etapas, gravados + ' item(ns) gravados.', extra, () => travar(false));
+    barra('pMsg', etapas, 1, gravados + ' item(ns) gravados. Finalizando…');
+    const feitas = [];
+    try { for (const x of escolhidas) { await concluirId(x); feitas.push(Q.idTxt(x.c.id)); } }
+    catch (e) {
+      travar(false); semBarra('pMsg'); $('dPla').close(); mostrarFim();
+      return msg(gravados + ' item(ns) gravados. ' + (feitas.length ? 'Finalizada(s): ' + feitas.join(', ') + '. ' : '') + 'Faltou finalizar: ' + e.message + ' Finalize de novo.');
+    }
+    barra('pMsg', etapas, 3, 'Finalizada(s): ' + feitas.join(', ') + '.' + extra);
+    botoesDe('pOk').style.visibility = 'hidden';
+    await new Promise(r => setTimeout(r, 1800));
+    travar(false); semBarra('pMsg'); $('dPla').close();
+    depoisDoLote(feitas, extra);
   };
 
   /* ---------- Almoxarifado: gerar uma planilha nova ---------- */
@@ -725,6 +842,7 @@
       if (v !== vez) return;
       pedido = (lista.recontagens || {})[pasta()] || null;
       const r = montar(contagens, pedido, data);
+      lidas = contagens;
       const nova = Q.lerVisto(estado.usuario);
       Object.assign(nova.contagens, porDia); nova.pedidos[emp] = pedido;
       if (guardadas) nova.marcas[emp + '|' + data] = guardadas.marcas || {};
