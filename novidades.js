@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [111, '05/12/2026', 'Tablet: pelo site no navegador abre a versão web; pelo aplicativo instalado abre a contagem, com o mesmo topo do telefone.'],
   [110, '05/12/2026', 'Computador: Finalizar em “Sem ID” reconhece as contagens do dia, mostra cada uma para marcar, grava na planilha de faltas e encerra. Na janela da planilha dá para trocar uma linha que você tinha escolhido.'],
   [109, '04/12/2026', 'Computador: Requisição pré-definida. As quantidades se montam em Cadastros › Requisição. Na aba Requisição há um botão para cada uma, com a quantidade ideal, e Informar saldo para colar o saldo atualizado e ver quanto requisitar. A contagem das conferências não entra mais na conta e saiu o Copiar lista.'],
   [108, '04/12/2026', 'Colar lista de itens: item que já está em outro grupo pergunta se é para criar, e linha repetida não entra. Computador: janela estreita mantém a tela nova, sem cortar botões. Conferência sem permissão mostra o nome e o Sair. Ajuda do celular atualizada.'],
