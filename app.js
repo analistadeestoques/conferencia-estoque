@@ -528,7 +528,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 113;
+  const VERSAO = 114;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -905,7 +905,7 @@
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
     $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
     $('gRel').hidden = $('mComp').hidden && $('mTrat').hidden;
-    $('mAdmTxt').textContent = estado.admin ? 'Administrador: ' + estado.admin : 'Este aparelho ainda não tem administrador.';
+    $('mAdmTxt').textContent = !estado.admin ? 'Este aparelho ainda não tem administrador.' : souAdmin() ? 'Você é o administrador deste aparelho.' : '';
     /* Cadastros são do administrador; o resto segue as marcas de cada usuário. */
     const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
     for (const id of ['bExcel', 'bSaldo']) $(id).hidden = !pode('importar');
