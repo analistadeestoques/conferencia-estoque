@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [120, '07/12/2026', 'Motéis: "Conferir apartamentos" abre numa tela cheia dentro da navegação normal, em vez de um popup por cima da tela. Funciona igual ao resto do app: toque no botão, conte os apartamentos, toque em "← Voltar" para sair.'],
   [119, '07/12/2026', 'Motéis: "Conferir apartamentos" não fica mais preso ao setor PDV — fica disponível o dia todo assim que a conferência do PDV é enviada para o celular, mesmo contando outro setor (ex.: Cozinha) depois.'],
   [117, '07/12/2026', 'Motéis: Finalizar conferência de PDV agora abre a gravação na planilha do motel (bloco do dia, com Sistema, Contado e Diferença), como já era no Almoxarifado. Antes só salvava no histórico.'],
   [116, '07/12/2026', 'O prazo de espera do Google (app e computador) agora tem um segundo cronômetro de segurança: mesmo que o aviso de "sem resposta" não chegue, a tela desiste no prazo e libera os botões, em vez de ficar presa em "Gravando".'],

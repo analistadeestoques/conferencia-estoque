@@ -40,19 +40,25 @@
     const a = n !== null && conf().apt[n];
     rascunho = a ? Object.assign({}, a.dif) : {};
     desenhar();
-    $('dMotel').scrollTop = 0;
+    window.scrollTo(0, 0);
   }
   /* Volta para a lista sem perder o ponto da rolagem. */
-  function voltar() { const onde = rolagem; abrirApto(null); $('dMotel').scrollTop = onde; }
+  function voltar() { const onde = rolagem; abrirApto(null); window.scrollTo(0, onde); }
   let rolagem = 0;
+  /* Tela cheia dentro da navegação normal: esconde o cabeçalho/lista de contagem comuns
+     enquanto os apartamentos estão abertos, em vez de um popup por cima de tudo. */
+  function mostrarTela(mostra) {
+    document.querySelector('header').hidden = mostra;
+    $('lista').hidden = mostra;
+    $('dMotel').hidden = !mostra;
+    if (mostra) window.scrollTo(0, 0);
+  }
   const oQueMudou = (m, a) => Object.entries(a.dif).map(([cod, d]) => (d < 0 ? 'falta ' + -d : 'sobra ' + d) + ' ' + ((m.itens.find(i => i.cod === cod) || {}).nome || cod)).join(', ');
   function desenhar() {
     const m = motel(), c = conf(), feitos = M.marcados(m, c), lista = aberto === null;
     $('oTitulo').textContent = lista ? 'Apartamentos' : 'Apto ' + num(aberto);
     $('oStat').textContent = lista ? A.emp().nome + ' · PDV · ' + feitos + ' de ' + m.aptos + (c.enviada ? ' · enviada' : '') + (c.data && c.data !== A.hoje() ? ' · iniciada em ' + dia(c.data) : '')
       : 'Marque o que está faltando (−) ou sobrando (+)';
-    $('oVoltar').textContent = '← Voltar';
-    $('oVoltar').hidden = lista; $('oFechar').hidden = !lista;
     $('oAptos').hidden = !lista; $('oPainel').hidden = lista;
     $('oFim').hidden = !lista; $('oFim').disabled = feitos < m.aptos;
     $('oFim').textContent = noCelular() ? 'Enviar para o computador' : 'Finalizar conferência';
@@ -63,7 +69,7 @@
       const lin = el('div', 'apto'), nome = el('span', '', 'Apto ' + num(n));
       if (inc) nome.append(el('small', '', oQueMudou(m, a)));
       const ok = botao('✔ OK', a && !inc ? 'ok' : '', () => { marcar(n, {}); desenhar(); });
-      const falta = botao('Incompleto', inc ? 'inc' : '', () => { rolagem = $('dMotel').scrollTop; abrirApto(n); });
+      const falta = botao('Incompleto', inc ? 'inc' : '', () => { rolagem = window.scrollY; abrirApto(n); });
       ok.setAttribute('aria-pressed', !!a && !inc); falta.setAttribute('aria-pressed', inc);
       ok.setAttribute('aria-label', 'Apartamento ' + num(n) + ' completo');
       falta.setAttribute('aria-label', 'Apartamento ' + num(n) + ' incompleto');
@@ -87,14 +93,15 @@
     }));
   }
   function cartao(linhas) { const d = el('div', 'cartao'); d.append(...linhas); return d; }
-  $('oVoltar').onclick = () => { $('oMsg').textContent = ''; voltar(); };
+  /* Dentro de um apartamento, volta para a lista; na lista, sai da tela de apartamentos. */
+  $('oVoltar').onclick = () => { $('oMsg').textContent = ''; if (aberto !== null) voltar(); else mostrarTela(false); };
 
   $('bApto').onclick = () => {
     if (!A.identificado()) return A.pedirUsuario();
     /* Conferência de outro dia já enviada: começa uma nova. */
     if (conf().enviada && conf().data !== A.hoje()) comecar();
     $('oMsg').textContent = '';
-    $('dMotel').showModal();
+    mostrarTela(true);
     abrirApto(null);
   };
   $('oNova').onclick = () => {
