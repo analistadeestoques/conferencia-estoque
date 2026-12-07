@@ -20,10 +20,37 @@
     ['geral', 'Aplicativo em geral']
   ];
 
+  /* Administrador (quem desenvolve): vê as sugestões recebidas, sem formulário. */
+  function listaAdmin(raiz, topo) {
+    const A = window.App;
+    const msg = el('p', 'nota', '');
+    msg.setAttribute('role', 'status');
+    const tabela = el('table', 'tabelaSug');
+    const cab = el('tr');
+    ['Quando', 'Usuário', 'Aba', 'Sugestão'].forEach(t => cab.append(el('th', '', t)));
+    tabela.append(el('thead'), el('tbody'));
+    tabela.querySelector('thead').append(cab);
+    raiz.replaceChildren(topo, msg, tabela);
+
+    if (!A.servidor()) { msg.className = 'erroCad'; msg.textContent = 'Conecte este computador ao Google em Configurações para ver as sugestões.'; return; }
+    msg.textContent = 'Carregando sugestões…';
+    A.chamar('sugestoes', { auth: A.auth() }).then(r => {
+      const itens = r.sugestoes || [];
+      msg.textContent = itens.length ? '' : 'Nenhuma sugestão recebida ainda.';
+      const corpo = tabela.querySelector('tbody');
+      itens.forEach(s => {
+        const linha = el('tr');
+        linha.append(el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), el('td', 'textoSug', s.texto));
+        corpo.append(linha);
+      });
+    }).catch(err => { msg.className = 'erroCad'; msg.textContent = err.message; });
+  }
+
   if (window.PC) window.PC.telas.sug = raiz => {
     const A = window.App, P = window.PC;
     const topo = el('div', 'topoPc');
     topo.append(el('h1', '', 'Sugestões ao DEV'));
+    if (A.souAdmin()) return listaAdmin(raiz, topo);
     const intro = el('p', 'nota', 'Viu algo que podia ficar melhor numa tela, ou tem uma ideia? Escreva aqui — a sugestão vai direto para quem desenvolve o app.');
 
     const form = el('form', 'sugForm');
