@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [117, '07/12/2026', 'Motéis: Finalizar conferência de PDV agora abre a gravação na planilha do motel (bloco do dia, com Sistema, Contado e Diferença), como já era no Almoxarifado. Antes só salvava no histórico.'],
   [116, '07/12/2026', 'O prazo de espera do Google (app e computador) agora tem um segundo cronômetro de segurança: mesmo que o aviso de "sem resposta" não chegue, a tela desiste no prazo e libera os botões, em vez de ficar presa em "Gravando".'],
   [115, '07/12/2026', 'Computador: gravar o bloco do motel (Finalizar conferência) não fica mais preso em "Gravando" se o Google demorar para responder — confere sozinho na planilha e, se já tiver gravado, segue em frente.'],
   [113, '07/12/2026', 'Status Motel e Diamond Motel: finalizar o Almoxarifado ou gravar o Resultado do PDV agora grava Sistema, Contado e Diferença direto na planilha do motel, num bloco por dia.'],
