@@ -684,17 +684,36 @@
   }
   $('mCancelar').onclick = () => $('dMot').close();
   $('mSo').onclick = () => { $('dMot').close(); finalizar(''); };
+  /* Bate o que foi enviado contra o que está de fato na planilha (mesmo item, mesmo valor contado). */
+  function motelGravou(valores, itens) {
+    if (!valores) return false;
+    return itens.every(it => {
+      const v = valores[it.cod];
+      return v !== undefined && v !== '' && Number(String(v).replace(',', '.')) === it.contado;
+    });
+  }
   $('mGravar').onclick = async () => {
-    const etapas = ['Gravar', 'Finalizar', 'Pronto'], bloco = $('dMot').dataset.bloco;
+    const etapas = ['Gravar', 'Finalizar', 'Pronto'], bloco = $('dMot').dataset.bloco, desde = Date.now();
     const soltar = () => { $('mSo').disabled = $('mCancelar').disabled = false; };
+    const parar = texto => { soltar(); $('mGravar').disabled = false; semBarra('mMsg'); $('mMsg').textContent = texto; };
     $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = true;
-    barra('mMsg', etapas, 0, 'Gravando na planilha…', false, Date.now());
+    barra('mMsg', etapas, 0, 'Gravando na planilha…', false, desde);
     const itens = atual.linhas.filter(i => i.cod).map(i => ({ cod: i.cod, nome: i.nome, sistema: i.saldo, contado: i.fisico }));
+    const dados = { empresa: $('emp').value, bloco, dia: dataBR(conf.data), itens };
     let g;
-    try { g = await chamar('gravarMotelBloco', { empresa: $('emp').value, bloco, dia: dataBR(conf.data), itens }, 45000); }
+    try { g = await chamar('gravarMotelBloco', dados, 45000); }
     catch (e) {
-      semBarra('mMsg'); soltar(); $('mGravar').disabled = false;
-      return ($('mMsg').textContent = e.semResposta ? 'O Google não respondeu. Confira na planilha antes de gravar de novo.' : e.message);
+      if (!e.semResposta) return parar(e.message);
+      /* Sem resposta no prazo: confere direto na planilha antes de dizer que deu erro (a gravação pode ter ido). */
+      barra('mMsg', ['Conferir', 'Finalizar', 'Pronto'], 0, 'O Google não respondeu. Conferindo a planilha…', true, desde);
+      let r = null;
+      try { r = await chamar('planilhaMotelBloco', { empresa: dados.empresa, bloco, dia: dados.dia }, 30000); } catch (x) { /* segue sem saber */ }
+      if (!r || !r.existe || !motelGravou(r.valores, itens)) {
+        return parar(r && r.existe ? 'O Google não respondeu e os números ainda não estão todos na planilha. Toque em gravar de novo.'
+          : 'O Google não respondeu e não deu para conferir. Abra a planilha antes de continuar.');
+      }
+      g = { gravados: itens.length, naoEncontrados: [] };
+      barra('mMsg', etapas, 0, 'Gravado.', false, desde);
     }
     const extra = ' ' + g.gravados + ' item(ns) gravados na planilha do motel.' + (g.naoEncontrados.length ? ' Não encontrados: ' + g.naoEncontrados.join(', ') + '.' : '');
     await concluirNaJanela('dMot', 'mMsg', etapas, g.gravados + ' item(ns) gravados.', extra, soltar, 'mGravar');

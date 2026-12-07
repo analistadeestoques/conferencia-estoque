@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [115, '07/12/2026', 'Computador: gravar o bloco do motel (Finalizar conferência) não fica mais preso em "Gravando" se o Google demorar para responder — confere sozinho na planilha e, se já tiver gravado, segue em frente.'],
   [113, '07/12/2026', 'Status Motel e Diamond Motel: finalizar o Almoxarifado ou gravar o Resultado do PDV agora grava Sistema, Contado e Diferença direto na planilha do motel, num bloco por dia.'],
   [112, '07/12/2026', 'Computador: nova aba “Sugestões ao DEV” no menu lateral, para qualquer usuário mandar uma sugestão sobre qualquer aba do app direto para quem desenvolve.'],
   [111, '05/12/2026', 'Tablet: pelo site no navegador abre a versão web; pelo aplicativo instalado abre a contagem, com o mesmo topo do telefone.'],
