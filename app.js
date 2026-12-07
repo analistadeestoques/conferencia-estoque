@@ -40,6 +40,10 @@
   /* O grupo aberto, só com os itens do setor escolhido. */
   const noLocal = () => { const s = setor(); return Object.assign({}, s, { local: loc(), itens: s.itens.filter(i => C.localItem(i) === loc()) }); };
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  /* Motel: liberado assim que uma conferência do PDV é enviada para o celular (mesmo sinal de "Conferências
+     recebidas"), não só enquanto a pessoa está olhando o setor PDV. Assim o botão não some ao trocar de setor
+     para contar, por exemplo, a Cozinha antes de terminar os apartamentos. */
+  const pdvLiberado = () => (infoLista().conferencias || []).some(c => c.empresa === C.nomeArq(emp().nome) && /pdv|ponto de venda/i.test(c.local || ''));
 
   function opcoes(sel, lista, valor) {
     sel.replaceChildren(...lista.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
@@ -58,8 +62,8 @@
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
     $('filtro').querySelector('[value=div]').disabled = s.cego;
     lista();
-    /* No celular, os apartamentos só entram junto com a contagem do PDV. */
-    $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]) || (toque() && !/pdv|ponto de venda/i.test(loc()));
+    /* No celular, os apartamentos ficam liberados o dia todo a partir da conferência do PDV enviada (não só nela). */
+    $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]) || (toque() && !pdvLiberado());
     dispatchEvent(new Event('conf:mudou'));
   }
 
@@ -528,7 +532,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 117;
+  const VERSAO = 118;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
