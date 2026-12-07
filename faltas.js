@@ -12,6 +12,10 @@
   const sufixo = empresa => ({ portalab: 'PORTAL_BEACH', portalbeach: 'PORTAL_BEACH', shangrila: 'SHANGRILA' })[exato(empresa)] || '';
   const temPlanilha = (empresa, local) => !!sufixo(empresa) && ['bardapiscina', 'cozinha', 'recepcao'].includes(exato(local));
 
+  /* Planilha única STATUS_MOTEL/DIAMOND_MOTEL: Sistema/Contado/Diferença por dia, Almoxarifado e PDV. */
+  const motelSufixo = empresa => ({ statusmotel: 'STATUS_MOTEL', diamondmotel: 'DIAMOND_MOTEL' })[exato(empresa)] || '';
+  const ehMotel = empresa => !!motelSufixo(empresa);
+
   /* O mês vai do dia 29 do anterior ao dia 28: data 'AAAA-MM-DD'. */
   function arquivo(empresa, data) {
     let [a, m, d] = data.split('-').map(Number);
@@ -66,6 +70,6 @@
       [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
   }
 
-  const api = { gravou, arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar };
+  const api = { gravou, arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar, ehMotel, motelAba: motelSufixo };
   if (typeof module !== 'undefined') module.exports = api; else root.Faltas = api;
 })(this);

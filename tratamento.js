@@ -302,6 +302,7 @@
     if (!conf) return reconhecer();
     if (window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha([{ c: conf, linhas: atual.linhas, marcada: true }]);
     if (window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
+    if (window.Faltas.ehMotel($('emp').value) && conf.local === C.ALMOX) return abrirMotelBloco('almox');
     finalizar('');
   };
   /* Sem ID: descobre de quais conferências abertas são as contagens da tela. */
@@ -582,21 +583,21 @@
   function semBarra(msgId) { clearInterval(relogio); const c = $(msgId + 'Barra'); if (c) c.remove(); }
   const botoesDe = id => $(id).parentElement;
   /* Finaliza com a janela aberta; fecha sozinha depois de mostrar “Pronto”, antes de perguntar pela próxima. */
-  async function concluirNaJanela(janela, msgId, nomes, feito, extra, soltar) {
+  async function concluirNaJanela(janela, msgId, nomes, feito, extra, soltar, okId) {
     barra(msgId, nomes, 1, feito + ' Finalizando a conferência…');
     const fechar = () => { soltar(); semBarra(msgId); $(janela).close(); };
     const certo = await finalizar(extra, async () => {
       barra(msgId, nomes, 3, 'Conferência ' + Q.idTxt(conf.id) + ' finalizada.' + extra);
-      botoesDe(janela === 'dPla' ? 'pOk' : 'aGerar').style.visibility = 'hidden';
+      botoesDe(okId || (janela === 'dPla' ? 'pOk' : 'aGerar')).style.visibility = 'hidden';
       await new Promise(r => setTimeout(r, 1800));
       fechar();
     });
     if (!certo) { fechar(); msg(feito + ' Mas a conferência não foi finalizada: ' + $('msg').textContent + ' Finalize de novo.'); }
   }
   /* Esc não pode fechar a janela no meio. O foco sai do botão travado, por isso a escuta é na página. */
-  const preso = () => ($('dPla').open && gravando) || ($('dAlm').open && $('aCancelar').disabled);
+  const preso = () => ($('dPla').open && gravando) || ($('dAlm').open && $('aCancelar').disabled) || ($('dMot').open && $('mCancelar').disabled);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && preso()) e.preventDefault(); }, true);
-  for (const id of ['dPla', 'dAlm']) $(id).addEventListener('cancel', e => { if (preso()) e.preventDefault(); });
+  for (const id of ['dPla', 'dAlm', 'dMot']) $(id).addEventListener('cancel', e => { if (preso()) e.preventDefault(); });
   /* Grava um setor. Sem resposta, confere na planilha. Devolve quantos gravou; erro com a mensagem para a pessoa. */
   async function gravarSetor(p, itens, etapas) {
     const a = alvo(p.c), id = p.id;
@@ -669,6 +670,34 @@
       return ($('aMsg').textContent = e.semResposta ? 'O Google não respondeu. Veja na pasta se a planilha foi criada antes de gerar de novo.' : e.message);
     }
     await concluirNaJanela('dAlm', 'aMsg', etapas, 'Planilha criada.', ' Planilha ' + g.nome + ' criada na pasta do Almoxarifado.', soltar);
+  };
+
+  /* ---------- Motéis: grava Sistema/Contado/Diferença na planilha única do motel ---------- */
+  function abrirMotelBloco(bloco) {
+    $('mTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
+    $('mSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
+    $('mMsg').textContent = ''; $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = false;
+    semBarra('mMsg'); botoesDe('mGravar').style.visibility = '';
+    mostrarDif('mDif', () => '');
+    $('dMot').dataset.bloco = bloco;
+    $('dMot').showModal();
+  }
+  $('mCancelar').onclick = () => $('dMot').close();
+  $('mSo').onclick = () => { $('dMot').close(); finalizar(''); };
+  $('mGravar').onclick = async () => {
+    const etapas = ['Gravar', 'Finalizar', 'Pronto'], bloco = $('dMot').dataset.bloco;
+    const soltar = () => { $('mSo').disabled = $('mCancelar').disabled = false; };
+    $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = true;
+    barra('mMsg', etapas, 0, 'Gravando na planilha…', false, Date.now());
+    const itens = atual.linhas.filter(i => i.cod).map(i => ({ cod: i.cod, nome: i.nome, sistema: i.saldo, contado: i.fisico }));
+    let g;
+    try { g = await chamar('gravarMotelBloco', { empresa: $('emp').value, bloco, dia: dataBR(conf.data), itens }, 45000); }
+    catch (e) {
+      semBarra('mMsg'); soltar(); $('mGravar').disabled = false;
+      return ($('mMsg').textContent = e.semResposta ? 'O Google não respondeu. Confira na planilha antes de gravar de novo.' : e.message);
+    }
+    const extra = ' ' + g.gravados + ' item(ns) gravados na planilha do motel.' + (g.naoEncontrados.length ? ' Não encontrados: ' + g.naoEncontrados.join(', ') + '.' : '');
+    await concluirNaJanela('dMot', 'mMsg', etapas, g.gravados + ' item(ns) gravados.', extra, soltar, 'mGravar');
   };
 
   /* ---------- encerrar a contagem sem concluir, dizendo o motivo ---------- */

@@ -181,4 +181,15 @@
   };
   $('rExcel').onclick = () => resultado && A.baixar('apartamentos_' + M.chave(A.emp()) + '_' + juntada.data + '.xlsx',
     window.gerarXlsx(M.planilha(A.emp().nome, motel(), resultado, juntada.data)), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  $('rGravar').onclick = async () => {
+    if (!resultado) return;
+    const itens = resultado.linhas.filter(l => l.sismotel !== null).map(l => ({ cod: l.cod, nome: l.nome, sistema: l.sismotel, contado: l.pdv }));
+    if (!itens.length) { $('rMsg').textContent = 'Cole o Sismotel antes de gravar.'; return; }
+    $('rGravar').disabled = true; $('rMsg').textContent = 'Gravando na planilha…';
+    try {
+      const g = await A.chamar('gravarMotelBloco', { auth: A.auth(), empresa: A.emp().nome, bloco: 'pdv', dia: dia(juntada.data), itens });
+      $('rMsg').textContent = g.gravados + ' item(ns) gravados na planilha do motel.' + (g.naoEncontrados.length ? ' Não encontrados: ' + g.naoEncontrados.join(', ') + '.' : '');
+    } catch (e) { $('rMsg').textContent = e.message; }
+    $('rGravar').disabled = false;
+  };
 })();

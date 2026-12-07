@@ -183,6 +183,14 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
   <p class="nota" id="aMsg" role="alert"></p>
   <div style="display:flex;flex-wrap:nowrap;gap:6px;margin-top:12px"><button type="button" id="aCancelar" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Cancelar</button><button type="button" id="aSo" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Só finalizar</button><button type="button" class="p" id="aGerar" style="flex:1.4;min-width:0;padding:8px 4px;white-space:nowrap">Gerar planilha</button></div>
 </dialog>
+<dialog id="dMot" aria-labelledby="mTit" style="width:min(560px,94vw)">
+  <h3 id="mTit">Finalizar conferência</h3>
+  <p class="nota" id="mSub"></p>
+  <div id="mDif" style="margin-top:10px;max-height:30vh;overflow:auto"></div>
+  <p class="nota">Grava Sistema, Contado e Diferença no bloco de hoje da planilha do motel.</p>
+  <p class="nota" id="mMsg" role="alert"></p>
+  <div style="display:flex;flex-wrap:nowrap;gap:6px;margin-top:12px"><button type="button" id="mCancelar" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Cancelar</button><button type="button" id="mSo" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Só finalizar</button><button type="button" class="p" id="mGravar" style="flex:1.4;min-width:0;padding:8px 4px;white-space:nowrap">Gravar na planilha</button></div>
+</dialog>
 <dialog id="dProx" aria-labelledby="xTit" style="width:min(480px,94vw)">
   <h3 id="xTit">Conferência finalizada</h3>
   <p class="nota" id="xExtra"></p>
