@@ -425,6 +425,13 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .linhaCfg:last-child{border-bottom:0}
 #pc .linhaCfg div{flex:1;min-width:0}#pc .linhaCfg small{display:block;color:var(--mut)}
 #pc .nota{color:var(--mut);font-size:14px}
+#pc .sugForm{max-width:620px}
+#pc .sugForm .campoCad{display:flex;flex-direction:column;gap:4px;margin:0 0 16px;font-size:14px}
+#pc .sugForm .campoCad select,#pc .sugForm .campoCad textarea{border-radius:8px}
+#pc .sugForm textarea{min-height:150px;resize:vertical;font-family:inherit;line-height:1.4}
+#pc .sugForm .acoesSug{display:flex;align-items:center;gap:14px;margin-top:4px}
+#pc .sugForm .erroCad{color:#b3261e;font-size:14px}
+#pc .sugForm .okSug{color:#1b6b3a;font-size:14px;font-weight:600}
 #pc{font-size:15px}#pc button,#pc select,#pc input{font-size:15px}
 #pc .topoPc.linha{align-items:flex-end;gap:8px;margin-bottom:16px}
 #pc .topoPc.linha>*{flex:0 0 auto}
@@ -558,6 +565,7 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
   <button type="button" data-secao="cad">Cadastros</button>
   <button type="button" data-secao="config">Configurações</button>
   <button type="button" data-secao="ajuda">Ajuda</button>
+  <button type="button" data-secao="sug">Sugestões ao DEV</button>
   <div class="quemPc"><b id="pcQuem" style="display:block;padding:0"></b><button type="button" id="pcTrocar" class="liga" style="display:block;padding:4px 0;font-weight:600;text-decoration:underline">Sair</button><small class="versao" style="display:block;text-align:left;margin:0;padding:0;color:#d6deea;opacity:.75;font-size:13px"></small></div>
 </nav>
 <div id="pc"></div>
@@ -898,6 +906,7 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
 <script src="pc.js"></script>
 <script src="pc-conf.js"></script>
 <script src="ajuda.js"></script>
+<script src="sugestoes.js"></script>
 <script src="tela-comparar.js"></script>
 <script src="tela-motel.js"></script>
 </body>

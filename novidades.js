@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [112, '07/12/2026', 'Computador: nova aba “Sugestões ao DEV” no menu lateral, para qualquer usuário mandar uma sugestão sobre qualquer aba do app direto para quem desenvolve.'],
   [111, '05/12/2026', 'Tablet: pelo site no navegador abre a versão web; pelo aplicativo instalado abre a contagem, com o mesmo topo do telefone.'],
   [110, '05/12/2026', 'Computador: Finalizar em “Sem ID” reconhece as contagens do dia, mostra cada uma para marcar, grava na planilha de faltas e encerra. Na janela da planilha dá para trocar uma linha que você tinha escolhido.'],
   [109, '04/12/2026', 'Computador: Requisição pré-definida. As quantidades se montam em Cadastros › Requisição. Na aba Requisição há um botão para cada uma, com a quantidade ideal, e Informar saldo para colar o saldo atualizado e ver quanto requisitar. A contagem das conferências não entra mais na conta e saiu o Copiar lista.'],

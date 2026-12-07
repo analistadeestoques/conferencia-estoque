@@ -6,15 +6,18 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
   const largo = matchMedia('(pointer:fine)');
-  const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req', '#ajuda': 'ajuda' };
+  const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req', '#ajuda': 'ajuda', '#sugestoes': 'sug' };
 
   const telas = {};
   /* "contar" é a tela de contagem de sempre; as outras ficam no lugar dela. */
   let pagina = 'inicio', grupo = '', busca = '', limite = 200;
+  /* Última aba visitada antes de "Sugestões ao DEV", para pré-selecionar o campo "Sobre qual aba". */
+  let ultimaAba = 'inicio';
   const marcados = new Set();
   const ativo = () => largo.matches && pagina !== 'contar';
 
   function ir(p) {
+    if (pagina !== 'sug') ultimaAba = pagina;
     pagina = p; marcados.clear(); limite = 200;
     const endereco = Object.keys(ROTAS).find(k => ROTAS[k] === p) || '';
     history.replaceState(null, '', location.pathname + location.search + endereco);
@@ -471,7 +474,7 @@
   $('pcTrocar').onclick = () => A.sair();
 
   const verCadRequisicao = () => { passoCad = 'req'; ir('cad'); };
-  window.PC = { ativo, pintar, ir, contarAqui, verCadRequisicao, telas, el, botao, filtro, depois, pagina: () => pagina, desk: () => largo.matches };
+  window.PC = { ativo, pintar, ir, contarAqui, verCadRequisicao, telas, el, botao, filtro, depois, pagina: () => pagina, ultimaAba: () => ultimaAba, desk: () => largo.matches };
   pagina = ROTAS[location.hash] || 'inicio';
   pintar();
 })();
