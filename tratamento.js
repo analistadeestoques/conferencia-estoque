@@ -52,13 +52,15 @@
      também desiste, mesmo que o fetch/abort não tenha resolvido ainda. */
   async function chamar(acao, dados, prazo) {
     const limite = prazo || 60000, corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
+    const grava = C.ACOES_GRAVAR.includes(acao);
+    if (grava) C.marcarGravando(true);
     const pedido = fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal }).then(resp => resp.json());
     pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
     const seguro = new Promise((_, rej) => setTimeout(() => rej(new Error('prazo esgotado')), limite + 2000));
     let r;
     try { r = await Promise.race([pedido, seguro]); }
     catch (e) { throw Object.assign(new Error('Sem conexão com o Google. Tente de novo.'), { semResposta: true }); }
-    finally { clearTimeout(t); }
+    finally { clearTimeout(t); if (grava) C.marcarGravando(false); }
     if (!r || !r.ok) throw new Error((r && r.erro) || 'O Google não respondeu como esperado.');
     return r;
   }

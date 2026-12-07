@@ -104,7 +104,7 @@
     return { tipo: dif === null ? 'sem_saldo' : dif === 0 ? 'ok' : dif > 0 ? 'sobra' : 'falta', fisico: r.fisico, saldo: x.saldo, dif, recebida: r };
   }
   async function receber(agoraMesmo) {
-    if (recebendo || !identificado() || !servidor() || soConfere() || !navigator.onLine) return;
+    if (recebendo || !identificado() || !servidor() || soConfere() || !navigator.onLine || window.Core.gravandoAgora()) return;
     const e = emp(), data = hoje();
     if (!agoraMesmo && recebidas.emp === e.id && recebidas.data === data && Date.now() - recebidas.quando < 60000) return;
     recebendo = true;
@@ -568,6 +568,8 @@
   async function chamar(acao, dados, cfg) {
     const c = cfg || servidor(), limite = 30000;
     const corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
+    const grava = window.Core.ACOES_GRAVAR.includes(acao);
+    if (grava) window.Core.marcarGravando(true);
     const pedido = fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: c.chave }, dados)), signal: corta.signal }).then(res => res.json());
     pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
     const seguro = new Promise((_, rej) => setTimeout(() => rej(new Error('prazo esgotado')), limite + 2000));
@@ -576,7 +578,7 @@
       r = await Promise.race([pedido, seguro]);
     } catch (e) {
       throw Object.assign(new Error('Sem conexão com o Google.'), { semRede: true });
-    } finally { clearTimeout(t); }
+    } finally { clearTimeout(t); if (grava) window.Core.marcarGravando(false); }
     if (!r || !r.ok) throw new Error((r && r.erro) || 'O Google não respondeu como esperado.');
     return r;
   }
@@ -1475,7 +1477,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
   /* Celular aberto: procura conferência nova ou recontagem de tempos em tempos. */
-  setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
+  setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado() && !window.Core.gravandoAgora()) sincronizarLista(); }, 45000);
 
   /* O que a tela de conferência das contagens usa. */
   window.App = { sair, emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
