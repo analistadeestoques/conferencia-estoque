@@ -528,7 +528,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 114;
+  const VERSAO = 116;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -562,13 +562,18 @@
   /* Servidor (script no Google). Endereço e chave ficam só neste aparelho, fora dos backups. */
   const KSERV = KEY + '-servidor';
   const servidor = () => { try { return JSON.parse(localStorage.getItem(KSERV)); } catch (e) { return null; } };
+  /* O abort() do fetch deveria bastar sozinho, mas já se viu na prática a tela passar do prazo
+     e nunca desistir: por segurança, uma segunda contagem (prazo + 2s) também desiste, mesmo
+     que o fetch/abort não tenha resolvido ainda (igual ao chamar() de tratamento.js). */
   async function chamar(acao, dados, cfg) {
-    const c = cfg || servidor();
-    const corta = new AbortController(), t = setTimeout(() => corta.abort(), 30000);
+    const c = cfg || servidor(), limite = 30000;
+    const corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
+    const pedido = fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: c.chave }, dados)), signal: corta.signal }).then(res => res.json());
+    pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
+    const seguro = new Promise((_, rej) => setTimeout(() => rej(new Error('prazo esgotado')), limite + 2000));
     let r;
     try {
-      const res = await fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: c.chave }, dados)), signal: corta.signal });
-      r = await res.json();
+      r = await Promise.race([pedido, seguro]);
     } catch (e) {
       throw Object.assign(new Error('Sem conexão com o Google.'), { semRede: true });
     } finally { clearTimeout(t); }

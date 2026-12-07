@@ -46,11 +46,17 @@
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
   for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
 
-  /* Sem resposta no prazo, desiste: nenhuma tela fica esperando para sempre. */
+  /* Sem resposta no prazo, desiste: nenhuma tela fica esperando para sempre.
+     O abort() do fetch deveria bastar sozinho, mas já se viu na prática (motel, 07/12) a tela
+     passar do prazo e nunca sair de "Gravando": por segurança, uma segunda contagem (prazo + 2s)
+     também desiste, mesmo que o fetch/abort não tenha resolvido ainda. */
   async function chamar(acao, dados, prazo) {
-    const corta = new AbortController(), t = setTimeout(() => corta.abort(), prazo || 60000);
+    const limite = prazo || 60000, corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
+    const pedido = fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal }).then(resp => resp.json());
+    pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
+    const seguro = new Promise((_, rej) => setTimeout(() => rej(new Error('prazo esgotado')), limite + 2000));
     let r;
-    try { r = await (await fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal })).json(); }
+    try { r = await Promise.race([pedido, seguro]); }
     catch (e) { throw Object.assign(new Error('Sem conexão com o Google. Tente de novo.'), { semResposta: true }); }
     finally { clearTimeout(t); }
     if (!r || !r.ok) throw new Error((r && r.erro) || 'O Google não respondeu como esperado.');
