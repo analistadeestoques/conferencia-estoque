@@ -47,7 +47,7 @@
   }
   const contagensGuardadas = conf => Q.dias(conf.data, A.hoje()).flatMap(d => (dados.contagens[conf.empresa + '|' + d] || { l: [] }).l);
   function carregar(forcar) {
-    if (buscando || !A.servidor() || !A.identificado()) return buscando;
+    if (buscando || !A.servidor() || !A.identificado() || window.Core.gravandoAgora()) return buscando;
     const quem = A.usuario() + '|' + nomeArq();
     if (!forcar && dados.quem === quem && Date.now() - dados.quando < 20000) return null;
     if (dados.quem !== quem) lembrar();
@@ -858,7 +858,7 @@
 
   /* A tela Início se atualiza sozinha enquanto está aberta. */
   setInterval(() => {
-    if (document.visibilityState === 'visible' && P.desk() && P.pagina() === 'inicio' && !document.querySelector('dialog[open]') && A.identificado()) carregar(true);
+    if (document.visibilityState === 'visible' && P.desk() && P.pagina() === 'inicio' && !document.querySelector('dialog[open]') && A.identificado() && !window.Core.gravandoAgora()) carregar(true);
   }, 30000);
   P.pintar();
 })();
