@@ -308,7 +308,7 @@
     if (!conf) return reconhecer();
     if (window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha([{ c: conf, linhas: atual.linhas, marcada: true }]);
     if (window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
-    if (window.Faltas.ehMotel($('emp').value) && conf.local === C.ALMOX) return abrirMotelBloco('almox');
+    if (window.Faltas.ehMotel($('emp').value)) return abrirMotelBloco(conf.local === C.ALMOX ? 'almox' : 'pdv');
     finalizar('');
   };
   /* Sem ID: descobre de quais conferências abertas são as contagens da tela. */
