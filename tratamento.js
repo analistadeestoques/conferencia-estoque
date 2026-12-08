@@ -978,7 +978,7 @@
     abaAtual = 'set'; passo = 'set';
     $('titulo').textContent = 'Comparar setores'; document.title = 'Comparar setores — Conferência de Estoque';
     for (const id of ['sA', 'sB', 'sTroca']) $(id).hidden = false;
-    $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page');
+    $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page'); $('navSug').href = './?de=comp#sugestoes';
   }
   mostrarAba();
   (async () => {

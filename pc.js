@@ -13,6 +13,9 @@
   let pagina = 'inicio', grupo = '', busca = '', limite = 200;
   /* Última aba visitada antes de "Sugestões ao DEV", para pré-selecionar o campo "Sobre qual aba". */
   let ultimaAba = 'inicio';
+  /* Veio do menu da Conferência ou do Comparar setores (tratamento.html): pré-seleciona essa aba e limpa o endereço. */
+  { const de = new URLSearchParams(location.search).get('de');
+    if (de) { ultimaAba = de; history.replaceState(null, '', location.pathname + location.hash); } }
   const marcados = new Set();
   const ativo = () => largo.matches && pagina !== 'contar';
 
