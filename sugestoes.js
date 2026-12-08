@@ -81,14 +81,30 @@
           sel.onchange = () => { sel.style.background = corStatus(sel.value); salvar(s, { status: sel.value }, aviso); };
           tdSt.append(sel, aviso);
         } else tdSt.textContent = '—';
+        /* Retorno do DEV fechado (só leitura); o lápis abre para editar, com Salvar e Cancelar. */
         const tdRet = el('td', 'retSug');
         if (s.numero) {
-          const ret = el('textarea');
-          ret.rows = 2; ret.maxLength = 2000; ret.value = s.retorno || '';
-          ret.placeholder = 'Comentário (opcional)';
-          ret.setAttribute('aria-label', 'Retorno do DEV da sugestão nº ' + s.numero);
-          ret.onchange = () => salvar(s, { retorno: ret.value.trim() }, aviso);
-          tdRet.append(ret);
+          const fechado = () => {
+            const txt = el('span', s.retorno ? 'retTxt' : 'retTxt vazio', s.retorno || 'Sem retorno');
+            const lapis = el('button', 'lapisSug', '✎');
+            lapis.type = 'button'; lapis.title = 'Editar retorno';
+            lapis.setAttribute('aria-label', 'Editar retorno do DEV da sugestão nº ' + s.numero);
+            lapis.onclick = aberto;
+            tdRet.replaceChildren(txt, lapis);
+          };
+          const aberto = () => {
+            const ret = el('textarea');
+            ret.rows = 3; ret.maxLength = 2000; ret.value = s.retorno || '';
+            ret.setAttribute('aria-label', 'Retorno do DEV da sugestão nº ' + s.numero);
+            const ok = el('button', 'btn p', 'Salvar'), nao = el('button', 'btn', 'Cancelar');
+            ok.type = nao.type = 'button';
+            nao.onclick = fechado;
+            ok.onclick = async () => { ok.disabled = nao.disabled = true; await salvar(s, { retorno: ret.value.trim() }, aviso); fechado(); };
+            const bts = el('div', 'retBts'); bts.append(ok, nao);
+            tdRet.replaceChildren(ret, bts);
+            ret.focus();
+          };
+          fechado();
         }
         linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), el('td', 'textoSug', s.texto), tdSt, tdRet);
         return linha;
