@@ -196,8 +196,11 @@
     data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };
     const rotulo = el('label', 'filtro', 'Data'); rotulo.append(data);
     const acoes = el('div', 'acoesPc');
+    const bAtualizar = el('button', 'icone'); bAtualizar.type = 'button'; bAtualizar.title = 'Atualizar'; bAtualizar.setAttribute('aria-label', 'Atualizar');
+    bAtualizar.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg>';
+    bAtualizar.onclick = () => P.atualizar();
     const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), null, false, diaLongo(dia) + ' · ' + A.emp().nome);
-    const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }), acoes);
+    const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }), bAtualizar, acoes);
     raiz.replaceChildren(topo, filtrosInicio);
     if (!A.servidor()) { semServidor(raiz); return; }
     if (pode()) {
@@ -495,8 +498,22 @@
      que fica na memória desta tela: não é gravado nem muda o saldo das conferências. */
   const rq = { lista: null, erro: '', quando: 0, quem: '', antigo: false, buscando: false, id: '', pendentes: {}, saldos: {}, colar: null, aviso: '' };
   const LEMBRA = 'conferencia-estoque-v1-requisicao';
+  const OCULTAR = 'conferencia-estoque-v1-req-ocultar-zeradas';
+  const IGNORADOS = 'conferencia-estoque-v1-req-ignorados';
   const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
   const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
+  /* "Ocultar zeradas" vale para o computador (não por requisição); "ignorados" é por requisição e por item. */
+  const ocultarZeradas = () => { try { return localStorage.getItem(OCULTAR) === '1'; } catch (e) { return false; } };
+  const marcarOcultar = v => { try { localStorage.setItem(OCULTAR, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
+  const lerIgnorados = () => { try { return JSON.parse(localStorage.getItem(IGNORADOS)) || {}; } catch (e) { return {}; } };
+  const ignoradosDe = r => (lerIgnorados()[r.id] || []);
+  const ignorado = (r, k) => ignoradosDe(r).includes(k);
+  function marcarIgnorado(r, k, v) {
+    const todos = lerIgnorados(), lista = new Set(todos[r.id] || []);
+    if (v) lista.add(k); else lista.delete(k);
+    todos[r.id] = [...lista];
+    try { localStorage.setItem(IGNORADOS, JSON.stringify(todos)); } catch (e) { /* sem memória: segue */ }
+  }
   /* O que ainda não chegou ao Google continua na tela. */
   function receber(lista) {
     for (const r of lista) for (const [k, v] of Object.entries(rq.pendentes[r.id] || {})) { if (v) r.valores[k] = v; else delete r.valores[k]; }
@@ -822,9 +839,11 @@
     resumo.id = 'pcResumo';
     const bSaldo = botao('Informar saldo', () => { rq.colar = { id: r.id, texto: '', mostrar: 'todos', escolhas: {} }; P.pintar(); scrollTo(0, 0); }, saldo ? 'btn' : 'btn p');
     bSaldo.id = 'pcInformarReq'; bSaldo.disabled = !itens.length;
+    /* Itens ignorados (não serão pedidos) saem da contagem e do pedido, mas continuam na lista, marcados. */
+    const pedir = itens.filter(l => !ignorado(r, l.k));
     const esq = el('div', 'resumoReq');
     if (saldo) {
-      const n = itens.filter(l => pedirDe(l.k) > 0).length, sem = itens.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
+      const n = pedir.filter(l => pedirDe(l.k) > 0).length, sem = pedir.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
       resumo.textContent = 'Requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
       info.textContent = 'Saldo informado ' + quandoSaldo(saldo);
       esq.append(resumo, info);
@@ -833,18 +852,26 @@
       info.textContent = itens.length + (itens.length === 1 ? ' item' : ' itens') + ' · saldo ainda não informado';
       esq.append(info);
     }
-    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(bSaldo); barra.append(esq, acoes);
+    const chk = el('label', 'ocultarZeradas'), cx = el('input'); cx.type = 'checkbox'; cx.checked = ocultarZeradas();
+    cx.onchange = () => { marcarOcultar(cx.checked); P.pintar(); };
+    chk.append(cx, document.createTextNode(' Ocultar zeradas'));
+    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, bSaldo); barra.append(esq, acoes);
 
+    const visiveis = itens.filter(l => !ocultarZeradas() || !saldo || ignorado(r, l.k) || pedirDe(l.k) !== 0);
     const caixa = el('div', 'caixa rolar');
-    caixa.append(tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }], itens.map(l => {
-      const tr = el('tr'), q = pedirDe(l.k), s = saldoDe(l.k);
+    const tabReqDia = tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }, ''], visiveis.map(l => {
+      const tr = el('tr', ignorado(r, l.k) ? 'ignorado' : ''), q = pedirDe(l.k), s = saldoDe(l.k);
       celula(tr, l.it.nome, 'semi'); celula(tr, traco(idealDe(r, l.k)), 'n total');
       celula(tr, !saldo ? '—' : s === null ? el('span', 'semSaldo', 'sem saldo') : C.fmt(s), 'n');
-      celula(tr, !saldo ? '—' : q === null ? '' : el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q)), 'n pedir');
+      celula(tr, ignorado(r, l.k) ? el('span', 'semSaldo', 'Ignorado') : !saldo ? '—' : q === null ? '' : el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q)), 'n pedir');
+      celula(tr, botao(ignorado(r, l.k) ? 'Reativar' : 'Ignorar', () => { marcarIgnorado(r, l.k, !ignorado(r, l.k)); P.pintar(); }, 'mini'));
       return tr;
-    })));
+    }));
+    tabReqDia.classList.add('tabReqDia');
+    caixa.append(tabReqDia);
     if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
     else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));
+    else if (!visiveis.length) caixa.append(el('p', 'nota', 'Nenhum item com requisição a fazer. Desmarque "Ocultar zeradas" para ver todos.'));
     raiz.replaceChildren(cab, ...(rq.erro ? [el('p', 'nota', rq.erro)] : []), cartoes, barra, caixa);
   };
   /* Quem clica em Requisição no menu volta para a lista, mesmo que estivesse colando saldo. */
@@ -855,6 +882,110 @@
     const t = ev.clipboardData && ev.clipboardData.getData('text');
     if (t && t.trim()) { ev.preventDefault(); rq.colar.texto = t; rq.colar.escolhas = {}; P.pintar(); }
   });
+
+  /* ---------- Agendamentos (geração automática de conferência) ----------
+     Regra cadastrada aqui dispara sozinha, no dia da semana e horário marcados: gera a
+     conferência e já envia para o celular, sem ninguém abrir o computador. Quem roda isso
+     é um gatilho do Apps Script, por isso a regra guarda o "auth" de quem salvou — como se
+     fosse essa pessoa clicando em Nova conferência e Enviar para o celular. */
+  const ag = { lista: null, erro: '', antigo: false, quando: 0, quem: '', buscando: false };
+  async function carregarAgendamentos() {
+    const quem = A.usuario() || '';
+    if (ag.buscando || (ag.quem === quem && Date.now() - ag.quando < 20000)) return;
+    Object.assign(ag, { buscando: true, quem, quando: Date.now() });
+    try { ag.lista = (await A.chamar('agendamentos', { auth: A.auth() })).agendamentos; ag.erro = ''; ag.antigo = false; }
+    catch (e) { if (/desconhecid/i.test(e.message)) ag.antigo = true; else ag.erro = recusa(e); }
+    ag.buscando = false; P.depois();
+  }
+  const DIAS_UTEIS = [1, 2, 3, 4, 5];
+  function diasTexto(dias) {
+    if (dias.length === 7) return 'todos os dias';
+    if (dias.length === 5 && DIAS_UTEIS.every(d => dias.includes(d))) return 'dias úteis (seg a sex)';
+    return dias.slice().sort().map(d => SEM[d]).join(', ');
+  }
+  function rotuloAg(r) {
+    const e = empDe(r), nomes = r.grupos.map(g => Q.nomeGrupo(e, g));
+    return e.nome + ' · ' + r.local + ' · ' + (nomes.length > 2 ? nomes[0] + ' e mais ' + (nomes.length - 1) : nomes.join(', '));
+  }
+  function janelaAgendamento(r) {
+    const empresa = el('select'), setor = el('select'), caixa = el('fieldset'), resp = el('select'), ativo = el('input');
+    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome)));
+    empresa.value = (r ? empDe(r) : A.emp()).id;
+    const emp = () => A.empresas().find(x => x.id === empresa.value);
+    const verGrupos = marcados => {
+      const nomes = Q.gruposDoLocal(emp(), setor.value);
+      caixa.replaceChildren(el('legend', '', 'Grupos'), ...(nomes.length ? nomes.map(g => {
+        const l = el('label'), c = el('input'); c.type = 'checkbox'; c.value = g; c.checked = marcados.includes(g);
+        l.append(c, el('span', '', Q.nomeGrupo(emp(), g))); return l;
+      }) : [el('p', 'nota', 'Este setor não tem itens.')]));
+    };
+    const verSetores = (valor, marcados) => {
+      const locais = C.locaisDe(emp());
+      setor.replaceChildren(...locais.map(x => opcao(x, x)));
+      setor.value = locais.includes(valor) ? valor : locais[0];
+      verGrupos(marcados);
+    };
+    empresa.onchange = () => verSetores(setor.value, []);
+    setor.onchange = () => verGrupos([]);
+    verSetores(r ? r.local : A.loc(), r ? r.grupos : []);
+    resp.replaceChildren(opcao('', 'Ninguém (fica em branco)'), ...(A.estado().usuarios || []).map(n => opcao(n, n)));
+    resp.value = r ? (r.responsavel || '') : '';
+    ativo.type = 'checkbox'; ativo.checked = r ? !!r.ativo : true;
+    const campoAtivo = el('label', 'marcaCad'); campoAtivo.append(ativo, document.createTextNode(' Ativa'));
+
+    const diasCaixa = el('div', 'diasSemana');
+    const marcadosDias = new Set(r ? r.dias : DIAS_UTEIS);
+    SEM.forEach((nome, i) => {
+      const l = el('label'), c = el('input'); c.type = 'checkbox'; c.checked = marcadosDias.has(i);
+      c.onchange = () => { if (c.checked) marcadosDias.add(i); else marcadosDias.delete(i); };
+      l.title = nome; l.append(c, document.createTextNode(nome[0])); diasCaixa.append(l);
+    });
+    const horario = el('input'); horario.type = 'time'; horario.required = true; horario.value = r ? r.horario : '06:00';
+
+    janela(r ? 'Editar regra de agendamento' : 'Nova regra de agendamento',
+      [campoReq('Empresa', empresa), campoReq('Setor', setor), caixa, campoReq('Dias', diasCaixa), campoReq('Horário', horario), campoReq('Responsável (opcional)', resp), campoAtivo],
+      r ? 'Salvar' : 'Criar regra', async () => {
+        const grupos = [...caixa.querySelectorAll('input:checked')].map(c => c.value);
+        if (!grupos.length) return 'Marque pelo menos um grupo.';
+        if (!marcadosDias.size) return 'Marque pelo menos um dia da semana.';
+        const agendamento = {
+          id: r ? r.id : 0, empresa: C.nomeArq(emp().nome), local: setor.value, grupos,
+          dias: [...marcadosDias].sort(), horario: horario.value, responsavel: resp.value, ativo: ativo.checked, auth: A.auth(),
+        };
+        ag.lista = (await A.chamar('salvarAgendamento', { auth: A.auth(), agendamento })).agendamentos;
+      },
+      r ? ['Excluir regra', 'Excluir a regra de ' + rotuloAg(r) + '?', async () => {
+        ag.lista = (await A.chamar('excluirAgendamento', { auth: A.auth(), id: r.id })).agendamentos;
+      }] : null);
+  }
+
+  /* Cadastros › Agendamentos: regras de geração automática, para quem pode conferir. */
+  P.novoAgendamento = () => {
+    if (!pode() || !A.servidor()) return null;
+    carregarAgendamentos();
+    return ag.lista ? () => janelaAgendamento() : null;
+  };
+  P.cadAgendamentos = () => {
+    if (!A.servidor()) return [el('p', 'nota', 'Este computador ainda não está conectado ao Google.'), botao('Conectar ao Google', () => $('mServ').click(), 'botao p')];
+    carregarAgendamentos();
+    if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
+    if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
+    const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
+    if (!ag.lista.length) return [...nos, el('p', 'nota', 'Nenhuma regra criada. Use “+ Novo cadastro › Nova regra de agendamento” para gerar e enviar a conferência sozinha, no dia e horário marcados.')];
+    const caixa = el('div', 'caixa rolar');
+    caixa.append(tabela(['Empresa', 'Setor', 'Grupo(s)', 'Dias', 'Horário', 'Responsável', 'Situação', ''], ag.lista.map(r => {
+      const tr = el('tr'), e = empDe(r);
+      celula(tr, e.nome); celula(tr, r.local, 'neg');
+      celula(tr, r.grupos.map(g => Q.nomeGrupo(e, g)).join(', '), 'semi');
+      celula(tr, diasTexto(r.dias)); celula(tr, r.horario); celula(tr, r.responsavel || '—');
+      const tdSit = celula(tr, '');
+      tdSit.append(el('span', 'sit pilula ' + (r.ativo ? 'ok' : 'nada'), r.ativo ? 'Ativa' : 'Inativa'));
+      if (r.ultimoErro) { const sp = el('div', 'semSaldo', 'Falhou: ' + r.ultimoErro); sp.title = 'Última tentativa' + (r.ultimaExecucao ? ' em ' + dataBR(r.ultimaExecucao) : '') + '.'; tdSit.append(sp); }
+      celula(tr, botao('Editar', () => janelaAgendamento(r), 'mini'));
+      return tr;
+    })));
+    return [...nos, caixa];
+  };
 
   /* A tela Início se atualiza sozinha enquanto está aberta. */
   setInterval(() => {

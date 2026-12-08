@@ -151,7 +151,7 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
       <div class="resumo" id="fResumo"></div>
       <p class="nota" id="fAviso"></p>
       <p class="nota" id="fNota">Finalizar guarda no histórico as faltas e sobras de todos os setores desta empresa nesta data. Finalizar de novo substitui.</p>
-      <div class="linha"><button type="button" class="p" id="guardar">Finalizar conferência</button><button type="button" id="excel">Baixar Excel do dia</button></div>
+      <div class="linha"><button type="button" class="p" id="guardar">Finalizar conferência</button><button type="button" id="excel">Baixar Excel do dia</button><button type="button" id="relatorio">📋 Ver relatório</button></div>
       <div class="linha rodape"><button type="button" data-ir="aj">← Voltar</button></div>
     </section>
     <section id="set" class="miolo" hidden>
@@ -190,6 +190,13 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
   <p class="nota">Grava Sistema, Contado e Diferença no bloco de hoje da planilha do motel.</p>
   <p class="nota" id="mMsg" role="alert"></p>
   <div style="display:flex;flex-wrap:nowrap;gap:6px;margin-top:12px"><button type="button" id="mCancelar" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Cancelar</button><button type="button" id="mSo" style="flex:1;min-width:0;padding:8px 4px;white-space:nowrap">Só finalizar</button><button type="button" class="p" id="mGravar" style="flex:1.4;min-width:0;padding:8px 4px;white-space:nowrap">Gravar na planilha</button></div>
+</dialog>
+<dialog id="dRel" aria-labelledby="relTit" style="width:min(560px,94vw)">
+  <h3 id="relTit">Relatório de diferenças</h3>
+  <p class="nota" id="relInfo"></p>
+  <div class="resumo" id="relResumo"></div>
+  <div id="relDif" style="margin-top:10px;max-height:60vh;overflow:auto"></div>
+  <div class="linha" style="justify-content:flex-end"><button type="button" id="relFechar">Fechar</button></div>
 </dialog>
 <dialog id="dProx" aria-labelledby="xTit" style="width:min(480px,94vw)">
   <h3 id="xTit">Conferência finalizada</h3>

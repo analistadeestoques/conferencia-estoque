@@ -96,14 +96,16 @@
   /* Dentro de um apartamento, volta para a lista; na lista, sai da tela de apartamentos. */
   $('oVoltar').onclick = () => { $('oMsg').textContent = ''; if (aberto !== null) voltar(); else mostrarTela(false); };
 
-  $('bApto').onclick = () => {
+  /* Chamada daqui (botão de dentro da tela de apartamentos, quando houver) e da lista de conferências aguardando. */
+  function abrir() {
     if (!A.identificado()) return A.pedirUsuario();
     /* Conferência de outro dia já enviada: começa uma nova. */
     if (conf().enviada && conf().data !== A.hoje()) comecar();
     $('oMsg').textContent = '';
     mostrarTela(true);
     abrirApto(null);
-  };
+  }
+  window.TelaMotel = { abrir };
   $('oNova').onclick = () => {
     if (!confirm('Começar uma nova conferência? As marcações atuais saem deste aparelho.' + (conf().enviada ? '' : ' Elas AINDA NÃO foram enviadas.'))) return;
     comecar(); $('oMsg').textContent = ''; abrirApto(null);

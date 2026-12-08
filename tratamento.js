@@ -300,6 +300,15 @@
     $('guardar').disabled = !!n('recontagem');
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : '') + '.xlsx', K.planilha($('emp').value, atual));
+  /* Tela simples de faltas e sobras, só para mostrar (print/WhatsApp): sem botões nem edição dentro da lista. */
+  $('relatorio').onclick = () => {
+    const semRec = t => atual.linhas.filter(l => l.tipo === t && K.etapa(l) !== 'recontagem').length;
+    $('relInfo').textContent = $('emp').value + (conf ? ' · ' + conf.local + ' · ' + Q.nomeGrupo(empresa(), conf.grupo) : '') + ' · ' + dataBR(atual.data);
+    resumir('relResumo', [['Faltas', semRec('falta'), 'f'], ['Sobras', semRec('sobra'), 's']]);
+    mostrarDif('relDif', () => '', atual.linhas);
+    $('dRel').showModal();
+  };
+  $('relFechar').onclick = () => $('dRel').close();
   $('guardar').onclick = async () => {
     if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
     if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;

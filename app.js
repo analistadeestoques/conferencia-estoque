@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const C = window.Core, K = window.Comparar, Q = window.Conf, KEY = 'conferencia-estoque-v1';
+  const C = window.Core, K = window.Comparar, Q = window.Conf, M = window.Motel, KEY = 'conferencia-estoque-v1';
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const aviso = t => { $('aviso').textContent = t; $('aviso').style.display = t ? 'block' : 'none'; };
@@ -43,7 +43,7 @@
   /* Motel: liberado assim que uma conferência do PDV é enviada para o celular (mesmo sinal de "Conferências
      recebidas"), não só enquanto a pessoa está olhando o setor PDV. Assim o botão não some ao trocar de setor
      para contar, por exemplo, a Cozinha antes de terminar os apartamentos. */
-  const pdvLiberado = () => (infoLista().conferencias || []).some(c => c.empresa === C.nomeArq(emp().nome) && /pdv|ponto de venda/i.test(c.local || ''));
+  const pdvLiberadoDe = nomeArq => (infoLista().conferencias || []).some(c => c.empresa === nomeArq && /pdv|ponto de venda/i.test(c.local || ''));
 
   function opcoes(sel, lista, valor) {
     sel.replaceChildren(...lista.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
@@ -62,8 +62,6 @@
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
     $('filtro').querySelector('[value=div]').disabled = s.cego;
     lista();
-    /* No celular, os apartamentos ficam liberados o dia todo a partir da conferência do PDV enviada (não só nela). */
-    $('bApto').hidden = !(estado.motel && estado.motel[C.nomeArq(emp().nome)]) || (toque() && !pdvLiberado());
     dispatchEvent(new Event('conf:mudou'));
   }
 
@@ -532,7 +530,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 120;
+  const VERSAO = 123;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1836,16 +1834,42 @@
     /* A posição é lida depois do desenho: a rolagem se ajusta sozinha quando o topo cresce. */
     if (!sim) { aPartirDe = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { aPartirDe = scrollY; })); }
   }
+  /* Motéis: status de hoje da conferência dos apartamentos (null se a empresa não tem apartamentos cadastrados). */
+  function statusApto(nome) {
+    const m = estado.motel && estado.motel[nome];
+    if (!m) return null;
+    const c = m.conf;
+    if (c.data !== hoje()) return 'disponivel';
+    if (c.enviada) return 'enviada';
+    return M.marcados(m, c) > 0 ? 'contando' : 'disponivel';
+  }
   /* Ao tocar na caixa do topo: as conferências por empresa (uma linha cada) e, embaixo, as abas da lista e Finalizar. */
   function pintarLocal() {
     const todas = recebidasConf(), ini = infoLista().iniciadas || {}, aqui = C.nomeArq(emp().nome);
     const atual = grupos().length ? confDe(emp(), loc(), setor().nome) : null;
     const partes = [];
-    const nomes = [...new Set(todas.map(c => c.empresa))].sort((a, b) => (b === aqui) - (a === aqui));
+    /* No celular, só aparece depois que o PDV foi enviado para este aparelho; no computador, sempre que a empresa tiver apartamentos cadastrados. */
+    const liberaApto = nome => !toque() || pdvLiberadoDe(nome);
+    /* Mesmo sem conferência comum aguardando, a empresa entra na lista quando os apartamentos estão liberados. */
+    const nomesMotel = Object.keys(estado.motel || {}).filter(nome => liberaApto(nome) && Q.empresaDe(minhas(), nome));
+    const nomes = [...new Set([...todas.map(c => c.empresa), ...nomesMotel])].sort((a, b) => (b === aqui) - (a === aqui));
     for (const nome of nomes) {
       const e = Q.empresaDe(estado.empresas, nome), lista = todas.filter(c => c.empresa === nome), n = lista.filter(pendente).length;
       const cab = el('h5'); cab.append(el('strong', '', e.nome), ' · ' + (n ? n + ' aguardando' : 'nenhuma aguardando'));
       const seg = el('div', 'lista');
+      /* "Conferir apartamentos" (empresas de motel). */
+      if (estado.motel && estado.motel[nome] && liberaApto(nome)) {
+        const s = statusApto(nome), b = el('button', 'cl'), t = el('span');
+        b.type = 'button';
+        t.append(el('b', '', '🏨'), ' Conferir apartamentos');
+        b.append(t, el('em', s === 'enviada' ? 'enviada' : s === 'contando' ? 'contando' : '', s === 'enviada' ? 'Enviada' : s === 'contando' ? 'Em andamento' : 'Disponível'));
+        b.onclick = () => {
+          fecharLocal();
+          if (e.id !== emp().id) { estado.sel = { emp: e.id, set: '' }; gravar(); }
+          window.TelaMotel.abrir();
+        };
+        seg.append(b);
+      }
       /* Conferência já iniciada (ou para recontar) vira filtro no topo e sai desta lista. */
       for (const c of lista.filter(c => faltaAceitar() || !emAndamento(c, ini))) {
         const s = situacaoConf(c), b = el('button', 'cl'), t = el('span');
@@ -1858,7 +1882,7 @@
       }
       partes.push(cab, seg);
     }
-    if (!todas.length) partes.push(el('p', 'nada', 'Nenhuma conferência recebida.'));
+    if (!nomes.length) partes.push(el('p', 'nada', 'Nenhuma conferência recebida.'));
     $('pLocal').replaceChildren(...partes);
   }
   $('onde').onclick = () => {

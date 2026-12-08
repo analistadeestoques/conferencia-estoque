@@ -242,13 +242,17 @@
     /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
     const comReq = A.identificado() && A.pode('conferir');
     if (passoCad === 'req' && !comReq) passoCad = 3;
+    /* Agendamentos: regras de geração automática de conferência, para quem pode conferir. */
+    const comAg = A.identificado() && A.pode('conferir');
+    if (passoCad === 'ag' && !comAg) passoCad = 3;
     const passos = PASSOS.map((nome, i) => [i, nome]);
     if (comReq) passos.push(['req', 'Requisição']);
     if (comAptos) passos.push([4, 'Apartamentos']);
+    if (comAg) passos.push(['ag', 'Agendamentos']);
     for (const [i, nome] of passos) {
       const b = botao('', () => { passoCad = i; marcados.clear(); pintar(); }, 'passo' + (i === passoCad ? ' on' : ''));
       b.append(document.createTextNode(nome));
-      if (i === 4 || i === 'req') b.classList.add('largo');
+      if (i === 4 || i === 'req' || i === 'ag') b.classList.add('largo');
       barra.append(b);
     }
     const entradas = [];
@@ -265,6 +269,8 @@
     });
     const novaReq = window.PC.novaRequisicao && window.PC.novaRequisicao();
     if (novaReq) entradas.push(['Nova requisição', '', () => { passoCad = 'req'; pintar(); novaReq(); }]);
+    const novoAg = window.PC.novoAgendamento && window.PC.novoAgendamento();
+    if (novoAg) entradas.push(['Nova regra de agendamento', '', () => { passoCad = 'ag'; pintar(); novoAg(); }]);
     monta(entradas); monta(imp);
     if (entradas.length || imp.length) {
       const novo = botao('+ Novo cadastro', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn p novoCad');
@@ -277,6 +283,11 @@
 
     if (passoCad === 'req') {
       raiz.replaceChildren(titulo(), barra, ...(window.PC.cadRequisicao ? window.PC.cadRequisicao() : []));
+      return;
+    }
+
+    if (passoCad === 'ag') {
+      raiz.replaceChildren(titulo(), barra, ...(window.PC.cadAgendamentos ? window.PC.cadAgendamentos() : []));
       return;
     }
 

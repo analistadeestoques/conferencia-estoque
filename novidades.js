@@ -1,5 +1,8 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [123, '08/12/2026', 'Cadastros ganhou a aba "Agendamentos": regras que geram e enviam a conferência sozinhas, no dia da semana e horário marcados, sem precisar abrir o computador.'],
+  [122, '08/12/2026', 'Computador: botão "📋 Ver relatório" na aba Finalizar, com as faltas e sobras do dia prontas para print/WhatsApp. Requisição ganhou "Ocultar zeradas" e um botão para ignorar um item (ele some da conta, com opção de reativar).'],
+  [121, '08/12/2026', 'Motéis: "Conferir apartamentos" saiu do topo fixo e agora aparece na lista de "trocar empresa", junto com as conferências aguardando — com "Disponível", "Em andamento" ou "Enviada", liberado assim que a conferência do PDV é enviada para o celular (no computador aparece direto).'],
   [120, '07/12/2026', 'Motéis: "Conferir apartamentos" abre numa tela cheia dentro da navegação normal, em vez de um popup por cima da tela. Funciona igual ao resto do app: toque no botão, conte os apartamentos, toque em "← Voltar" para sair.'],
   [119, '07/12/2026', 'Motéis: "Conferir apartamentos" não fica mais preso ao setor PDV — fica disponível o dia todo assim que a conferência do PDV é enviada para o celular, mesmo contando outro setor (ex.: Cozinha) depois.'],
   [117, '07/12/2026', 'Motéis: Finalizar conferência de PDV agora abre a gravação na planilha do motel (bloco do dia, com Sistema, Contado e Diferença), como já era no Almoxarifado. Antes só salvava no histórico.'],
