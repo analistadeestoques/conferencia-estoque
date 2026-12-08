@@ -1,7 +1,7 @@
 /* Conferência no computador (Conferir, Ajustar, Finalizar): usa o saldo e o login deste navegador e as contagens do Drive. Somente quantidades. */
 (function () {
   'use strict';
-  const C = window.Core, K = window.Comparar, Q = window.Conf, KEY = 'conferencia-estoque-v1';
+  const C = window.Core, K = window.Comparar, Q = window.Conf, M = window.Motel, KEY = 'conferencia-estoque-v1';
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
@@ -919,7 +919,7 @@
       desenhar(r, (guardadas && guardadas.marcas) || {});
     } catch (e) { if (v === vez) msg(e.message + (antigo ? ' Mostrando o que foi visto às ' + antigo + '; toque em Atualizar (↻).' : '')); }
   }
-  const montar = (contagens, ped, data) => conf ? Q.resultado(empresa(), conf, contagens, ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
+  const montar = (contagens, ped, data) => conf ? Q.resultado(empresa(), conf, M.somarNoPdv(empresa(), (estado.motel || {})[pasta()], conf, contagens, Q.casa), ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
   const esconder = () => { base = atual = null; $('corpo').hidden = true; mostrarAba(); };
   function desenhar(r, m) {
       marcas = m; base = r;

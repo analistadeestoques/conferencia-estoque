@@ -183,6 +183,27 @@
     ] };
   }
 
-  const api = { numero, cozinhaDe, chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
+  /* Conferência do PDV de um motel: o PDV é a soma dos apartamentos (enviados pelo celular) com a Cozinha do dia.
+     Quando os apartamentos já chegaram, a soma entra como a contagem do PDV; as contagens avulsas do próprio PDV
+     nesta conferência deixam de valer (senão divergiriam da soma, item a item). Sem apartamentos, nada muda. */
+  function somarNoPdv(empresa, m, conf, contagens, casa) {
+    if (!m || !conf || !/pdv/i.test(conf.local || '') || C.norm(conf.local) === C.norm(C.ALMOX)) return contagens;
+    const envios = contagens.filter(c => c && c.tipo === 'motel' && c.data === conf.data && c.apt);
+    if (!envios.length) return contagens;
+    const junta = juntar(envios, conf.data), coz = cozinhaDe(contagens, conf.data);
+    if (coz) junta.coz = Object.fromEntries(m.itens.map(i => [i.cod, coz[C.chaveCod(i.cod)]]).filter(x => x[1] !== undefined));
+    const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
+    const itens = [];
+    for (const l of totais(m, junta, null).linhas) {
+      const x = todos.find(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
+      if (x) itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv], obs: '' });
+    }
+    const soma = { tipo: 'apartamentos', conferencia: conf.id, empresa: C.nomeArq(empresa.nome), grupo: conf.grupo, local: conf.local, data: conf.data,
+      hora: envios.map(e => e.hora || '').sort().pop() || '00:00', aparelho: 'apartamentos+cozinha',
+      usuario: [...new Set(envios.map(e => e.usuario).filter(Boolean))].join(', ') || 'Apartamentos', itens };
+    return contagens.filter(c => !(c && c.tipo !== 'motel' && c.conferencia === conf.id || c && c.tipo !== 'motel' && !c.conferencia && c.data === conf.data
+      && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local))).concat(soma);
+  }
+  const api = { somarNoPdv, numero, cozinhaDe, chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
   if (typeof module !== 'undefined') module.exports = api; else root.Motel = api;
 })(this);

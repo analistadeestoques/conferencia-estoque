@@ -122,7 +122,7 @@
       return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: saldo('Ver saldo', 'btn fixo') }
         : { texto: 'Falta o saldo', cls: 'falta', acao: saldo('Informar saldo', 'btn fixo p') };
     }
-    const r = Q.resultado(e, c, contagensGuardadas(c), pedidoDe(c));
+    const r = Q.resultado(e, c, window.Motel.somarNoPdv(e, (A.estado().motel || {})[nomeArq()], c, contagensGuardadas(c), Q.casa), pedidoDe(c));
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
     return { texto: 'No celular', cls: 'nada', acao: null, encerrar: pode(), r };
@@ -189,18 +189,7 @@
   }
 
   /* ---------- Motéis: liberar os apartamentos na Início ---------- */
-  const aptos = {}; /* empresa|dia → { envios, quando, buscando } */
   const motelAqui = () => (A.estado().motel || {})[nomeArq()];
-  /* Conferências dos apartamentos que os celulares enviaram ao Drive no dia (as mesmas que o Resultado usa). */
-  function enviosAptos(d) {
-    const k = nomeArq() + '|' + d, g = aptos[k];
-    if (g && (g.buscando || Date.now() - g.quando < 20000)) return g;
-    const novo = aptos[k] = { envios: g ? g.envios : null, quando: 0, buscando: true };
-    A.chamar('contagens', { auth: A.auth(), empresa: nomeArq(), data: d })
-      .then(r => { novo.envios = lerContagens(r).filter(x => x.tipo === 'motel' && x.data === d && x.apt); }, () => { /* tenta de novo no próximo Atualizar */ })
-      .finally(() => { novo.buscando = false; novo.quando = Date.now(); P.depois(); });
-    return novo;
-  }
   async function liberarAptos(sim, b) {
     if (!sim && !confirm('Cancelar a liberação? "Conferir apartamentos" some dos celulares (o que já foi marcado neles fica guardado).')) return;
     b.disabled = true;
@@ -210,12 +199,9 @@
     } catch (e) { avisoInicio = 'Não foi possível ' + (sim ? 'liberar' : 'cancelar') + '. ' + recusa(e); }
     P.pintar();
   }
-  /* Botão ao lado de "Enviar para o celular" (só motéis): libera os apartamentos nos celulares; depois do envio vira Resultado. */
+  /* Botão ao lado de "Enviar para o celular" (só motéis): libera os apartamentos nos celulares. O resultado fica na conferência do PDV. */
   function botaoAptos(m) {
-    const M = window.Motel, g = enviosAptos(dia);
-    const junta = g.envios && g.envios.length ? M.juntar(g.envios, dia) : null;
     const liberado = m.liberado === dia && dia === A.hoje();
-    if (junta) return A.podeVerResultado() ? botao('Resultado dos aptos', () => window.TelaMotel.resultado(dia), 'btn p') : null;
     if (!pode() || dia !== A.hoje()) return null;
     const b = botao(liberado ? '✔ Aptos liberados · cancelar' : 'Liberar aptos para conferência', () => liberarAptos(!liberado, b), 'btn');
     b.id = 'pcLiberarAptos';
@@ -223,7 +209,7 @@
     return b;
   }
 
-  P.atualizar = () => { dados.quando = 0; dados.contagens = {}; for (const k in aptos) aptos[k].quando = 0; P.pintar(); };
+  P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
   P.telas.inicio = raiz => {
     fecharPontos();
     if (!dia) dia = A.hoje();
