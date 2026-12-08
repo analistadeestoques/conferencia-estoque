@@ -40,10 +40,9 @@
   /* O grupo aberto, só com os itens do setor escolhido. */
   const noLocal = () => { const s = setor(); return Object.assign({}, s, { local: loc(), itens: s.itens.filter(i => C.localItem(i) === loc()) }); };
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-  /* Motel: liberado assim que uma conferência do PDV é enviada para o celular (mesmo sinal de "Conferências
-     recebidas"), não só enquanto a pessoa está olhando o setor PDV. Assim o botão não some ao trocar de setor
-     para contar, por exemplo, a Cozinha antes de terminar os apartamentos. */
-  const pdvLiberadoDe = nomeArq => (infoLista().conferencias || []).some(c => c.empresa === nomeArq && /pdv|ponto de venda/i.test(c.local || ''));
+  /* Motel: "Conferir apartamentos" vale no dia em que o computador liberou (Início › linha Apartamentos ›
+     Liberar para o celular). A liberação chega aos celulares junto com a lista de itens. */
+  const aptoLiberadoDe = nomeArq => !!(estado.motel && estado.motel[nomeArq] && estado.motel[nomeArq].liberado === hoje());
 
   function opcoes(sel, lista, valor) {
     sel.replaceChildren(...lista.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
@@ -530,7 +529,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 123;
+  const VERSAO = 124;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -823,7 +822,8 @@
     if (avisoConf && !pend.length) avisoConf = null;
     /* Enquanto houver conferência solicitada, o aviso continua no topo. */
     const novo = avisoConf || (pend.length ? { empresa: Q.empresaDe(estado.empresas, pend[0].empresa).nome, recontagem: situacaoConf(pend[0]).recontar > 0 && !!ini[pend[0].id] } : null), outra = novo && novo.empresa !== e.nome;
-    const texto = novo ? (novo.recontagem ? 'Recontagem a realizar' : 'Nova conferência' + (outra ? ' · ' + novo.empresa : ' a realizar')) : e.nome;
+    const texto = novo ? (novo.recontagem ? 'Recontagem a realizar' : 'Nova conferência' + (outra ? ' · ' + novo.empresa : ' a realizar'))
+      : document.body.classList.contains('comAptos') ? '🏨 Apartamentos · ' + e.nome : e.nome;
     $('onde').classList.toggle('novo', !!novo);
     $('ondeSino').hidden = !novo;
     $('ondeEmp').textContent = '';
@@ -1325,6 +1325,17 @@
       if (r.fora) alert(r.fora + (r.fora === 1 ? ' item novo não foi enviado' : ' itens novos não foram enviados') + ' aos outros aparelhos: o administrador precisa importar a planilha no computador dele.');
     } catch (e) { if (!e.semRede) alert('O saldo não foi enviado aos outros aparelhos. ' + recusaSaldo(e)); }
   }
+  /* Computador: libera (ou cancela) "Conferir apartamentos" nos celulares para hoje. Vai junto com a lista de itens. */
+  async function liberarApartamentos(nomeArq, liberar) {
+    const m = estado.motel && estado.motel[nomeArq];
+    if (!m) throw new Error('Esta empresa não tem apartamentos cadastrados (Cadastros › Apartamentos).');
+    if (!podeEnviar() || infoLista().origem === false) throw new Error('Só o computador que envia a lista de itens pode liberar os apartamentos.');
+    const antes = m.liberado || '';
+    m.liberado = liberar ? hoje() : '';
+    salvar();
+    try { await enviarLista(infoLista().origem === true); }
+    catch (e) { m.liberado = antes; salvar(); throw e; }
+  }
   async function enviarLista(auto) {
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
     const r = await chamar('salvarLista', { auth: estado.pins[estado.admin], aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
@@ -1490,7 +1501,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm,
+    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm,
     empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
@@ -1848,8 +1859,8 @@
     const todas = recebidasConf(), ini = infoLista().iniciadas || {}, aqui = C.nomeArq(emp().nome);
     const atual = grupos().length ? confDe(emp(), loc(), setor().nome) : null;
     const partes = [];
-    /* No celular, só aparece depois que o PDV foi enviado para este aparelho; no computador, sempre que a empresa tiver apartamentos cadastrados. */
-    const liberaApto = nome => !toque() || pdvLiberadoDe(nome);
+    /* Só aparece no dia em que o computador liberou a conferência dos apartamentos. */
+    const liberaApto = nome => aptoLiberadoDe(nome);
     /* Mesmo sem conferência comum aguardando, a empresa entra na lista quando os apartamentos estão liberados. */
     const nomesMotel = Object.keys(estado.motel || {}).filter(nome => liberaApto(nome) && Q.empresaDe(minhas(), nome));
     const nomes = [...new Set([...todas.map(c => c.empresa), ...nomesMotel])].sort((a, b) => (b === aqui) - (a === aqui));
@@ -1877,7 +1888,7 @@
         t.append(el('b', '', Q.idTxt(c.id)), Q.nomeGrupo(e, c.grupo));
         b.append(t, el('em', s.recontar ? 'recontar' : s.enviada ? 'enviada' : ini[c.id] ? 'contando' : '', s.recontar ? 'Recontar ' + s.recontar : s.enviada ? 'Enviada' : ini[c.id] ? 'Contando' : 'Para contar'));
         b.setAttribute('aria-pressed', !faltaAceitar() && !!atual && atual.id === c.id);
-        b.onclick = () => iniciarConf(c);
+        b.onclick = () => { if (window.TelaMotel) window.TelaMotel.fechar(); iniciarConf(c); };
         seg.append(b);
       }
       partes.push(cab, seg);

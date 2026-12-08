@@ -45,14 +45,16 @@
   /* Volta para a lista sem perder o ponto da rolagem. */
   function voltar() { const onde = rolagem; abrirApto(null); window.scrollTo(0, onde); }
   let rolagem = 0;
-  /* Tela cheia dentro da navegação normal: esconde o cabeçalho/lista de contagem comuns
-     enquanto os apartamentos estão abertos, em vez de um popup por cima de tudo. */
+  /* Os apartamentos abrem embaixo do topo, no lugar da lista de itens. O topo continua (com a caixa de
+     trocar conferência); só saem dele os controles da lista de itens (busca, filtros, progresso). */
   function mostrarTela(mostra) {
-    document.querySelector('header').hidden = mostra;
+    document.body.classList.toggle('comAptos', mostra);
     $('lista').hidden = mostra;
     $('dMotel').hidden = !mostra;
+    if (A.pintarTopo) A.pintarTopo();
     if (mostra) window.scrollTo(0, 0);
   }
+  const fechar = () => { if (!$('dMotel').hidden) { $('oMsg').textContent = ''; mostrarTela(false); } };
   const oQueMudou = (m, a) => Object.entries(a.dif).map(([cod, d]) => (d < 0 ? 'falta ' + -d : 'sobra ' + d) + ' ' + ((m.itens.find(i => i.cod === cod) || {}).nome || cod)).join(', ');
   function desenhar() {
     const m = motel(), c = conf(), feitos = M.marcados(m, c), lista = aberto === null;
@@ -105,7 +107,7 @@
     mostrarTela(true);
     abrirApto(null);
   }
-  window.TelaMotel = { abrir };
+  window.TelaMotel = { abrir, fechar, resultado: data => abrirResultado(data) };
   $('oNova').onclick = () => {
     if (!confirm('Começar uma nova conferência? As marcações atuais saem deste aparelho.' + (conf().enviada ? '' : ' Elas AINDA NÃO foram enviadas.'))) return;
     comecar(); $('oMsg').textContent = ''; abrirApto(null);
@@ -171,15 +173,17 @@
     if (!Object.keys(juntada.apt).length) { resultado = null; $('rTabelas').replaceChildren(); $('rResumo').textContent = 'Nenhuma conferência de apartamentos nesta data.'; return; }
     mostrarResultado();
   }
-  $('oRes').onclick = () => {
+  /* Também chamado da Início do computador (linha Apartamentos › Resultado), com o dia escolhido lá. */
+  function abrirResultado(data) {
     const m = motel();
     $('rTitulo').textContent = 'Resultado — ' + A.emp().nome;
-    $('rData').value = m.conf.data || A.hoje();
+    $('rData').value = data || m.conf.data || A.hoje();
     $('rSis').value = Object.entries(m.sismotel).map(([k, v]) => k + '\t' + C.fmt(v)).join('\n');
     $('rMsg').textContent = ''; resultado = null; $('rTabelas').replaceChildren(); $('rResumo').textContent = '';
     $('dMRes').showModal();
     buscar();
-  };
+  }
+  $('oRes').onclick = () => abrirResultado();
   $('rData').onchange = buscar;
   $('rAplicar').onclick = () => {
     const l = M.lerSismotel($('rSis').value);

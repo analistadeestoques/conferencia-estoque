@@ -60,7 +60,7 @@ window.AJUDA = {
         'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
         'Itens desativados ficam no botão “Itens inativos”, na aba Itens. Ali dá para ativar de novo ou excluir.',
-        'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens. No celular, “Conferir apartamentos” aparece na lista de “trocar empresa” assim que a conferência do PDV é enviada: marque OK ou Incompleto e envie. A Cozinha é contada na conferência do setor Cozinha.'
+        'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens. Na Início do computador, a linha “🏨 Apartamentos” tem o botão “Liberar para o celular”: a partir daí, “Conferir apartamentos” aparece na lista de “trocar empresa” do celular. Marque OK ou Incompleto e envie. Quando chegar, a linha mostra “Apartamentos recebidos” e o botão “Resultado”. A Cozinha é contada na conferência do setor Cozinha.'
       ]],
       ['3. Informar saldo', [
         'No Início: antes do envio, use “Informar saldo” na linha; depois de enviada, ⋮ → “Informar saldo”.',

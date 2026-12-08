@@ -907,7 +907,8 @@
     if (e.vinculos) r.vinculos = JSON.parse(JSON.stringify(e.vinculos));
     /* Motel: o kit por apartamento acompanha a lista; o Sismotel não. */
     const m = estado.motel && estado.motel[nomeArq(e.nome)];
-    if (m) r.motel = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: i.cod, nome: i.nome, grupo: i.grupo, kit: i.kit })) };
+    /* liberado: dia (aaaa-mm-dd) em que o computador liberou "Conferir apartamentos" nos celulares. */
+    if (m) r.motel = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: i.cod, nome: i.nome, grupo: i.grupo, kit: i.kit })), liberado: m.liberado || '' };
     return r;
   }) });
   const contarItens = l => l.empresas.reduce((t, e) => t + e.setores.reduce((n, s) => n + s.itens.length, 0), 0);
@@ -966,7 +967,7 @@
       copia.motel = copia.motel || {};
       const k = nomeArq(le.nome), velho = copia.motel[k] || {};
       copia.motel[k] = { aptos: m.aptos, itens: m.itens.map(i => ({ cod: String(i.cod), nome: i.nome, grupo: String(i.grupo || ''), kit: i.kit > 0 ? Math.round(i.kit) : 0 })),
-        conf: velho.conf || { data: '', apt: {}, coz: {}, cozQuando: '' }, sismotel: velho.sismotel || {} };
+        conf: velho.conf || { data: '', apt: {}, coz: {}, cozQuando: '' }, sismotel: velho.sismotel || {}, liberado: /^\d{4}-\d{2}-\d{2}$/.test(m.liberado || '') ? m.liberado : '' };
       if (velho.quant) Object.assign(copia.motel[k], { quant: velho.quant, grupos: velho.grupos });
     }
     return copia;

@@ -188,7 +188,59 @@
     P.pintar();
   }
 
-  P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
+  /* ---------- Motéis: linha "Apartamentos" na Início ---------- */
+  const aptos = {}; /* empresa|dia → { envios, quando, buscando } */
+  const motelAqui = () => (A.estado().motel || {})[nomeArq()];
+  /* Conferências dos apartamentos que os celulares enviaram ao Drive no dia (as mesmas que o Resultado usa). */
+  function enviosAptos(d) {
+    const k = nomeArq() + '|' + d, g = aptos[k];
+    if (g && (g.buscando || Date.now() - g.quando < 20000)) return g;
+    const novo = aptos[k] = { envios: g ? g.envios : null, quando: 0, buscando: true };
+    A.chamar('contagens', { auth: A.auth(), empresa: nomeArq(), data: d })
+      .then(r => { novo.envios = lerContagens(r).filter(x => x.tipo === 'motel' && x.data === d && x.apt); }, () => { /* tenta de novo no próximo Atualizar */ })
+      .finally(() => { novo.buscando = false; novo.quando = Date.now(); P.depois(); });
+    return novo;
+  }
+  async function liberarAptos(sim, b) {
+    if (!sim && !confirm('Cancelar a liberação? "Conferir apartamentos" some dos celulares (o que já foi marcado neles fica guardado).')) return;
+    b.disabled = true;
+    try {
+      await A.liberarApartamentos(nomeArq(), sim);
+      avisoInicio = sim ? 'Apartamentos liberados. O celular recebe ao abrir o app com internet (ou ao tocar em atualizar).' : 'Liberação dos apartamentos cancelada.';
+    } catch (e) { avisoInicio = 'Não foi possível ' + (sim ? 'liberar' : 'cancelar') + '. ' + recusa(e); }
+    P.pintar();
+  }
+  function linhaAptos(m) {
+    const M = window.Motel, g = enviosAptos(dia), tr = el('tr', 'linhaAptos');
+    const junta = g.envios && g.envios.length ? M.juntar(g.envios, dia) : null;
+    const feitos = junta ? M.marcados(m, junta) : 0;
+    const incompletos = junta ? Object.keys(junta.apt).filter(n => +n >= 1 && +n <= m.aptos && Object.keys(junta.apt[n].dif || {}).length).length : 0;
+    const quem = junta ? [...new Set(g.envios.map(x => x.usuario).filter(Boolean))].join(', ') : '';
+    const liberado = m.liberado === dia && dia === A.hoje();
+    let sit, acao = null;
+    if (junta) {
+      sit = ['Apartamentos recebidos', 'ok'];
+      if (A.podeVerResultado()) acao = botao('Resultado', () => window.TelaMotel.resultado(dia), 'btn fixo p');
+    } else if (liberado) {
+      sit = [g.envios === null && g.buscando ? 'Liberada' : 'Liberada · aguardando', 'pronto'];
+      if (pode()) { const b = botao('Cancelar liberação', () => liberarAptos(false, b), 'btn'); acao = b; }
+    } else if (dia === A.hoje()) {
+      sit = ['Não liberada', 'nada'];
+      if (pode()) { const b = botao('Liberar para o celular', () => liberarAptos(true, b), 'btn p'); acao = b; }
+    } else sit = ['Não conferida', 'nada'];
+    celula(tr, '🏨', 'id');
+    celula(tr, 'Apartamentos', 'neg'); celula(tr, m.aptos + ' apartamentos', 'semi'); celula(tr, diaCurto(dia), 'sem-quebra');
+    celula(tr, quem || '—');
+    celula(tr, junta ? feitos : '—', 'n');
+    celula(tr, junta ? feitos + ' de ' + m.aptos + ' · ' + incompletos + (incompletos === 1 ? ' incompleto' : ' incompletos') : '—');
+    celula(tr, el('span', 'sit pilula ' + sit[1], sit[0]));
+    const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
+    if (acao) cel.append(acao);
+    td.append(cel);
+    return tr;
+  }
+
+  P.atualizar = () => { dados.quando = 0; dados.contagens = {}; for (const k in aptos) aptos[k].quando = 0; P.pintar(); };
   P.telas.inicio = raiz => {
     fecharPontos();
     if (!dia) dia = A.hoje();
@@ -213,10 +265,11 @@
     if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
     else if (dados.antigo) raiz.append(el('p', 'nota', 'Mostrando o último resultado. Atualizando…'));
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
-    const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
+    const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp(), m = motelAqui();
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
-    else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));
+    else if (!lista.length && !m) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));
     else {
+      /* Motel: a linha fixa "Apartamentos" fica no fim da tabela (liberar para o celular e, depois, Resultado). */
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
         celula(tr, Q.idTxt(c.id), 'id');
@@ -238,7 +291,7 @@
         if (opcoesLinha.length) cel.append(tresPontos(Q.idTxt(c.id), opcoesLinha));
         td.append(cel);
         return tr;
-      })));
+      }).concat(m ? [linhaAptos(m)] : [])));
     }
     raiz.append(caixa);
   };
