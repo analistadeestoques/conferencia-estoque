@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [128, '08/12/2026', 'Motéis: a linha "Apartamentos" saiu da Início do computador. No lugar, o botão "Liberar aptos para conferência" fica ao lado de "Enviar para o celular"; depois que o celular envia os apartamentos, ele vira "Resultado dos aptos" (Apartamentos + Cozinha = PDV).'],
   [127, '08/12/2026', 'Computador: em Sugestões ao DEV, o “Retorno do DEV” fica fechado, só para leitura. Para mudar, toque no lápis ✎ e salve.'],
   [126, '08/12/2026', 'Computador: “Sugestões ao DEV” não some mais do menu nas telas Conferência e Comparar setores. As sugestões ganharam número fixo (nº 1, 2, 3…) e status: Recebida, Em análise, Em desenvolvimento, Concluída ou Não será feita.'],
   [125, '08/12/2026', 'Computador: em Cadastros › Requisição, os números dentro dos campos de quantidade agora ficam centralizados.'],
