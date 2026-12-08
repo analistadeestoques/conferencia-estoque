@@ -20,29 +20,85 @@
     ['geral', 'Aplicativo em geral']
   ];
 
-  /* Administrador (quem desenvolve): vê as sugestões recebidas, sem formulário. */
+  /* Status das sugestões, na ordem do processo, com a cor de cada um (paleta do projeto). */
+  const STATUS = [
+    ['Recebida', '#0072B2'],
+    ['Em análise', '#B8860B'],
+    ['Em desenvolvimento', '#CC79A7'],
+    ['Concluída', '#009E73'],
+    ['Não será feita', '#6b6b6b']
+  ];
+  const corStatus = st => (STATUS.find(x => x[0] === st) || STATUS[0])[1];
+  let filtroStatus = '';
+
+  /* Administrador (quem desenvolve): vê as sugestões numeradas, muda o status e escreve o retorno. */
   function listaAdmin(raiz, topo) {
     const A = window.App;
+    const nota = el('p', 'nota', 'Mude o status de uma sugestão na própria linha. A numeração segue a ordem de chegada e nunca muda.');
     const msg = el('p', 'nota', '');
     msg.setAttribute('role', 'status');
+    const resumo = el('div', 'resumoSug');
     const tabela = el('table', 'tabelaSug');
     const cab = el('tr');
-    ['Quando', 'Usuário', 'Aba', 'Sugestão'].forEach(t => cab.append(el('th', '', t)));
+    ['Nº', 'Quando', 'Usuário', 'Aba', 'Sugestão', 'Status', 'Retorno do DEV'].forEach(t => cab.append(el('th', '', t)));
     tabela.append(el('thead'), el('tbody'));
     tabela.querySelector('thead').append(cab);
-    raiz.replaceChildren(topo, msg, tabela);
+    raiz.replaceChildren(topo, nota, resumo, msg, tabela);
 
     if (!A.servidor()) { msg.className = 'erroCad'; msg.textContent = 'Conecte este computador ao Google em Configurações para ver as sugestões.'; return; }
     msg.textContent = 'Carregando sugestões…';
-    A.chamar('sugestoes', { auth: A.auth() }).then(r => {
-      const itens = r.sugestoes || [];
-      msg.textContent = itens.length ? '' : 'Nenhuma sugestão recebida ainda.';
+    let itens = [];
+    const salvar = async (s, dados, aviso) => {
+      aviso.textContent = 'Salvando…';
+      try { await A.chamar('statusSugestao', Object.assign({ auth: A.auth(), numero: s.numero }, dados)); Object.assign(s, dados); aviso.textContent = 'Salvo'; pintarResumo(); }
+      catch (err) { aviso.textContent = err.message; }
+    };
+    function pintarResumo() {
+      const chip = (rotulo, valor, cor, n) => {
+        const b = el('button', 'chipSug' + (filtroStatus === valor ? ' on' : ''));
+        b.type = 'button';
+        if (cor) { const d = el('span', 'dotSug'); d.style.background = cor; b.append(d); }
+        b.append(rotulo + ' ', el('b', '', String(n)));
+        b.onclick = () => { filtroStatus = valor; pintarResumo(); pintarLinhas(); };
+        return b;
+      };
+      resumo.replaceChildren(chip('Todas', '', '', itens.length),
+        ...STATUS.map(([st, cor]) => chip(st, st, cor, itens.filter(s => (s.status || 'Recebida') === st).length)));
+    }
+    function pintarLinhas() {
       const corpo = tabela.querySelector('tbody');
-      itens.forEach(s => {
+      const vis = itens.filter(s => !filtroStatus || (s.status || 'Recebida') === filtroStatus);
+      corpo.replaceChildren(...vis.map(s => {
         const linha = el('tr');
-        linha.append(el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), el('td', 'textoSug', s.texto));
-        corpo.append(linha);
-      });
+        const aviso = el('small', 'avisoSug', '');
+        const tdSt = el('td');
+        if (s.numero) {
+          const sel = el('select', 'pilSug');
+          sel.setAttribute('aria-label', 'Status da sugestão nº ' + s.numero);
+          sel.replaceChildren(...STATUS.map(([st]) => { const o = el('option', '', st); o.value = st; return o; }));
+          sel.value = s.status || 'Recebida';
+          sel.style.background = corStatus(sel.value);
+          sel.onchange = () => { sel.style.background = corStatus(sel.value); salvar(s, { status: sel.value }, aviso); };
+          tdSt.append(sel, aviso);
+        } else tdSt.textContent = '—';
+        const tdRet = el('td', 'retSug');
+        if (s.numero) {
+          const ret = el('textarea');
+          ret.rows = 2; ret.maxLength = 2000; ret.value = s.retorno || '';
+          ret.placeholder = 'Comentário (opcional)';
+          ret.setAttribute('aria-label', 'Retorno do DEV da sugestão nº ' + s.numero);
+          ret.onchange = () => salvar(s, { retorno: ret.value.trim() }, aviso);
+          tdRet.append(ret);
+        }
+        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), el('td', 'textoSug', s.texto), tdSt, tdRet);
+        return linha;
+      }));
+      msg.textContent = itens.length ? (vis.length ? '' : 'Nenhuma sugestão com esse status.') : 'Nenhuma sugestão recebida ainda.';
+    }
+    A.chamar('sugestoes', { auth: A.auth() }).then(r => {
+      itens = r.sugestoes || [];
+      if (itens.length && !itens[0].numero) { nota.className = 'erroCad'; nota.textContent = 'Falta atualizar o script do Google (Sugestoes.gs) para numerar e mudar o status.'; }
+      pintarResumo(); pintarLinhas();
     }).catch(err => { msg.className = 'erroCad'; msg.textContent = err.message; });
   }
 
@@ -88,9 +144,9 @@
       enviar.disabled = true;
       msg.className = 'nota'; msg.textContent = 'Enviando…';
       try {
-        await A.chamar('sugestao', { auth: A.auth(), aba: selAba.value, abaTexto: (ABAS.find(x => x[0] === selAba.value) || [])[1] || '', texto: valor });
+        const r = await A.chamar('sugestao', { auth: A.auth(), aba: selAba.value, abaTexto: (ABAS.find(x => x[0] === selAba.value) || [])[1] || '', texto: valor });
         texto.value = '';
-        msg.className = 'okSug'; msg.textContent = 'Sugestão enviada. Obrigado!';
+        msg.className = 'okSug'; msg.textContent = r && r.numero ? 'Sugestão nº ' + r.numero + ' enviada, com status “Recebida”. Obrigado!' : 'Sugestão enviada. Obrigado!';
       } catch (err) {
         msg.className = 'erroCad'; msg.textContent = err.message;
       }
