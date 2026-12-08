@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [125, '08/12/2026', 'Computador: em Cadastros › Requisição, os números dentro dos campos de quantidade agora ficam centralizados.'],
   [124, '08/12/2026', 'Motéis: a Início do computador ganhou a linha "🏨 Apartamentos". Toque em "Liberar para o celular" e o "Conferir apartamentos" aparece na lista do celular (não depende mais do PDV). No celular, os apartamentos abrem embaixo do topo, no lugar dos itens. Depois do envio, a linha mostra "Apartamentos recebidos" e o botão "Resultado" (Apartamentos + Cozinha = PDV, comparado com o Sismotel).'],
   [123, '08/12/2026', 'Cadastros ganhou a aba "Agendamentos": regras que geram e enviam a conferência sozinhas, no dia da semana e horário marcados, sem precisar abrir o computador.'],
   [122, '08/12/2026', 'Computador: botão "📋 Ver relatório" na aba Finalizar, com as faltas e sobras do dia prontas para print/WhatsApp. Requisição ganhou "Ocultar zeradas" e um botão para ignorar um item (ele some da conta, com opção de reativar).'],
