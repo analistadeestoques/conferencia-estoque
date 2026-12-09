@@ -110,11 +110,17 @@
     const e = el('span', '', t + ' '); e.append(el('strong', cls || '', String(v))); return e;
   }));
 
+  /* Verdadeiro quando a conferência da linha já foi concluída (com ID escolhido, é a própria;
+     sem ID, por data, procura entre as conferências que casam com o setor/grupo da linha). */
+  const finalizadaDaLinha = l => conf ? finalizada(conf)
+    : !!doId().find(c => c.data === atual.data && c.local === l.local && Q.casa(l.familia, c.grupo) && finalizada(c));
+
   /* Motivo e observação vêm só do aplicativo de contagem. Aqui ficam apenas as ações do computador. */
   function detalhe(l) {
     const tr = el('tr', 'abre'), td = el('td');
     td.colSpan = 9; tr.append(td);
     if (!admin) { td.append(el('small', '', 'Motivo e observação vêm do aplicativo de contagem.')); return tr; }
+    if (finalizadaDaLinha(l)) { td.append(el('small', '', 'Esta conferência já foi concluída: não é possível corrigir, resolver ou ajustar aqui.')); return tr; }
     const l2 = el('div', 'linha');
     const q = el('input'); q.inputMode = 'decimal'; q.placeholder = 'Nova quantidade'; q.setAttribute('aria-label', 'Quantidade corrigida');
     const porque = el('input'); porque.maxLength = 500; porque.placeholder = 'Por que corrigir'; porque.setAttribute('aria-label', 'Motivo da correção');
@@ -207,7 +213,7 @@
     $('ajFora').textContent = fora.length ? 'Ficam de fora (recontagem ou conflito): ' + fora.map(l => l.nome).join(', ') + '.' : '';
     const feito = ver === 'feitos';
     tabela('tAj', ['Feito', 'Setor', 'Produto', { n: 'Diferença' }], (feito ? feitos : falta).map(l => {
-      const c = el('input'); c.type = 'checkbox'; c.checked = feito; c.disabled = !admin || !comMarcas; c.setAttribute('aria-label', 'Ajustado: ' + l.nome);
+      const c = el('input'); c.type = 'checkbox'; c.checked = feito; c.disabled = !admin || !comMarcas || finalizadaDaLinha(l); c.setAttribute('aria-label', 'Ajustado: ' + l.nome);
       c.onchange = () => marcar([l], () => ({ ajustado: c.checked }), l.nome + (c.checked ? ': marcado como ajustado.' : ': marcação desfeita.'));
       return [c, l.local, l.nome, difCel(l.dif)];
     }), feito ? 'Nada marcado como ajustado.' : 'Nenhum ajuste pendente.');
@@ -216,7 +222,7 @@
     $('copiaTxt').value = textoAjuste(falta);
     $('copiaTxt').rows = Math.min(12, Math.max(2, falta.length));
     $('ajTodos').hidden = !admin;
-    $('ajTodos').disabled = !falta.length || !comMarcas;
+    $('ajTodos').disabled = !falta.length || !comMarcas || falta.some(finalizadaDaLinha);
   }
   $('ajVer').onchange = mostrarAjustes;
   $('copiar').onclick = async () => {
