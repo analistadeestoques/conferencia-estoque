@@ -7,15 +7,20 @@
   const soma = q => C.arred(q.reduce((a, b) => a + b, 0));
   const momento = c => c.data + ' ' + c.hora;
 
-  /* O que um aparelho contou em um grupo: sem saldo. */
-  function contagemDe(estado, empresaId, grupo, local, meta) {
+  /* O que um aparelho contou em um grupo: sem saldo. apagados = chaves que este aparelho já enviou e depois apagou:
+     vão com a lista vazia, para o número antigo deixar de valer no computador. */
+  function contagemDe(estado, empresaId, grupo, local, meta, apagados) {
     const empresa = estado.empresas.find(e => e.id === empresaId);
     const itens = [];
     for (const s of empresa.setores) {
       if (C.grupoDe(s.nome) !== grupo || (meta.familia && C.nomeArq(s.nome) !== meta.familia)) continue;
       for (const it of s.itens) {
         const q = s.cont[it.id];
-        if ((local && C.localItem(it) !== local) || !q || !q.length) continue;
+        if (local && C.localItem(it) !== local) continue;
+        if (!q || !q.length) {
+          if ((apagados || []).includes(chave(it))) itens.push({ familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', cat: it.cat || '', q: [], obs: '' });
+          continue;
+        }
         const x = { familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', cat: it.cat || '', q, obs: s.obs[it.id] || '' };
         const mot = C.motivosDe(estado, it.id, meta.data);
         if (mot.length) x.mot = mot;
@@ -30,7 +35,7 @@
 
   /* opc: { data, pedido }. Vale a última contagem de cada aparelho; a recontagem substitui o que veio antes. */
   function comparar(empresa, contagens, opc) {
-    const pedido = opc.pedido && opc.pedido.data === opc.data ? opc.pedido : null;
+    const pedido = pedidoDoDia(opc.pedido, opc.data);
     const usadas = contagens.filter(c => valida(c) && (opc.todas || c.data === opc.data || (pedido && c.recontagem === pedido.id)))
       .sort((a, b) => momento(a).localeCompare(momento(b)));
     const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
@@ -43,12 +48,13 @@
       if (!x) { fora.set(chave(i), { cod: i.cod, nome: i.nome, local: C.localItem(i), quantidade: soma(i.q), quem: c.usuario }); continue; }
       if (!lidas.has(x.it.id)) lidas.set(x.it.id, []);
       const l = lidas.get(x.it.id).filter(o => o.aparelho !== c.aparelho);
+      if (!i.q.length) { lidas.set(x.it.id, l); continue; }
       l.push({ aparelho: c.aparelho, usuario: c.usuario, quando: momento(c), total: soma(i.q), obs: i.obs || '',
         mot: Array.isArray(i.mot) ? i.mot.filter(m => m && typeof m.m === 'string' && m.q > 0) : [] });
       lidas.set(x.it.id, l);
     }
     /* "Não contado" só vale dentro dos grupos e locais que alguém enviou. */
-    const noEscopo = (s, it) => !C.semGrupo(s.nome, C.localItem(it)) && usadas.some(c => (c.familia ? c.familia === C.nomeArq(s.nome) : c.grupo === C.grupoDe(s.nome)) && (!c.local || c.local === C.localItem(it)));
+    const noEscopo = (s, it) => usadas.some(c => (c.familia ? c.familia === C.nomeArq(s.nome) : c.grupo === C.grupoDe(s.nome)) && (!c.local || c.local === C.localItem(it)));
     const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
     const linhas = [];
     for (const { s, it } of todos) {
@@ -85,10 +91,16 @@
       responsaveis: [...new Set(usadas.map(c => c.usuario))] };
   }
 
+  /* O pedido de recontagem junta itens de contagens de dias diferentes: só os do dia. */
+  function pedidoDoDia(p, data) {
+    if (!p) return null;
+    const itens = p.itens.filter(k => ((p.datas || {})[k] || p.data) === data);
+    return itens.length ? Object.assign({}, p, { id: (p.ids || {})[data] || p.id, data, itens }) : null;
+  }
   /* Cada item guarda quando a recontagem dele foi pedida. */
   const pedidoDe = (pedido, k) => (pedido.desde || {})[k] || pedido.quando;
   /* Itens que o aparelho ainda não tinha recebido para recontar. */
-  const novosPedidos = (antes, depois) => depois.itens.filter(k => !antes || antes.id !== depois.id || !antes.itens.includes(k) || pedidoDe(antes, k) !== pedidoDe(depois, k));
+  const novosPedidos = (antes, depois) => depois.itens.filter(k => !antes || !antes.itens.includes(k) || pedidoDe(antes, k) !== pedidoDe(depois, k));
 
   const tipoDe = (saldo, fisico) => saldo === null ? 'sem_saldo' : C.arred(fisico - saldo) === 0 ? 'ok' : fisico > saldo ? 'sobra' : 'falta';
   /* Observação, correção e "resolvido" feitos na conferência. A contagem original é preservada;
@@ -232,6 +244,6 @@
         ['Código', 'Produto', 'Sistema', 'Contado', 'Diferença', 'Sistema', 'Contado', 'Diferença', 'Observação'], ...corpo] }];
   }
 
-  const api = { ETAPAS, etapa, ajustes, setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
+  const api = { pedidoDoDia, ETAPAS, etapa, ajustes, setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Comparar = api;
 })(this);

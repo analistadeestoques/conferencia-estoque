@@ -10,7 +10,9 @@
   const filtrar = (nomes, texto) => { const p = limpo(texto).split(/\s+/).map(exato).filter(Boolean); return nomes.filter(n => p.every(x => exato(n).includes(x))); };
 
   const sufixo = empresa => ({ portalab: 'PORTAL_BEACH', portalbeach: 'PORTAL_BEACH', shangrila: 'SHANGRILA' })[exato(empresa)] || '';
-  const temPlanilha = (empresa, local) => !!sufixo(empresa) && ['bardapiscina', 'cozinha', 'recepcao'].includes(exato(local));
+  /* O setor do app nem sempre tem o nome do bloco da planilha: no Shangrila, "Bar & Restaurante" vai para "Bar da Piscina". */
+  const setorPlanilha = (empresa, local) => sufixo(empresa) === 'SHANGRILA' && exato(local) === 'barrestaurante' ? 'Bar da Piscina' : local;
+  const temPlanilha = (empresa, local) => !!sufixo(empresa) && ['bardapiscina', 'cozinha', 'recepcao'].includes(exato(setorPlanilha(empresa, local)));
 
   /* Planilha única STATUS_MOTEL/DIAMOND_MOTEL: Sistema/Contado/Diferença por dia, Almoxarifado e PDV. */
   const motelSufixo = empresa => ({ statusmotel: 'STATUS_MOTEL', diamondmotel: 'DIAMOND_MOTEL' })[exato(empresa)] || '';
@@ -70,6 +72,6 @@
       [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
   }
 
-  const api = { gravou, arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar, ehMotel, motelAba: motelSufixo };
+  const api = { setorPlanilha, gravou, arquivo, temPlanilha, casar, idDoLink, ehAlmox, almox, linhasAlmox, filtrar, ehMotel, motelAba: motelSufixo };
   if (typeof module !== 'undefined') module.exports = api; else root.Faltas = api;
 })(this);

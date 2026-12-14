@@ -30,7 +30,24 @@
   const daConferencia = (conf, contagens) => contagens.filter(c => c && (c.conferencia ? c.conferencia === conf.id
     : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local)));
 
-  function resultado(empresa, conf, contagens, pedido) {
+  /* A empresa com o saldo guardado de cada conferência no lugar do saldo de agora, só nos itens dela.
+     Item que não tinha saldo quando foi guardado continua sem. A lista do aparelho não muda. */
+  function comSaldoGuardado(empresa, guardados) {
+    const l = (guardados || []).filter(g => g && g.itens);
+    if (!l.length) return empresa;
+    return Object.assign({}, empresa, { setores: empresa.setores.map(s => {
+      const meus = l.filter(g => casa(s.nome, g.grupo));
+      if (!meus.length) return s;
+      const sys = Object.assign({}, s.sys);
+      for (const g of meus) for (const it of s.itens) if (C.localItem(it) === g.local) {
+        const q = g.itens[K.chave(it)];
+        if (typeof q === 'number') sys[it.id] = q; else delete sys[it.id];
+      }
+      return Object.assign({}, s, { sys });
+    }) });
+  }
+  function resultado(empresa, conf, contagens, pedido, guardado) {
+    empresa = comSaldoGuardado(empresa, [guardado]);
     const r = K.comparar(empresa, daConferencia(conf, contagens), { data: conf.data, pedido, todas: true });
     const linhas = r.linhas.filter(l => l.local === conf.local && casa(l.familia, conf.grupo));
     const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
@@ -116,6 +133,6 @@
     }
   }
 
-  const api = { daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, saldoDaRequisicao, requisitar };
+  const api = { comSaldoGuardado, daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, saldoDaRequisicao, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);

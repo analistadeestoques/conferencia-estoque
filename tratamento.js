@@ -40,7 +40,7 @@
     return;
   }
   /* "admin" = pode tratar: o administrador ou quem ele liberou. */
-  const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = estado.pins[estado.usuario];
+  const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = (estado.chaves || {})[estado.usuario] || estado.pins[estado.usuario];
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
   const podeEncerrar = admin;
   document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
@@ -67,7 +67,11 @@
   const modoSetores = new URLSearchParams(location.search).has('setores');
   let base = null, atual = null, lidas = [], marcas = {}, pedido = null, comMarcas = true, aberto = '', vez = 0;
   const selecionados = new Set();
-  const empresa = () => estado.empresas.find(e => e.nome === $('emp').value);
+  /* Saldo guardado de cada conferência (id → saldo do dia dela). Sem ID, valem os da data da tela. */
+  let saldos = {};
+  const guardado = c => c ? saldos[c.id] || null : null;
+  const empresaBase = () => estado.empresas.find(e => e.nome === $('emp').value);
+  const empresa = () => Q.comSaldoGuardado(empresaBase(), conf ? [guardado(conf)] : Object.values(saldos).filter(g => g.data === $('data').value));
   const pasta = () => C.nomeArq($('emp').value);
   const pedir = (acao, dados) => chamar(acao, Object.assign({ empresa: pasta() }, dados));
 
@@ -127,6 +131,7 @@
     l2.append(q, porque, botao('Corrigir quantidade', () => {
       const v = C.numsContagem(q.value);
       if (!v || v.length !== 1) return msg('Digite só a nova quantidade.');
+      if (C.duvidaMilhar(q.value).length) return msg('Escreva sem ponto: ' + q.value.trim().replace('.', '') + ', ou com vírgula: ' + q.value.trim().replace('.', ',') + '.');
       if (!porque.value.trim()) return msg('Escreva por que está corrigindo.');
       marcar([l], () => ({ obs: porque.value, corrigido: v[0] }), 'Quantidade corrigida. A contagem original foi mantida.');
     }));
@@ -163,6 +168,8 @@
     $('fSit').replaceChildren(...SITUACOES.map(([id, nome, f]) => { const o = el('option', '', nome + ' (' + doLugar.filter(f).length + ')'); o.value = id; return o; }));
     $('fSit').value = antes;
     const n = t => doLugar.filter(l => l.tipo === t).length;
+    mostrarSaldoDe();
+    $('aptosFora').textContent = avisoAptos(); $('aptosFora').hidden = !aptosFora.length;
     resumir('resumo', [['Faltas', n('falta'), 'f'], ['Sobras', n('sobra'), 's'], ['Não contados', n('nao_contado')], [dataBR(atual.data) + ' ·', atual.responsaveis.join(', ')]]);
     const ls = filtrados();
     for (const k of [...selecionados]) if (!ls.some(l => l.chave === k)) selecionados.delete(k);
@@ -184,9 +191,8 @@
       cel(num(l.fisico), 'n'); cel(num(l.saldo), 'n'); cel(l.dif === null ? '' : C.sinal(l.dif), 'n').style.fontWeight = 700;
       cel(nomeSituacao(l));
       tr.append(celMotivo(l));
-      const emRec = atual.linhas.filter(x => K.etapa(x) === 'recontagem');
-      if (podeRecontar && K.etapa(l) === 'recontagem' && emRec.length === 1) {
-        cel(botao('Cancelar recontagem', () => { if (confirm('Cancelar a recontagem de ' + l.nome + '? O item volta a valer com a contagem que existe agora.')) recontagem([], 'Recontagem de ' + l.nome + ' cancelada.'); }, 'mini'));
+      if (podeRecontar && K.etapa(l) === 'recontagem') {
+        cel(botao('Cancelar recontagem', () => { if (confirm('Cancelar a recontagem de ' + l.nome + '? O item volta a valer com a contagem que existe agora.')) recontagem([], 'Recontagem de ' + l.nome + ' cancelada.', [l.chave]); }, 'mini'));
         linhas.push(tr); if (aberto === l.chave) linhas.push(detalhe(l)); continue;
       }
       const re = DIFERENTE(l) && K.etapa(l) !== 'recontagem' && podeRecontar;
@@ -198,6 +204,25 @@
     if (ls.length) $('tPend').querySelector('th').append(todos);
     contarSelecao();
   }
+
+  /* Conferência com saldo guardado: diz de que dia ele é e permite trocar, de propósito, pelo de agora. */
+  function mostrarSaldoDe() {
+    const g = guardado(conf);
+    $('saldoDe').hidden = !g;
+    if (!g) return;
+    $('saldoDeTxt').textContent = 'Saldo guardado do dia ' + dataBR(g.data) + (g.trocado ? ', trocado em ' + new Date(g.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '. O saldo novo do sistema não muda esta conferência.';
+    $('saldoAgora').hidden = !podeEncerrar || finalizada(conf);
+  }
+  $('saldoAgora').onclick = async () => {
+    const c = conf, v = vez;
+    if (!c || !confirm('Trocar o saldo guardado da conferência ' + Q.idTxt(c.id) + ', do dia ' + dataBR(c.data) + ', pelo saldo que o sistema tem agora?\n\nAs faltas e sobras serão recalculadas. Use só se o saldo do dia estava errado.')) return;
+    $('saldoAgora').disabled = true; msg('Trocando o saldo…');
+    try {
+      await chamar('atualizarSaldoConferencia', { id: c.id });
+      if (v === vez) { await buscar(); msg('Saldo trocado pelo atual.'); }
+    } catch (e) { if (v === vez) msg(e.message); }
+    $('saldoAgora').disabled = false;
+  };
 
   /* ---------- passo 2: ajustar ---------- */
   const aAjustar = () => K.ajustes(atual).filter(noLugar);
@@ -297,7 +322,7 @@
   function mostrarFim() {
     const n = e => atual.linhas.filter(l => K.etapa(l) === e).length, t = x => atual.linhas.filter(l => l.tipo === x).length;
     resumir('fResumo', [[dataBR(atual.data) + ' · itens', atual.resumo.total], ['Faltas', t('falta'), 'f'], ['Sobras', t('sobra'), 's'], ['Ajustados', n('ajustado')], ['A ajustar', K.ajustes(atual).length], ['Em recontagem', n('recontagem')]]);
-    const avisos = [];
+    const avisos = avisoAptos() ? [avisoAptos()] : [];
     if (K.ajustes(atual).length) avisos.push('Ainda há ajustes para lançar no sistema.');
     if (n('recontagem')) avisos.push(n('recontagem') + ' item(ns) em recontagem: a conferência só pode ser finalizada quando a recontagem voltar. Depois toque em Atualizar.');
     $('fAviso').textContent = avisos.join(' ');
@@ -317,7 +342,7 @@
   $('relFechar').onclick = () => $('dRel').close();
   $('guardar').onclick = async () => {
     if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
-    if (atual.data !== hoje() && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
+    if (atual.data !== hoje() && !guardado(conf) && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
     const falta = K.ajustes(atual).length;
     if (falta && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Finalizar mesmo assim?')) return;
     if (!conf) return reconhecer();
@@ -338,7 +363,7 @@
     msg('');
     conferencias = novas; listarIds();
     const achadas = doId().filter(c => !finalizada(c) && c.data === data && Q.daConferencia(c, lidas).length)
-      .map(c => ({ c, linhas: K.aplicarMarcas(Q.resultado(empresa(), c, lidas, pedido), marcas).linhas })).filter(x => x.linhas.length);
+      .map(c => ({ c, linhas: K.aplicarMarcas(Q.resultado(empresaBase(), c, lidas, pedido, guardado(c)), marcas).linhas })).filter(x => x.linhas.length);
     if (!achadas.length) return finalizar(' Nada foi gravado na planilha.');
     /* Duas contagens do mesmo grupo no mesmo setor: só a mais nova vem marcada (a lista já vem da mais nova). */
     const vistos = new Set();
@@ -401,7 +426,7 @@
   const F = window.Faltas;
   /* lote: conferências na janela [{ c, linhas, marcada }]. planos: a aba de cada setor delas. */
   let planos = null, lote = [], deFora = [], semId = false, idManual = '', busca = 0;
-  const alvo = c => ({ arquivo: F.arquivo($('emp').value, c.data), id: idManual, setor: c.local, dia: Number(c.data.slice(8)) });
+  const alvo = c => ({ arquivo: F.arquivo($('emp').value, c.data), id: idManual, setor: F.setorPlanilha($('emp').value, c.local), dia: Number(c.data.slice(8)) });
   const marcadas = () => lote.filter(x => x.marcada);
   const lista = (titulo, nomes) => { const p = el('p', 'nota', titulo + ' ' + nomes.join(', ') + '.'); return p; };
   const qtd = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
@@ -694,10 +719,14 @@
   };
 
   /* ---------- Motéis: grava Sistema/Contado/Diferença na planilha única do motel ---------- */
+  /* Sem contagem, em conflito ou em recontagem não vai para a planilha; no PDV, também sem saldo. Antes virava falta falsa. */
+  const itensMotel = bloco => atual.linhas.filter(i => i.cod && typeof i.fisico === 'number' && (bloco === 'almox' || typeof i.saldo === 'number') && K.etapa(i) !== 'recontagem');
   function abrirMotelBloco(bloco) {
     $('mTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
     $('mSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
-    $('mMsg').textContent = ''; $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = false;
+    const vao = new Set(itensMotel(bloco)), ficam = atual.linhas.filter(i => !vao.has(i)).map(i => i.nome);
+    $('mMsg').textContent = ficam.length ? 'Não serão gravados (sem código, sem contagem, sem saldo, conflito ou recontagem): ' + ficam.join(', ') + '.' : '';
+    $('mSo').disabled = $('mCancelar').disabled = false; $('mGravar').disabled = !vao.size;
     semBarra('mMsg'); botoesDe('mGravar').style.visibility = '';
     mostrarDif('mDif', () => '');
     $('dMot').dataset.bloco = bloco;
@@ -719,7 +748,7 @@
     const parar = texto => { soltar(); $('mGravar').disabled = false; semBarra('mMsg'); $('mMsg').textContent = texto; };
     $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = true;
     barra('mMsg', etapas, 0, 'Gravando na planilha…', false, desde);
-    const itens = atual.linhas.filter(i => i.cod).map(i => ({ cod: i.cod, nome: i.nome, sistema: i.saldo, contado: i.fisico }));
+    const itens = itensMotel(bloco).map(i => ({ cod: i.cod, nome: i.nome, sistema: i.saldo, contado: i.fisico }));
     const dados = { empresa: $('emp').value, bloco, dia: dataBR(conf.data), itens };
     let g;
     try { g = await chamar('gravarMotelBloco', dados, 45000); }
@@ -865,12 +894,13 @@
     const data = $('data').value, v = ++vez;
     if (!data) return msg('Escolha a data.');
     $('encerrarSem').hidden = true;
-    msg('Buscando…'); base = atual = null; aberto = ''; selecionados.clear(); $('corpo').hidden = true; $('corpo').inert = false; mostrarAba();
+    msg('Buscando…'); base = atual = null; saldos = {}; aberto = ''; selecionados.clear(); $('corpo').hidden = true; $('corpo').inert = false; mostrarAba();
     const dias = conf ? Q.dias(conf.data, hoje()) : [data], emp = pasta(), memoria = Q.lerVisto(estado.usuario);
     /* O que foi visto antes aparece na hora, travado, até o Google responder. */
     const guardados = dias.map(d => memoria.contagens[emp + '|' + d]);
     let antigo = null;
     if (guardados.every(Boolean) && guardados.some(x => x.l.length)) {
+      saldos = memoria.saldos || {};
       const r = montar(guardados.flatMap(x => x.l), memoria.pedidos[emp], data);
       if (r.enviadas) {
         antigo = new Date(Math.min(...guardados.map(x => x.quando))).toTimeString().slice(0, 5);
@@ -881,7 +911,7 @@
     }
     try {
       /* Um pedido só traz o que o Google já tem pronto; o resto é buscado como antes. */
-      const pedidos = [...dias.map(d => ({ acao: 'contagens', auth, empresa: emp, data: d })),
+      const pedidos = [...dias.map(d => Object.assign({ acao: 'contagens', auth, empresa: emp, data: d }, conf ? { soDia: true } : {})),
         { acao: 'lista', auth, versao: ler(KEY + '-lista', {}).versao || '' }, { acao: 'marcacoes', auth, empresa: emp, data }];
       const prontos = await Q.daMemoria((acao, d) => chamar(acao, d, 10000), pedidos);
       if (v !== vez) return;
@@ -891,7 +921,7 @@
       const pContagens = (async () => {
         const todas = [];
         for (let i = 0; i < dias.length; i += 6) { /* no máximo 6 dias de uma vez */
-          const rs = await Promise.all(dias.slice(i, i + 6).map((d, n) => consultar(i + n, () => chamar('contagens', { empresa: emp, data: d }))));
+          const rs = await Promise.all(dias.slice(i, i + 6).map((d, n) => consultar(i + n, () => chamar('contagens', Object.assign({ empresa: emp, data: d }, conf ? { soDia: true } : {})))));
           rs.forEach((r, n) => {
             const l = r.arquivos.map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
             porDia[emp + '|' + dias[i + n]] = { quando: Date.now(), l };
@@ -901,19 +931,23 @@
         return todas;
       })();
       const pLista = consultar(dias.length, () => chamar('lista', { versao: pedidos[dias.length].versao }));
+      /* Script antigo não conhece este pedido: segue com o saldo deste computador, como antes. */
+      const pSaldos = chamar('saldosGuardados', { empresa: emp, datas: [data] }, 20000).then(r => r.saldos || {}, e => /desconhecid/i.test(e.message) ? {} : Promise.reject(e));
+      pSaldos.catch(() => {});
       const pMarcas = consultar(dias.length + 1, () => chamar('marcacoes', { empresa: emp, data })).catch(() => null);
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
       if (v !== vez) return;
       /* Nada enviado na data: avisa já, sem esperar o resto. */
       if (!conf && !contagens.length) return esconder(), msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
-      const [lista, guardadas] = await Promise.all([pLista, pMarcas]);
+      const [lista, guardadas, saldosNovos] = await Promise.all([pLista, pMarcas, pSaldos]);
       if (v !== vez) return;
+      saldos = saldosNovos;
       pedido = (lista.recontagens || {})[pasta()] || null;
       const r = montar(contagens, pedido, data);
       lidas = contagens;
       const nova = Q.lerVisto(estado.usuario);
-      Object.assign(nova.contagens, porDia); nova.pedidos[emp] = pedido;
+      Object.assign(nova.contagens, porDia); nova.pedidos[emp] = pedido; nova.saldos = saldos;
       if (guardadas) nova.marcas[emp + '|' + data] = guardadas.marcas || {};
       Q.guardarVisto(nova);
       $('corpo').inert = false;
@@ -925,7 +959,14 @@
       desenhar(r, (guardadas && guardadas.marcas) || {});
     } catch (e) { if (v === vez) msg(e.message + (antigo ? ' Mostrando o que foi visto às ' + antigo + '; toque em Atualizar (↻).' : '')); }
   }
-  const montar = (contagens, ped, data) => conf ? Q.resultado(empresa(), conf, M.somarNoPdv(empresa(), (estado.motel || {})[pasta()], conf, contagens, Q.casa), ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
+  let aptosFora = [];
+  const somadas = contagens => {
+    const l = M.somarNoPdv(empresa(), (estado.motel || {})[pasta()], conf, contagens, Q.casa);
+    aptosFora = (l.find(c => c && c.tipo === 'apartamentos') || {}).naoConferidos || [];
+    return l;
+  };
+  const avisoAptos = () => aptosFora.length ? 'Apartamentos não conferidos (' + aptosFora.length + '): ' + aptosFora.join(', ') + '. O PDV não inclui os produtos deles, por isso pode aparecer falta.' : '';
+  const montar = (contagens, ped, data) => (aptosFora = [], conf) ? Q.resultado(empresa(), conf, somadas(contagens), ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
   const esconder = () => { base = atual = null; $('corpo').hidden = true; mostrarAba(); };
   function desenhar(r, m) {
       marcas = m; base = r;
@@ -943,20 +984,21 @@
   }
 
   let ocupado = false;
-  async function recontagem(itens, aviso) {
+  async function recontagem(itens, aviso, remover) {
     if (ocupado) return;
     ocupado = true; for (const id of ['recontar', 'encerrar']) $(id).disabled = true;
     msg('Enviando…');
     try {
-      const r = await pedir('recontagem', { data: base.data, quando: hoje() + ' ' + agora(), itens });
+      const r = await pedir('recontagem', { data: base.data, quando: hoje() + ' ' + agora(), itens, remover });
       pedido = r.pedido || null;
+      const doDia = K.pedidoDoDia(pedido, base.data);
       for (const l of base.linhas) {
-        if (!pedido || pedido.data !== base.data || !pedido.itens.includes(l.chave)) Object.assign(l, { pedidoEm: '', recontado: false });
+        if (!doDia || !doDia.itens.includes(l.chave)) Object.assign(l, { pedidoEm: '', recontado: false });
         else if (itens.includes(l.chave)) Object.assign(l, { pedidoEm: (pedido.desde || {})[l.chave] || pedido.quando, recontado: false });
       }
       selecionados.clear(); recalcular();
       const faltam = base.linhas.filter(l => l.pedidoEm && !l.recontado).length;
-      msg(!itens.length && faltam ? 'O Google ainda mostra ' + faltam + ' item(ns) em recontagem. Toque em Atualizar (↻) e tente de novo.' : aviso);
+      msg(!itens.length && !remover && faltam ? 'O Google ainda mostra ' + faltam + ' item(ns) em recontagem. Toque em Atualizar (↻) e tente de novo.' : aviso);
     } catch (e) { msg(e.message); }
     ocupado = false; for (const id of ['recontar', 'encerrar']) $(id).disabled = false; contarSelecao();
   }

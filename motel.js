@@ -98,19 +98,20 @@
     return { empresa: empresa.nome, aptos: p.aptos, produtos: p.itens.length, noKit: p.itens.filter(i => i.kit).length, novos: novos.length };
   }
 
-  /* dif: { código: quantidade a mais (+) ou a menos (-) }. Vazio = completo. */
-  function marcar(motel, conf, apto, dif, quem, quando) {
+  /* dif: { código: quantidade a mais (+) ou a menos (-) }. Vazio = completo. pulado = não deu para conferir (ocupado). */
+  function marcar(motel, conf, apto, dif, quem, quando, pulado) {
     const limpo = {};
     for (const it of motel.itens) {
       const d = Math.max(-it.kit, Math.round(dif[it.cod] || 0));
       if (it.kit && d) limpo[it.cod] = d;
     }
-    conf.apt[apto] = { dif: limpo, quem, quando };
+    conf.apt[apto] = pulado ? { dif: {}, quem, quando, pulado: true } : { dif: limpo, quem, quando };
   }
   const marcados = (motel, conf) => Object.keys(conf.apt).filter(n => +n >= 1 && +n <= motel.aptos).length;
 
   function totais(motel, conf, sismotel) {
-    const aptos = Object.keys(conf.apt).map(Number).filter(n => n >= 1 && n <= motel.aptos).sort((a, b) => a - b);
+    const todos = Object.keys(conf.apt).map(Number).filter(n => n >= 1 && n <= motel.aptos).sort((a, b) => a - b);
+    const naoConferidos = todos.filter(n => conf.apt[n].pulado), aptos = todos.filter(n => !conf.apt[n].pulado);
     const porApto = [];
     for (const n of aptos) for (const it of motel.itens) {
       const d = conf.apt[n].dif[it.cod];
@@ -125,7 +126,7 @@
       return { cod: it.cod, nome: it.nome, grupo: it.grupo, aptos: nos, coz, pdv, sismotel: sis, dif };
     });
     const quantos = (l, sinal) => l.filter(x => x.dif * sinal > 0).length;
-    return { marcados: aptos.length, pendentes: motel.aptos - aptos.length, incompletos: aptos.filter(n => Object.keys(conf.apt[n].dif).length).length,
+    return { naoConferidos, marcados: aptos.length, pendentes: motel.aptos - aptos.length, incompletos: aptos.filter(n => Object.keys(conf.apt[n].dif).length).length,
       linhas, porApto, faltaAptos: C.arred(porApto.reduce((a, x) => a + (x.dif < 0 ? -x.dif : 0), 0)), faltas: quantos(linhas, -1), sobras: quantos(linhas, 1) };
   }
 
@@ -134,7 +135,11 @@
     const r = novaConf(data);
     for (const e of envios) {
       if (!e || e.tipo !== 'motel' || e.data !== data || !e.apt) continue;
-      for (const n in e.apt) if (!r.apt[n] || String(e.apt[n].quando) >= String(r.apt[n].quando)) r.apt[n] = e.apt[n];
+      /* Conferido vale mais que "não conferido"; entre iguais, o mais recente. */
+      for (const n in e.apt) {
+        const a = r.apt[n], b = e.apt[n];
+        if (!a || (!!a.pulado !== !!b.pulado ? a.pulado : String(b.quando) >= String(a.quando))) r.apt[n] = b;
+      }
       if (e.cozQuando && e.cozQuando >= r.cozQuando) { r.coz = e.coz || {}; r.cozQuando = e.cozQuando; }
     }
     return r;
@@ -172,7 +177,7 @@
       const a = conf.apt[n];
       if (!a) continue;
       const cods = Object.keys(a.dif);
-      if (!cods.length) linhas.push([numero(n), 'Completo', '', '', '', a.quem]);
+      if (!cods.length) linhas.push([numero(n), a.pulado ? 'Não conferido' : 'Completo', '', '', '', a.quem]);
       for (const c of cods) linhas.push([numero(n), 'Incompleto', c, (motel.itens.find(i => i.cod === c) || {}).nome || '', a.dif[c], a.quem]);
     }
     for (const it of motel.itens) if (conf.coz[it.cod]) linhas.push(['Cozinha', '', it.cod, it.nome, conf.coz[it.cod], meta.usuario]);
@@ -193,12 +198,12 @@
     const junta = juntar(envios, conf.data), coz = cozinhaDe(contagens, conf.data);
     if (coz) junta.coz = Object.fromEntries(m.itens.map(i => [i.cod, coz[C.chaveCod(i.cod)]]).filter(x => x[1] !== undefined));
     const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
-    const itens = [];
-    for (const l of totais(m, junta, null).linhas) {
+    const itens = [], somados = totais(m, junta, null);
+    for (const l of somados.linhas) {
       const x = todos.find(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
       if (x) itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv], obs: '' });
     }
-    const soma = { tipo: 'apartamentos', conferencia: conf.id, empresa: C.nomeArq(empresa.nome), grupo: conf.grupo, local: conf.local, data: conf.data,
+    const soma = { tipo: 'apartamentos', naoConferidos: somados.naoConferidos.map(numero), conferencia: conf.id, empresa: C.nomeArq(empresa.nome), grupo: conf.grupo, local: conf.local, data: conf.data,
       hora: envios.map(e => e.hora || '').sort().pop() || '00:00', aparelho: 'apartamentos+cozinha',
       usuario: [...new Set(envios.map(e => e.usuario).filter(Boolean))].join(', ') || 'Apartamentos', itens };
     return contagens.filter(c => !(c && c.tipo !== 'motel' && c.conferencia === conf.id || c && c.tipo !== 'motel' && !c.conferencia && c.data === conf.data

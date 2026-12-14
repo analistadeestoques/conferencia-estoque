@@ -116,6 +116,9 @@
     return p.map(Number);
   }
 
+  /* "1.500" digitado na contagem: pode ser mil e quinhentos ou um e meio. Devolve os trechos em dúvida. */
+  const duvidaMilhar = s => String(s).trim().split(/[\s+;]+/).filter(x => /^[1-9]\d{0,2}\.\d{3}$/.test(x));
+
   /* Colagem do Excel (tab) ou CSV com ponto e vírgula, com aspas. */
   function linhas(texto) {
     texto = String(texto || '').replace(/^\ufeff/, '');
@@ -672,7 +675,7 @@
     return [cab.join(';'), ...ls].join('\r\n');
   }
 
-  const backup = estado => JSON.stringify(estado);
+  const backup = estado => JSON.stringify(Object.assign({}, estado, { chaves: undefined }));
   function lerBackup(texto) {
     const o = JSON.parse(texto);
     const obj = x => x && typeof x === 'object' && !Array.isArray(x);
@@ -744,9 +747,7 @@
   }
   const temItens = (grupo, local) => grupo.itens.some(i => localItem(i) === local);
   const vinculado = (empresa, local, grupo) => ((empresa.vinculos || {})[local] || []).includes(grupo);
-  /* Porções não existe no Bar da piscina: o grupo não aparece nem entra na contagem de lá (os produtos não são apagados). */
-  const semGrupo = (grupo, local) => norm(local).includes('piscina') && norm(grupo) === 'porcoes';
-  const gruposNoLocal = (empresa, local) => empresa.setores.filter(s => !semGrupo(s.nome, local) && (temItens(s, local) || vinculado(empresa, local, s.nome)));
+  const gruposNoLocal = (empresa, local) => empresa.setores.filter(s => temItens(s, local) || vinculado(empresa, local, s.nome));
   function vincular(empresa, local, grupo, ligado) {
     const v = empresa.vinculos = empresa.vinculos || {};
     v[local] = (v[local] || []).filter(g => g !== grupo).concat(ligado ? [grupo] : []);
@@ -792,7 +793,7 @@
   /* Setor que veio dos produtos tem o nome do sistema: só muda quando estiver vazio. */
   function conferirVazio(empresa, local) {
     if (local === ALMOX) throw new Error('O Almoxarifado é o padrão de toda empresa.');
-    if (empresa.setores.some(s => temItens(s, local))) throw new Error('Este setor tem produtos. Desative, exclua ou mude os produtos de setor em Menu → Itens.');
+    if (empresa.setores.some(s => temItens(s, local))) throw new Error('Este setor tem produtos. Para renomear ou excluir o setor, antes mova, desative ou exclua os produtos dele em Cadastros › Itens.');
   }
   function excluirLocal(empresa, local) {
     conferirVazio(empresa, local);
@@ -870,7 +871,7 @@
     return mudou;
   }
 
-  const CHAVES_PRIVADAS = ['visiveis', 'usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario'];
+  const CHAVES_PRIVADAS = ['visiveis', 'usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'usuario', 'chaves'];
   function backupSemPins(estado) {
     const o = Object.assign({}, estado);
     for (const k of CHAVES_PRIVADAS) delete o[k];
@@ -880,7 +881,7 @@
   function finalizacao(estado, empresaId, grupo, local, usuario, data, hora, familia) {
     const empresa = estado.empresas.find(e => e.id === empresaId);
     const setores = empresa.setores.filter(s => grupoDe(s.nome) === grupo && (!familia || nomeArq(s.nome) === familia))
-      .map(s => Object.assign({}, s, { itens: s.itens.filter(i => (!local || localItem(i) === local) && !semGrupo(s.nome, localItem(i))), data, resp: s.resp || usuario }))
+      .map(s => Object.assign({}, s, { itens: s.itens.filter(i => !local || localItem(i) === local), data, resp: s.resp || usuario }))
       .filter(s => s.itens.length);
     const total = { total: 0, contados: 0, nao_contado: 0, sem_saldo: 0, ok: 0, sobra: 0, falta: 0 };
     for (const s of setores) { const r = resumo(s); for (const k in total) total[k] += r[k]; }
@@ -1053,6 +1054,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, semGrupo, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

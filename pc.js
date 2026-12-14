@@ -134,11 +134,19 @@
   function editarCad(rotulo, nome, salvar, excluidas) {
     const d = el('dialog'), f = el('form', 'fGrupo');
     const topo = el('div', 'topo'), fechar = botao('Fechar', () => d.close()); topo.append(el('h3', '', 'Editar ' + rotulo), fechar);
+    const erro = el('div', 'erroCad'); erro.setAttribute('role', 'alert');
     const rot = el('label', '', 'Nome'), campo = el('input'); campo.value = nome; campo.autocomplete = 'off'; rot.append(campo);
     const l1 = el('div', 'row'), ok = el('button', 'p', 'Salvar'); ok.type = 'submit'; l1.append(ok, botao('Cancelar', () => d.close()));
-    const l2 = el('div', 'row'); for (const [t, fn, msg] of excluidas) l2.append(botao(t, () => { d.close(); if (msg) A.cad.executar(fn, msg); else fn(); }, 'x'));
-    f.append(rot, l1); if (excluidas.length) f.append(l2);
-    f.onsubmit = ev => { ev.preventDefault(); const n = campo.value.trim(); d.close(); if (n && n !== nome) salvar(n); };
+    const l2 = el('div', 'row'); for (const [t, fn, msg] of excluidas) l2.append(botao(t, () => { if (msg) { d.close(); return A.cad.executar(fn, msg); } const r = fn(); if (r && r.erro) erro.textContent = r.erro; else d.close(); }, 'x'));
+    f.append(rot, erro, l1); if (excluidas.length) f.append(l2);
+    /* Recusado (nome em uso, setor com itens, conferência aberta): a janela fica aberta e diz por quê. */
+    f.onsubmit = async ev => {
+      ev.preventDefault(); const n = campo.value.trim(); erro.textContent = '';
+      if (!n || n === nome) return d.close();
+      ok.disabled = true; const r = await salvar(n); ok.disabled = false;
+      if (r && r.erro) { erro.textContent = r.erro; return; }
+      d.close();
+    };
     d.append(topo, f); document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal(); campo.select();
   }
   const editarGrupo = (g, acoes) => editarCad('grupo', g.nome, n => A.cad.renomear(g.id, n),
@@ -240,7 +248,9 @@
 
     /* Barra dos passos + Novo cadastro */
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
-    const comAptos = ehMotel(e) && A.podeVerResultado();
+    const comAptos = ehMotel(e) && A.podeVerResultado() && !A.soRecebe();
+    /* Computador que só recebe a lista: cadastro feito aqui se perderia na próxima lista recebida. */
+    const avisoRecebe = A.soRecebe() && A.souAdmin() ? [el('p', 'avisoCad', 'Neste computador os cadastros são só para consulta. Empresas, setores, grupos e itens se alteram no computador que envia a lista. Para usar este no lugar dele: Configurações › Enviar lista de itens.')] : [];
     if (passoCad === 4 && !comAptos) passoCad = 3;
     /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
     const comReq = A.identificado() && A.pode('conferir');
@@ -334,7 +344,7 @@
           lista.append(r);
         });
       }
-      raiz.replaceChildren(titulo(), barra, ...(passoCad ? [topo] : []), lista);
+      raiz.replaceChildren(titulo(), barra, ...avisoRecebe, ...(passoCad ? [topo] : []), lista);
       return;
     }
 
@@ -379,7 +389,7 @@
       caixa.replaceChildren(...nos);
     }
     tabela();
-    raiz.replaceChildren(titulo(), barra, topo, caixa);
+    raiz.replaceChildren(titulo(), barra, ...avisoRecebe, topo, caixa);
   }
 
   /* ---------- Configurações ---------- */

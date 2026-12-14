@@ -11,7 +11,7 @@
   const liberado = id => !$(id).hidden && !$(id).closest('section').hidden;
 
   /* ---------- dados do Google ---------- */
-  const dados = { conferencias: null, contagens: {}, erro: '', quando: 0, quem: '' };
+  const dados = { conferencias: null, contagens: {}, saldos: {}, erro: '', quando: 0, quem: '' };
   let buscando = null;
   const recusa = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
   const lerContagens = r => r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
@@ -26,7 +26,7 @@
   const voando = {};
   function buscarDia(empresa, d) {
     const k = empresa + '|' + d;
-    if (!voando[k]) voando[k] = A.chamar('contagens', { auth: A.auth(), empresa, data: d })
+    if (!voando[k]) voando[k] = A.chamar('contagens', { auth: A.auth(), empresa, data: d, soDia: true })
       .then(r => { dados.contagens[k] = { quando: Date.now(), l: lerContagens(r) }; })
       .finally(() => { delete voando[k]; });
     return voando[k];
@@ -58,12 +58,15 @@
         /* Um pedido só traz o que o Google já tem pronto, pelas conferências vistas por último. */
         const dias = [...new Set((dados.conferencias || []).filter(paraContar).flatMap(c => Q.dias(c.data, A.hoje())))]
           .filter(d => vencida(empresa + '|' + d, d, forcar));
-        const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d }))]);
+        const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d, soDia: true }))]);
         dias.forEach((d, i) => { if (prontos[i + 1]) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(prontos[i + 1]) }; });
         const r = prontos[0] || await A.chamar('conferencias', { auth });
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
+        /* Conferência de outro dia: vale o saldo guardado dela. Script antigo não conhece: segue com o atual. */
+        const velhos = [...new Set(r.conferencias.filter(paraContar).map(c => c.data).filter(d => d < A.hoje()))];
+        if (velhos.length) dados.saldos = await A.chamar('saldosGuardados', { auth, empresa, datas: velhos }).then(x => x.saldos || {}, () => dados.saldos);
         dados.antigo = false;
         const v = Q.lerVisto(A.usuario());
         v.conferencias = r.conferencias; Object.assign(v.contagens, dados.contagens);
@@ -122,7 +125,7 @@
       return temSaldo(c) ? { texto: 'Pronto para enviar', cls: 'pronto', acao: saldo('Ver saldo', 'btn fixo') }
         : { texto: 'Falta o saldo', cls: 'falta', acao: saldo('Informar saldo', 'btn fixo p') };
     }
-    const r = Q.resultado(e, c, window.Motel.somarNoPdv(e, (A.estado().motel || {})[nomeArq()], c, contagensGuardadas(c), Q.casa), pedidoDe(c));
+    const r = Q.resultado(e, c, window.Motel.somarNoPdv(e, (A.estado().motel || {})[nomeArq()], c, contagensGuardadas(c), Q.casa), pedidoDe(c), dados.saldos[c.id]);
     if (Q.emRecontagem(r)) return { texto: 'Em recontagem', cls: 'falta', acao: conferir('Conferir'), r };
     if (r.enviadas) return { texto: 'Contagem recebida', cls: 'ok', acao: conferir('Conferir'), r };
     return { texto: 'No celular', cls: 'nada', acao: null, encerrar: pode(), r };
@@ -164,6 +167,7 @@
       .sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id)[0];
     return antes ? curta(antes.data) + ' · ' + antes.diferencas + (antes.diferencas === 1 ? ' diferença' : ' diferenças') : '—';
   }
+  const atraso = d => { const n = Math.round((Date.parse(A.hoje()) - Date.parse(d)) / 864e5); return n === 1 ? 'Aberta desde ontem' : 'Aberta há ' + n + ' dias'; };
   const doDia = () => daEmpresa().filter(c => c.data === dia || !c.concluida && c.data < dia && dia === A.hoje()).sort((a, b) => b.id - a.id);
 
   async function enviar(botaoEnviar) {
@@ -243,7 +247,7 @@
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
         celula(tr, Q.idTxt(c.id), 'id');
-        celula(tr, c.local, 'neg'); celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); celula(tr, diaCurto(c.data), 'sem-quebra');
+        celula(tr, c.local, 'neg'); celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); { const td = celula(tr, diaCurto(c.data), 'sem-quebra'); if (!c.concluida && c.data < A.hoje()) { tr.classList.add('atrasada'); td.append(el('div', 'semSaldo', atraso(c.data))); } }
         celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
         celula(tr, Q.itens(e, c.local, c.grupo).length, 'n');
         celula(tr, ultima(c));
@@ -667,6 +671,20 @@
     for (const g of r.grupos) for (const x of Q.itens(e, r.local, g)) if (!m.has(K.chave(x.it))) m.set(K.chave(x.it), x.it);
     return [...m].map(([k, it]) => ({ k, it })).sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
   }
+  /* Saldo de hoje que já está no app (do e-mail do OMIE ou de Informar saldo): não precisa colar de novo.
+     Vale só o grupo informado hoje; saldo de outro dia não entra. */
+  function saldoDoApp(r) {
+    const e = empDe(r), m = A.saldoEm(), info = A.saldoInfo(), q = {}, vistos = [];
+    for (const g of r.grupos) {
+      const k = [e.id, r.local, g].join('|');
+      if (m[k] !== A.hoje()) continue;
+      for (const x of Q.itens(e, r.local, g)) if (x.s.sys[x.it.id] !== undefined) q[K.chave(x.it)] = x.s.sys[x.it.id];
+      vistos.push(info[k] && info[k].dia === m[k] ? info[k] : {});
+    }
+    if (!Object.keys(q).length) return null;
+    const antigo = vistos.sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || '')))[0];
+    return { q, app: true, dia: A.hoje(), hora: antigo.hora || '', por: antigo.por || '' };
+  }
   /* Quantidade ideal = soma das colunas preenchidas. */
   const colunasDe = (r, k) => r.colunas.map(c => (r.valores[k] || {})[c.id]);
   const idealDe = (r, k) => Q.requisitar(colunasDe(r, k), 0);
@@ -855,12 +873,12 @@
       cartoes.append(b);
     }
 
-    const itens = itensDaReq(r), saldo = rq.saldos[r.id];
+    const itens = itensDaReq(r), saldo = rq.saldos[r.id] || saldoDoApp(r);
     const saldoDe = k => saldo && saldo.q[k] !== undefined ? saldo.q[k] : null;
     const pedirDe = k => Q.requisitar(colunasDe(r, k), saldoDe(k));
     const resumo = el('strong'), info = el('span', 'nota');
     resumo.id = 'pcResumo';
-    const bSaldo = botao('Informar saldo', () => { rq.colar = { id: r.id, texto: '', mostrar: 'todos', escolhas: {} }; P.pintar(); scrollTo(0, 0); }, saldo ? 'btn' : 'btn p');
+    const bSaldo = botao(saldo && saldo.app ? 'Informar outro saldo' : 'Informar saldo', () => { rq.colar = { id: r.id, texto: '', mostrar: 'todos', escolhas: {} }; P.pintar(); scrollTo(0, 0); }, saldo ? 'btn' : 'btn p');
     bSaldo.id = 'pcInformarReq'; bSaldo.disabled = !itens.length;
     /* Itens ignorados (não serão pedidos) saem da contagem e do pedido, mas continuam na lista, marcados. */
     const pedir = itens.filter(l => !ignorado(r, l.k));
@@ -868,7 +886,7 @@
     if (saldo) {
       const n = pedir.filter(l => pedirDe(l.k) > 0).length, sem = pedir.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
       resumo.textContent = 'Requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
-      info.textContent = 'Saldo informado ' + quandoSaldo(saldo);
+      info.textContent = saldo.app ? 'Saldo de hoje, ' + (saldo.hora ? 'às ' + saldo.hora : 'já gravado no app') + (saldo.por ? ' · ' + saldo.por : '') : 'Saldo informado ' + quandoSaldo(saldo);
       esq.append(resumo, info);
       if (sem) esq.append(el('strong', 'semSaldo', sem + (sem === 1 ? ' item sem saldo' : ' itens sem saldo')));
     } else {
@@ -994,9 +1012,13 @@
     if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
     if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
     const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
+    /* Regra de empresa que este usuário não vê, ou que foi renomeada ou excluída. */
+    const regras = ag.lista.filter(empDe), semEmpresa = ag.lista.length - regras.length;
+    if (semEmpresa) nos.push(el('p', 'nota', semEmpresa + (semEmpresa === 1 ? ' regra é' : ' regras são') + ' de empresa que não aparece para o seu usuário.'));
+    if (semEmpresa && !regras.length) return nos;
     if (!ag.lista.length) return [...nos, el('p', 'nota', 'Nenhuma regra criada. Use “+ Novo cadastro › Nova regra de agendamento” para gerar e enviar a conferência sozinha, no dia e horário marcados.')];
     const caixa = el('div', 'caixa rolar');
-    caixa.append(tabela(['Empresa', 'Setor', 'Grupo(s)', 'Dias', 'Horário', 'Responsável', 'Situação', ''], ag.lista.map(r => {
+    caixa.append(tabela(['Empresa', 'Setor', 'Grupo(s)', 'Dias', 'Horário', 'Responsável', 'Situação', ''], regras.map(r => {
       const tr = el('tr'), e = empDe(r);
       celula(tr, e.nome); celula(tr, r.local, 'neg');
       celula(tr, r.grupos.map(g => Q.nomeGrupo(e, g)).join(', '), 'semi');

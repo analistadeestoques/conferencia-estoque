@@ -28,10 +28,10 @@
   /* ---------- conferência ---------- */
   const conf = () => motel().conf;
   function comecar() { const m = motel(); m.conf = M.novaConf(''); aberto = null; A.salvar(); }
-  function marcar(n, dif) {
+  function marcar(n, dif, pulado) {
     const c = conf();
     if (!c.data) c.data = A.hoje();
-    M.marcar(motel(), c, n, dif, A.usuario(), A.hoje() + ' ' + A.agora());
+    M.marcar(motel(), c, n, dif, A.usuario(), A.hoje() + ' ' + A.agora(), pulado);
     delete c.enviada;
     A.salvar();
   }
@@ -58,24 +58,27 @@
   const oQueMudou = (m, a) => Object.entries(a.dif).map(([cod, d]) => (d < 0 ? 'falta ' + -d : 'sobra ' + d) + ' ' + ((m.itens.find(i => i.cod === cod) || {}).nome || cod)).join(', ');
   function desenhar() {
     const m = motel(), c = conf(), feitos = M.marcados(m, c), lista = aberto === null;
+    const pulados = Object.values(c.apt).filter(a => a.pulado).length;
     $('oTitulo').textContent = lista ? 'Apartamentos' : 'Apto ' + num(aberto);
-    $('oStat').textContent = lista ? A.emp().nome + ' · PDV · ' + feitos + ' de ' + m.aptos + (c.enviada ? ' · enviada' : '') + (c.data && c.data !== A.hoje() ? ' · iniciada em ' + dia(c.data) : '')
+    $('oStat').textContent = lista ? A.emp().nome + ' · PDV · ' + feitos + ' de ' + m.aptos + (pulados ? ' · ' + pulados + (pulados === 1 ? ' não conferido' : ' não conferidos') : '') + (c.enviada ? ' · enviada' : '') + (c.data && c.data !== A.hoje() ? ' · iniciada em ' + dia(c.data) : '')
       : 'Marque o que está faltando (−) ou sobrando (+)';
     $('oAptos').hidden = !lista; $('oPainel').hidden = lista;
     $('oFim').hidden = !lista; $('oFim').disabled = feitos < m.aptos;
     $('oFim').textContent = noCelular() ? 'Enviar para o computador' : 'Finalizar conferência';
     $('oRes').hidden = !lista || noCelular() || !A.podeVerResultado();
-    $('oNova').hidden = !lista || noCelular();
+    $('oNova').hidden = !lista || (noCelular() && !(c.data && c.data !== A.hoje()));
     $('oAptos').replaceChildren(...(lista ? Array.from({ length: m.aptos }, (_, i) => {
-      const n = i + 1, a = c.apt[n], inc = !!a && Object.keys(a.dif).length > 0;
+      const n = i + 1, a = c.apt[n], pul = !!a && !!a.pulado, inc = !!a && !pul && Object.keys(a.dif).length > 0;
       const lin = el('div', 'apto'), nome = el('span', '', 'Apto ' + num(n));
       if (inc) nome.append(el('small', '', oQueMudou(m, a)));
-      const ok = botao('✔ OK', a && !inc ? 'ok' : '', () => { marcar(n, {}); desenhar(); });
+      const ok = botao('✔ OK', a && !inc && !pul ? 'ok' : '', () => { marcar(n, {}); desenhar(); });
       const falta = botao('Incompleto', inc ? 'inc' : '', () => { rolagem = window.scrollY; abrirApto(n); });
-      ok.setAttribute('aria-pressed', !!a && !inc); falta.setAttribute('aria-pressed', inc);
+      const nao = botao('Não conferido', 'naoconf' + (pul ? ' pul' : ''), () => { marcar(n, {}, true); desenhar(); });
+      nao.setAttribute('aria-pressed', pul); nao.setAttribute('aria-label', 'Apartamento ' + num(n) + ' não conferido');
+      ok.setAttribute('aria-pressed', !!a && !inc && !pul); falta.setAttribute('aria-pressed', inc);
       ok.setAttribute('aria-label', 'Apartamento ' + num(n) + ' completo');
       falta.setAttribute('aria-label', 'Apartamento ' + num(n) + ' incompleto');
-      lin.append(nome, ok, falta);
+      lin.append(nome, ok, falta, nao);
       return lin;
     }) : []));
     if (lista) return $('oPainel').replaceChildren();
@@ -102,7 +105,8 @@
   function abrir() {
     if (!A.identificado()) return A.pedirUsuario();
     /* Conferência de outro dia já enviada: começa uma nova. */
-    if (conf().enviada && conf().data !== A.hoje()) comecar();
+    const c = conf();
+    if (c.data && c.data !== A.hoje() && (c.enviada || !M.marcados(motel(), c) || confirm('A conferência dos apartamentos de ' + dia(c.data) + ' ficou sem enviar (' + M.marcados(motel(), c) + ' de ' + motel().aptos + ' marcados).\n\nOK: começar a de hoje do zero.\nCancelar: continuar a de ' + dia(c.data) + '.'))) comecar();
     $('oMsg').textContent = '';
     mostrarTela(true);
     abrirApto(null);

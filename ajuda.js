@@ -59,6 +59,8 @@ window.AJUDA = {
         'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
         'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
+        'Empresas, setores, grupos e itens só se alteram no computador que envia a lista. Nos outros, a tela é para consulta.',
+        'Empresa ou grupo usado em conferência, agendamento, requisição ou na importação do OMIE não pode ser renomeado.',
         'Itens desativados ficam no botão “Itens inativos”, na aba Itens. Ali dá para ativar de novo ou excluir.',
         'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens. Na Início do computador, o botão “Liberar aptos para conferência” (ao lado de “Enviar para o celular”) libera a conferência: a partir daí, “Conferir apartamentos” aparece na lista de “trocar empresa” do celular. Marque OK ou Incompleto e envie. Quando os apartamentos chegarem, a conferência do PDV (Conferir) mostra o contado de cada item como Apartamentos + Cozinha. A Cozinha é contada na conferência do setor Cozinha.'
       ]],

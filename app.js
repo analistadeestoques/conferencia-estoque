@@ -111,7 +111,7 @@
     recebendo = true;
     let mapa = recebidas.emp === e.id && recebidas.data === data ? recebidas.mapa : new Map();
     try {
-      const r = await chamar('contagens', { auth: estado.pins[estado.usuario], empresa: C.nomeArq(e.nome), data });
+      const r = await chamar('contagens', { auth: auth_(), empresa: C.nomeArq(e.nome), data });
       const contagens = r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
       const lidas = K.comparar(e, contagens, { data, pedido: (infoLista().recontagens || {})[C.nomeArq(e.nome)] }).linhas;
       mapa = new Map(lidas.filter(l => l.fisico !== null || l.tipo === 'conflito').map(l => [l.chave, l]));
@@ -192,7 +192,7 @@
     if (!confirm('Pedir recontagem de “' + it.nome + '”?\n\nA contagem atual deste item é apagada nos aparelhos de contagem. Para o primeiro número ficar registrado, finalize a contagem antes.')) return;
     try {
       const quando = hoje() + ' ' + agora();
-      const r = await chamar('recontagem', { auth: estado.pins[estado.usuario], empresa: C.nomeArq(emp().nome), data: hoje(), quando, itens: [K.chave(it)] });
+      const r = await chamar('recontagem', { auth: auth_(), empresa: C.nomeArq(emp().nome), data: hoje(), quando, itens: [K.chave(it)] });
       const todas = Object.assign({}, infoLista().recontagens);
       if (r.pedido) todas[C.nomeArq(emp().nome)] = r.pedido;
       if (infoLista().origem) { gravarInfo({ recontagens: todas }); avisos(); lista(); }
@@ -240,6 +240,11 @@
     $('bRecont').setAttribute('aria-label', 'Recontagem pedida: ' + n.recont + (n.recont === 1 ? ' item' : ' itens'));
   }
 
+  /* "1.500" pode ser mil e quinhentos ou um e meio: pergunta em vez de adivinhar. */
+  function lerDigitado(texto) {
+    for (const x of C.duvidaMilhar(texto)) if (confirm('Você digitou ' + x + '.\n\nOK: ' + x.replace('.', '') + ' (sem casas decimais)\nCancelar: ' + x.replace('.', ',').replace(/0+$/, '').replace(/,$/, '') + ' (com vírgula)')) texto = texto.replace(x, x.replace('.', ''));
+    return C.numsContagem(texto);
+  }
   function linha(it) {
     const s = setor();
     const d = el('div'), nm = el('div', 'nm'), titulo = el('div', 'titulo');
@@ -312,7 +317,7 @@
       const c = campos.find(x => x.k === k).c, p = pontosDe(s, it);
       if (!p) return false;
       if (!c.value.trim()) return true;
-      const v = C.numsContagem(c.value);
+      const v = lerDigitado(c.value);
       if (!v) { c.setCustomValidity('Use só números'); c.reportValidity(); c.select(); return false; }
       p[k] = p[k].concat(v); c.value = '';
       guardar(p); nomeado(); salvar(); pintar(); status(); return true;
@@ -420,7 +425,7 @@
     }
     function somar() {
       if (!inp.value.trim()) return true;
-      const v = C.numsContagem(inp.value);
+      const v = lerDigitado(inp.value);
       if (!v) { inp.setCustomValidity('Use só números'); inp.reportValidity(); inp.select(); return false; }
       s.cont[it.id] = (s.cont[it.id] || []).concat(v); inp.value = '';
       nomeado(); salvar(); pintar(); status(); return true;
@@ -529,7 +534,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 128;
+  const VERSAO = 130;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -549,6 +554,11 @@
   /* Senha: evita contar no nome de outra pessoa por engano. Não é segurança forte. */
   const cadastrado = nome => (estado.usuarios || []).find(n => C.norm(n) === C.norm(nome));
   const temPin = nome => !!(nome && estado.pins && estado.pins[nome]);
+  /* O Google manda só um verificador da senha (v:…), que não serve para entrar. A senha embaralhada fica só no aparelho de quem entrou. */
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const confere = async (guardado, hash) => !!guardado && !!hash && (guardado.startsWith('v:') ? guardado === 'v:' + await sha('v:' + hash) : guardado === hash);
+  const auth_ = () => (estado.chaves || {})[estado.usuario] || (estado.pins || {})[estado.usuario];
+  const guardarChave = (nome, hash) => { estado.chaves = { [nome]: hash }; };
   async function resumoPin(nome, pin) {
     /* "sais" preserva a senha de quem teve o nome corrigido. */
     return resumoSal((estado.sais && estado.sais[nome]) || C.norm(nome), pin);
@@ -568,6 +578,7 @@
      que o fetch/abort não tenha resolvido ainda (igual ao chamar() de tratamento.js). */
   async function chamar(acao, dados, cfg) {
     const c = cfg || servidor(), limite = 30000;
+    if (['usuarios', 'iniciar', 'salvar', 'senha', 'excluir', 'codigo', 'recuperar'].includes(acao)) dados = Object.assign({ v: 2 }, dados);
     const corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
     const pedido = fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: c.chave }, dados)), signal: corta.signal }).then(res => res.json());
     pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
@@ -586,14 +597,24 @@
   function aplicarUsuarios(r) {
     if (!r.usuarios || !r.usuarios.length) return;
     const viaAntes = minhas().map(e => e.id).join();
+    /* Aparelho que vem da versão anterior: a senha de quem está dentro passa a ser guardada à parte. */
+    const minha = (estado.pins || {})[estado.usuario];
+    if (estado.usuario && !(estado.chaves || {})[estado.usuario] && minha && !minha.startsWith('v:')) guardarChave(estado.usuario, minha);
     for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis']) if (r[k] !== undefined) estado[k] = r[k];
     if (estado.usuario && !estado.usuarios.includes(estado.usuario)) {
       estado.usuario = '';
       try { sessionStorage.removeItem(SESSAO); } catch (e) { /* sem sessão */ }
     }
     salvar();
+    conferirMinhaSenha();
     /* Mudaram as empresas liberadas: redesenha já. */
     if (minhas().map(e => e.id).join() !== viaAntes) { tudo(); salvar(); } else cabecalho();
+  }
+  /* A senha foi trocada em outro aparelho: pede para entrar de novo, em vez de falhar a cada envio. */
+  async function conferirMinhaSenha() {
+    const nome = estado.usuario;
+    if (!identificado() || await confere((estado.pins || {})[nome], auth_()) || estado.usuario !== nome) return;
+    estado.chaves = {}; salvar(); sair();
   }
   async function sincronizar() {
     if (!servidor() || recPendente) return;
@@ -682,7 +703,7 @@
   }
   const guardarSenha = (nome, hash) => {
     estado.pins = estado.pins || {}; estado.definida = estado.definida || {};
-    estado.pins[nome] = hash; estado.definida[nome] = true;
+    estado.pins[nome] = hash; estado.definida[nome] = true; guardarChave(nome, hash);
   };
   function pedirNovaSenha(nome, antigo) {
     mostrar('trocar'); trocando = { nome, antigo }; $('uPin').focus();
@@ -702,15 +723,16 @@
     if (!nome) return recusa();
     if (!temPin(nome)) return estado.admin ? erro('Peça ao administrador uma senha provisória.') : pedirNovaSenha(nome, '');
     let hash = await resumoPin(nome, senha);
-    if (estado.pins[nome] !== hash && servidor()) { await sincronizar(); nome = comLogin(login); if (!nome) return recusa(); hash = await resumoPin(nome, senha); }
-    if (estado.pins[nome] !== hash) {
+    if (!await confere(estado.pins[nome], hash) && servidor()) { await sincronizar(); nome = comLogin(login); if (!nome) return recusa(); hash = await resumoPin(nome, senha); }
+    if (!await confere(estado.pins[nome], hash)) {
       /* Administrador esqueceu a senha: o código de recuperação, de 8 números, vale uma vez. */
-      if (nome !== estado.admin || !/^\d{8}$/.test(senha) || hash !== estado.recuperacao) return recusa();
+      if (nome !== estado.admin || !/^\d{8}$/.test(senha) || !await confere(estado.recuperacao, hash)) return recusa();
       if (servidor()) recPendente = hash;
       pedirNovaSenha(nome, '');
       return erro('Código aceito. Crie a nova senha.');
     }
     if (!(estado.definida && estado.definida[nome])) return pedirNovaSenha(nome, hash);
+    guardarChave(nome, hash);
     concluir(nome);
   }
   async function trocarSenha(senha, repetida, erro) {
@@ -727,6 +749,7 @@
         if (!e.semRede) return erro(e.message);
         if (!antigo) return erro('Para trocar a senha é preciso internet.');
         alert('Sem internet. Você entra agora com a senha atual e cria a nova na próxima vez.');
+        guardarChave(nome, antigo);
         return concluir(nome);
       }
     }
@@ -770,8 +793,8 @@
   }
   function situacaoConf(c) {
     const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id];
-    const p = (infoLista().recontagens || {})[c.empresa];
-    const rec = p && p.data === c.data ? its.filter(x => {
+    const p = K.pedidoDoDia((infoLista().recontagens || {})[c.empresa], c.data);
+    const rec = p ? its.filter(x => {
       const k = K.chave(x.it);
       return p.itens.includes(k) && (!env || ((p.desde || {})[k] || p.quando) > env);
     }).length : 0;
@@ -874,6 +897,24 @@
     }
     try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); localStorage.setItem(KSALDOEM + '-info', JSON.stringify(info)); } catch (e) { /* só afeta a situação na tela */ }
   }
+  /* Saldo que o Google importou do e-mail do OMIE: marca os grupos com a data e a hora dele.
+     Não troca a marca de um saldo mais novo, informado neste computador. Devolve true se algo mudou. */
+  function carimbarImportado(x) {
+    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.dia) || !Array.isArray(x.grupos)) return false;
+    gravarInfo({ importado: { empresa: x.empresa, grupos: x.grupos } });
+    const e = estado.empresas.find(v => C.norm(v.nome) === C.norm(x.empresa)), m = saldoEm(), info = {};
+    if (!e) return false;
+    try { Object.assign(info, JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}); } catch (erro) { /* começa vazio */ }
+    const hora = String(x.hora || ''), por = String(x.por || '');
+    let mudou = false;
+    for (const [local, grupo] of x.grupos) {
+      const k = chaveGrupo(e.id, local, C.nomeArq(grupo)), daqui = info[k] && info[k].dia === m[k] ? info[k].hora || '' : '';
+      if (m[k] && m[k] + daqui >= x.dia + hora) continue;
+      m[k] = x.dia; info[k] = { dia: x.dia, hora, por }; mudou = true;
+    }
+    if (mudou) try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); localStorage.setItem(KSALDOEM + '-info', JSON.stringify(info)); } catch (erro) { return false; }
+    return mudou;
+  }
   /* Tela Informar saldo: grava o que foi colado nos grupos escolhidos. */
   /* pares = [{ sid: grupo, id: item, q: quantidade }], já conferidos na tela. */
   function gravarSaldo(empresaId, local, pares) {
@@ -896,6 +937,8 @@
   /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
   const soConfere = () => !!servidor() && infoLista().origem === false && matchMedia('(pointer: coarse)').matches;
 
+  /* A lista vem de outro computador: empresas, setores, grupos e itens mudados aqui se perderiam. */
+  const soRecebe = () => !!servidor() && infoLista().origem === false;
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
@@ -910,14 +953,15 @@
     $('mTrat').hidden = !identificado() || !servidor() || !pode('consulta') || matchMedia('(pointer: coarse)').matches;
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
-    $('mItensEd').hidden = !!servidor() && infoLista().origem === false;
+    $('mItensEd').hidden = soRecebe();
     $('gRel').hidden = $('mComp').hidden && $('mTrat').hidden;
     $('mAdmTxt').textContent = !estado.admin ? 'Este aparelho ainda não tem administrador.' : souAdmin() ? 'Você é o administrador deste aparelho.' : '';
     /* Cadastros são do administrador; o resto segue as marcas de cada usuário. */
     const restrito = !!estado.admin && !souAdmin(), conferencia = soConfere();
     for (const id of ['bExcel', 'bSaldo']) $(id).hidden = !pode('importar');
     for (const id of ['gCad', 'gAp']) $(id).hidden = restrito;
-    for (const id of ['bItens', 'mMotel']) $(id).hidden = restrito || conferencia;
+    for (const id of ['bItens', 'mMotel']) $(id).hidden = restrito || conferencia || soRecebe();
+    for (const id of ['mLocais', 'mSetores', 'mEmpresas']) $(id).hidden = soRecebe();
     $('gItens').hidden = !pode('importar') && (restrito || conferencia);
     $('gInv').hidden = !pode('inventario');
     $('mRs').hidden = conferencia || !pode('restaurar');
@@ -931,7 +975,7 @@
     const codigo = String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
     const rec = await resumoPin(estado.admin, codigo);
     if (servidor()) {
-      try { await chamar('codigo', { auth: estado.pins[estado.admin], recuperacao: rec }); }
+      try { await chamar('codigo', { auth: auth_(), recuperacao: rec }); }
       catch (e) { return alert('O código não foi trocado. ' + e.message); }
     }
     estado.recuperacao = rec; salvar();
@@ -988,7 +1032,7 @@
         x.onclick = async () => {
           if (!confirm('Excluir o usuário “' + n + '”? As contagens já feitas continuam com o nome dele.')) return;
           if (servidor()) {
-            try { await chamar('excluir', { auth: estado.pins[estado.admin], nome: n }); }
+            try { await chamar('excluir', { auth: auth_(), nome: n }); }
             catch (e) { $('aMsg').textContent = e.message; return; }
           }
           estado.usuarios = estado.usuarios.filter(u => u !== n);
@@ -1028,7 +1072,7 @@
     let semScript = false, semEmpresas = false;
     if (servidor()) {
       try {
-        const r = await chamar('salvar', { auth: estado.pins[estado.admin], antigo, nome: novo, login, hash, permissoes, visiveis });
+        const r = await chamar('salvar', { auth: auth_(), antigo, nome: novo, login, hash, permissoes, visiveis });
         semScript = !!permissoes && !r.permissoes;
         semEmpresas = !!visiveis && !r.visiveis;
       } catch (e) { return erro(e.message); }
@@ -1039,14 +1083,14 @@
       estado.permissoes = estado.permissoes || {}; estado.visiveis = estado.visiveis || {};
       for (const k of ['pins', 'logins', 'definida', 'permissoes', 'visiveis']) { if (estado[k][antigo] !== undefined) estado[k][novo] = estado[k][antigo]; delete estado[k][antigo]; }
       estado.usuarios[estado.usuarios.indexOf(antigo)] = novo;
-      if (estado.usuario === antigo) estado.usuario = novo;
+      if (estado.usuario === antigo) { if ((estado.chaves || {})[antigo]) guardarChave(novo, estado.chaves[antigo]); estado.usuario = novo; }
       if (estado.admin === antigo) estado.admin = novo;
       for (const e of estado.empresas) for (const s of e.setores) if (s.resp) s.resp = s.resp.split(', ').map(n => n === antigo ? novo : n).join(', ');
     }
     estado.logins[novo] = login;
     if (permissoes && !semScript) { estado.permissoes = estado.permissoes || {}; estado.permissoes[novo] = permissoes; }
     if (visiveis && !semEmpresas) { estado.visiveis = estado.visiveis || {}; if (visiveis.length) estado.visiveis[novo] = visiveis; else delete estado.visiveis[novo]; }
-    if (hash) { estado.pins[novo] = hash; estado.definida[novo] = novo === estado.admin; }
+    if (hash) { estado.pins[novo] = hash; if (novo === estado.usuario) guardarChave(novo, hash); estado.definida[novo] = novo === estado.admin; }
     salvar(); cabecalho(); listaUsuarios(); fecharForm();
     if (semScript || semEmpresas) return erro('Salvo, mas as permissões NÃO: o script do Google ainda não está atualizado.');
     erro(antigo ? 'Salvo.' : 'Salvo. “' + novo + '” entra com o login ' + login + ' e a senha provisória.');
@@ -1221,12 +1265,18 @@
     if (pedido()) meta.recontagem = pedido().id;
     const conf = confDe(emp(), localAtual(), famNome(fam));
     if (conf) { meta.conferencia = conf.id; f.conf = conf; }
-    f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(K.contagemDe(estado, emp().id, grupo, localAtual(), meta)) });
+    /* O que este aparelho já tinha enviado desta conferência e depois apagou vai como apagado. Item aguardando recontagem não. */
+    f.ref = conf ? 'c' + conf.id : [data, C.nomeArq(emp().nome), localAtual(), fam].join('|');
+    const antes = ((infoLista().jaEnviados || {})[f.ref] || []).filter(k => !pedidas().includes(k));
+    const c = K.contagemDe(estado, emp().id, grupo, localAtual(), meta, antes);
+    f.apagados = c.itens.filter(i => !i.q.length).length;
+    f.chaves = c.itens.filter(i => i.q.length).map(i => K.chave(i));
+    f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(c) });
     return f;
   }
   function resumoFim() {
     $('fMsg').textContent = '';
-    const r = montar().total;
+    const f = montar(), r = f.total;
     const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
     const conf = confDe(emp(), localAtual(), famNome($('fGrupo').value));
     $('fOnde').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
@@ -1235,12 +1285,13 @@
     const parciais = emp().setores.filter(s => C.nomeArq(s.nome) === $('fGrupo').value)
       .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && emBranco(s, i)).length, 0);
     if (parciais) $('fMsg').textContent = 'Atenção: ' + parciais + (parciais === 1 ? ' item está' : ' itens estão') + ' com ponto em branco. A diferença vai considerar só o que foi digitado.';
-    $('fOk').disabled = !r.contados;
-    if (!r.contados) $('fMsg').textContent = r.total ? 'Nenhum item contado neste grupo.' : 'Este grupo não tem itens no setor escolhido.';
+    $('fOk').disabled = !r.contados && !f.apagados;
+    if (f.apagados) $('fMsg').textContent = ($('fMsg').textContent + ' ' + f.apagados + (f.apagados === 1 ? ' item apagado depois do envio anterior deixa' : ' itens apagados depois do envio anterior deixam') + ' de valer no computador.').trim();
+    if (!r.contados && !f.apagados) $('fMsg').textContent = r.total ? 'Nenhum item contado neste grupo.' : 'Este grupo não tem itens no setor escolhido.';
   }
   $('bFim').onclick = () => {
     if (!identificado()) return pedirUsuario();
-    const fams = emp().setores.filter(s => s.itens.length && !C.semGrupo(s.nome, localAtual())).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+    const fams = emp().setores.filter(s => s.itens.length).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
     if (!fams.length) return alert('Esta empresa ainda não tem itens.');
     if (!servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return abrirServidor(); }
     const atual = C.nomeArq(setor().nome), chaves = fams.map(s => C.nomeArq(s.nome));
@@ -1251,11 +1302,13 @@
   };
   $('fGrupo').onchange = resumoFim;
   $('fOk').onclick = async () => {
-    const f = montar();
+    const f = montar(), faltam = f.total.nao_contado;
+    if (faltam && !confirm((faltam === 1 ? '1 item ainda não foi contado.' : faltam + ' itens ainda não foram contados.') + '\n\nEnviar mesmo assim? No computador, aparecem como Não contado. Se acabou o produto, conte 0.')) return;
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
-    gravarInfo({ aMao: '' });
+    const ja = Object.entries(Object.assign({}, infoLista().jaEnviados, { [f.ref]: [...new Set(((infoLista().jaEnviados || {})[f.ref] || []).filter(k => pedidas().includes(k)).concat(f.chaves))] })).slice(-30);
+    gravarInfo({ aMao: '', jaEnviados: Object.fromEntries(ja) });
     if (f.conf) marcarEnviada(f.conf, f.conf.grupo);
     if (contandoAqui) dispatchEvent(new Event('conf:finalizada'));
     avisos();
@@ -1309,7 +1362,7 @@
   async function mandarSaldos() {
     const fila = lerSaldoFila(), itens = Object.values(fila);
     if (!itens.length || !enviaSaldo()) return null;
-    const r = await chamar('salvarSaldo', { auth: estado.pins[estado.usuario], aparelho: idAparelho(), itens });
+    const r = await chamar('salvarSaldo', { auth: auth_(), aparelho: idAparelho(), itens });
     /* Só sai da fila o que não mudou de novo enquanto enviava. */
     const agora = lerSaldoFila();
     for (const k in fila) if (JSON.stringify(agora[k]) === JSON.stringify(fila[k])) delete agora[k];
@@ -1338,7 +1391,7 @@
   }
   async function enviarLista(auto) {
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
-    const r = await chamar('salvarLista', { auth: estado.pins[estado.admin], aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
+    const r = await chamar('salvarLista', { auth: auth_(), aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
     if (r.assumida) localStorage.removeItem(KSALDO);
     gravarInfo(r.assumida ? { origem: true, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
     avisos();
@@ -1371,6 +1424,7 @@
           gravarInfo({ saldoVisto: r.saldo.seq });
           if (mudou) { salvar(); tudo(); salvar(); }
         }
+        if (!digitando() && carimbarImportado(r.saldoEm)) tudo();
         if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) await enviarLista(true);
         return;
       }
@@ -1380,6 +1434,7 @@
       gravarInfo({ quando: r.quando || '' });
       let mudou = false;
       if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
+      if (carimbarImportado(r.saldoEm)) mudou = true;
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || {};
       for (const nome in agoraPedidos) {
@@ -1490,6 +1545,12 @@
   /* Celular aberto: procura conferência nova ou recontagem de tempos em tempos. */
   setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
 
+  /* Computador aberto: recebe sozinho o saldo e a lista novos. Não interrompe quem está digitando ou com janela aberta. */
+  setInterval(() => {
+    const a = document.activeElement, escrevendo = a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.tagName === 'INPUT' && a.type !== 'checkbox');
+    if (!toque() && document.visibilityState === 'visible' && navigator.onLine && identificado() && !escrevendo && !document.querySelector('dialog[open]')) sincronizarLista();
+  }, 60000);
+
   /* O que a tela de conferência das contagens usa. */
   window.App = { sair, emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
     abrirEmpresa: id => { estado.sel = { emp: id, set: '' }; salvar(); tudo(); salvar(); },
@@ -1501,8 +1562,9 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm,
-    empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: () => estado.pins[estado.usuario], sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
+    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe,
+    saldoInfo: () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } },
+    empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
   /* Menu */
   const fechar = () => $('dMenu').close();
@@ -1565,7 +1627,8 @@
         ['Renomear', () => renomear(e, 'Novo nome da empresa')],
         ['Excluir', () => {
           if (estado.empresas.length < 2) { alert('É preciso manter pelo menos uma empresa.'); return false; }
-          if (!confirm('Excluir a empresa “' + e.nome + '” com todos os grupos e setores?')) return false;
+          if (!confirm('Excluir a empresa “' + e.nome + '” com todos os grupos, setores e ' + itensDe(e.setores.reduce((n, s) => n + s.itens.length, 0)) + '?\n\nVale para todos os aparelhos. Um backup é baixado antes.')) return false;
+          baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
           estado.empresas = estado.empresas.filter(x => x !== e); return true; }, 'x']]])
     },
     nova: {
@@ -1810,8 +1873,10 @@
     if (!f) return;
     let novo;
     try { novo = C.lerBackup(await f.text()); } catch (e) { return alert('Arquivo de backup inválido.'); }
-    if (!confirm('Substituir TODOS os dados deste tablet pelo backup?')) return;
-    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis', 'usuario']) novo[k] = estado[k];
+    const itensDoBackup = C.contarItens(C.listaItens(novo)), principal = podeEnviar() && infoLista().origem;
+    if (!confirm('Substituir TODOS os dados deste aparelho pelo backup (' + itensDe(itensDoBackup) + ')?' + (principal ? '\n\nATENÇÃO: este é o computador que envia a lista. Os itens e os SALDOS do backup passam a valer para TODOS os aparelhos em segundos.' : '') + '\n\nUm backup do que está aqui agora é baixado antes.')) return;
+    if (!bloqueado) baixar('backup_antes_de_restaurar_' + hoje() + '.json', C.backup(estado), 'application/json');
+    if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis', 'usuario', 'chaves']) novo[k] = estado[k];
     estado = novo; bloqueado = false; aviso(''); converter(); mudou();
   };
 
@@ -1940,6 +2005,22 @@
     return { ok: true };
   };
   const limpo = t => String(t || '').replace(/\s+/g, ' ').trim();
+  /* Conferências, agendamentos, requisições e a importação do OMIE acham a empresa e o grupo pelo nome.
+     Devolve o motivo para não renomear, ou '' quando ninguém usa. */
+  async function usoDoNome(e, grupo) {
+    if (!servidor()) return '';
+    const auth = auth_(), emp_ = C.nomeArq(e.nome), g = grupo && C.nomeArq(grupo.nome), usa = x => x.empresa === emp_ && (!g || (x.grupos || [x.grupo]).includes(g)), onde = [];
+    const imp = infoLista().importado;
+    if (imp && C.norm(imp.empresa) === C.norm(e.nome) && (!g || imp.grupos.some(x => C.nomeArq(x[1]) === g))) onde.push('a importação do saldo do OMIE');
+    try {
+      const [c, a, r] = await Promise.all([chamar('conferencias', { auth }), chamar('agendamentos', { auth }), chamar('requisicoes', { auth })]);
+      const abertas = c.conferencias.filter(x => usa(x) && (!g || !x.concluida));
+      if (abertas.length) onde.push(g ? 'conferência aberta (' + abertas.map(x => Q.idTxt(x.id)).join(', ') + ')' : 'conferências já registradas');
+      if (a.agendamentos.some(usa)) onde.push('regra em Agendamentos');
+      if (r.requisicoes.some(usa)) onde.push('Requisição');
+    } catch (x) { return 'Não deu para verificar se o nome está em uso. ' + x.message; }
+    return onde.length ? 'Não dá para renomear: o nome é usado em ' + onde.join(', ') + '. Com outro nome, ' + (onde.length === 1 ? 'isso deixaria' : 'eles deixariam') + ' de funcionar.' : '';
+  }
   const cad = {
     criarEmpresa: (nome, copiarDe) => comDesfazer('Empresa criada.', () => {
       nome = limpo(nome); if (!nome) throw new Error('Informe o nome da empresa.');
@@ -1965,9 +2046,20 @@
     }),
     renomearSetor: (empId, local) => { const n = pedir('Novo nome do setor', local); if (!n || n === local) return; return comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }); },
     excluirSetor: (empId, local) => { if (!confirm('Excluir o setor “' + local + '” da empresa “' + empPor(empId).nome + '”?')) return; return comDesfazer('Setor excluído.', () => { C.excluirLocal(empPor(empId), local); estado.sel = { emp: empId, set: '', loc: C.ALMOX }; }); },
-    renomearEmpresa: (id, n) => comDesfazer('Empresa renomeada.', () => { empPor(id).nome = limpo(n); }),
+    renomearEmpresa: async (id, n) => {
+      const e = empPor(id); n = limpo(n);
+      if (estado.empresas.some(x => x !== e && C.norm(x.nome) === C.norm(n))) return { erro: 'Já existe a empresa “' + n + '”.' };
+      if (C.nomeArq(n) !== C.nomeArq(e.nome)) { const uso = await usoDoNome(e); if (uso) return { erro: uso }; }
+      return comDesfazer('Empresa renomeada.', () => { e.nome = n; });
+    },
     renomearSetorPara: (empId, local, n) => comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }),
-    renomear: (id, n) => comDesfazer('Grupo renomeado.', () => { const s = emp().setores.find(x => x.id === id); if (s) C.renomearGrupo(emp(), s, n); }),
+    renomear: async (id, n) => {
+      const e = emp(), s = e.setores.find(x => x.id === id); n = limpo(n);
+      if (!s) return { erro: 'Grupo não encontrado.' };
+      if (e.setores.some(x => x !== s && C.norm(x.nome) === C.norm(n))) return { erro: 'Esta empresa já tem o grupo “' + n + '”.' };
+      if (C.nomeArq(n) !== C.nomeArq(s.nome)) { const uso = await usoDoNome(e, s); if (uso) return { erro: uso }; }
+      return comDesfazer('Grupo renomeado.', () => C.renomearGrupo(e, s, n));
+    },
     linhas: t => TELAS[t].linhas(),
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
   };
