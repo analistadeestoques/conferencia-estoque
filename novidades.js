@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [131, '14/12/2026', 'O aviso de atualização passa a mostrar o número e as novidades da versão que chegou. Antes podia mostrar os da versão anterior.'],
   [130, '14/12/2026', 'Conferência: cada conferência guarda o saldo do dia dela. Se ficar aberta para o dia seguinte, o saldo novo do sistema não muda mais as faltas e sobras. A tela Conferir mostra de que dia é o saldo e tem o botão "Usar o saldo atual". Celular: número apagado depois do envio deixa de valer, e o app avisa quando há item sem contar. Motéis: apartamento "Não conferido" e fim da falta falsa na planilha. Cadastros: o app explica quando não dá para renomear ou excluir. Requisição usa o saldo de hoje que já está no app.'],
   [129, '14/12/2026', 'Computador: quando o saldo chega sozinho pelo e-mail do OMIE, a Início não mostra mais "Falta o saldo" nos grupos importados. Em Comparar setores, aparece a data e a hora desse saldo.'],
   [128, '08/12/2026', 'Motéis: a linha "Apartamentos" saiu da Início do computador. No lugar, o botão "Liberar aptos para conferência" fica ao lado de "Enviar para o celular". Quando o celular envia os apartamentos, a conferência do PDV passa a mostrar a soma Apartamentos + Cozinha como contagem do PDV (Conferir).'],
