@@ -25,7 +25,7 @@ window.AJUDA = {
       ]],
       ['4. Motivo, observação e recontagem', [
         'Em cada item há um ícone com o menu: motivo da diferença, observação e pedido de recontagem.',
-        'Quando o computador pede recontagem, aparece um ícone laranja com o número de itens. Toque nele para ver só esses itens e toque de novo para voltar a todos.',
+        'Quando o computador pede recontagem, o celular mostra só os itens pedidos. Toque no ícone laranja para ver todos e toque de novo para voltar aos pedidos.',
         'Recontar é contar de novo o item pedido e conferir se a diferença mudou.'
       ]],
       ['5. Enviar para o computador', [
@@ -78,6 +78,8 @@ window.AJUDA = {
         'Finalizar: só é possível depois que todas as recontagens pedidas voltarem.',
         'Finalizar sem escolher o número (Sem ID): o app reconhece as contagens do dia; marque as que quer finalizar. Para corrigir uma linha da planilha escolhida antes, abra “Linhas que você escolheu” e toque em Trocar.',
         'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Finalizar. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
+        'No Bar da piscina, cada item mostra quanto foi contado em cada ponto (Restaurante, Bar piscina e Bar molhado).',
+        'Relatório por dia: botão no alto da tela. Escolha a empresa, o dia e um ou mais setores. Salvar imagem guarda a lista inteira para enviar no WhatsApp.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
       ]],
       ['Histórico de conferências', [
@@ -91,7 +93,7 @@ window.AJUDA = {
       ]],
       ['6. Requisição', [
         'Monte uma vez em Cadastros › Requisição: + Novo cadastro › Nova requisição (empresa, setor e grupos). Crie as colunas pelo +, com o nome que quiser, e preencha quanto cada lugar precisa ter. Os três pontinhos editam ou excluem.',
-        'Na aba Requisição, clique no botão da requisição: aparecem os itens e a quantidade ideal, que é a soma das colunas.',
+        'Na aba Requisição, clique no botão da requisição: aparecem os itens e a quantidade ideal, que é a soma das colunas. Nas doses, com as colunas “Garrafas” e “Doses por garrafa”, a quantidade ideal é uma vezes a outra.',
         'Clique em Informar saldo, cole as linhas do sistema (Ctrl+V), confira e clique em Usar este saldo. Requisitar é a quantidade ideal menos o saldo.',
         'Esse saldo não é gravado nem altera o saldo das conferências: ao fechar ou recarregar o app, cole de novo.'
       ]],

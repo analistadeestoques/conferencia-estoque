@@ -10,7 +10,8 @@
   /* O que um aparelho contou em um grupo: sem saldo. apagados = chaves que este aparelho já enviou e depois apagou:
      vão com a lista vazia, para o número antigo deixar de valer no computador. */
   function contagemDe(estado, empresaId, grupo, local, meta, apagados) {
-    const empresa = estado.empresas.find(e => e.id === empresaId);
+    const empresa = estado.empresas.find(e => e.id === empresaId), nomesPontos = meta.nomesPontos;
+    meta = Object.assign({}, meta); delete meta.nomesPontos;
     const itens = [];
     for (const s of empresa.setores) {
       if (C.grupoDe(s.nome) !== grupo || (meta.familia && C.nomeArq(s.nome) !== meta.familia)) continue;
@@ -22,6 +23,9 @@
           continue;
         }
         const x = { familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', cat: it.cat || '', q, obs: s.obs[it.id] || '' };
+        /* Quanto foi contado em cada ponto (Restaurante, Bar piscina…). Só vai se fechar com a contagem. */
+        const pt = ((estado.pontos || {})[it.id] || []).map(v => Array.isArray(v) ? v : v === null ? [] : [v]);
+        if (nomesPontos && pt.length === nomesPontos.length && JSON.stringify(pt.flat()) === JSON.stringify(q)) x.pt = pt.map((l, n) => [nomesPontos[n], soma(l), l.length]).filter(p => p[2]).map(p => p.slice(0, 2));
         const mot = C.motivosDe(estado, it.id, meta.data);
         if (mot.length) x.mot = mot;
         itens.push(x);
@@ -49,7 +53,7 @@
       if (!lidas.has(x.it.id)) lidas.set(x.it.id, []);
       const l = lidas.get(x.it.id).filter(o => o.aparelho !== c.aparelho);
       if (!i.q.length) { lidas.set(x.it.id, l); continue; }
-      l.push({ aparelho: c.aparelho, usuario: c.usuario, quando: momento(c), total: soma(i.q), obs: i.obs || '',
+      l.push({ aparelho: c.aparelho, usuario: c.usuario, quando: momento(c), total: soma(i.q), obs: i.obs || '', pt: Array.isArray(i.pt) ? i.pt.filter(p => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1])) : [],
         mot: Array.isArray(i.mot) ? i.mot.filter(m => m && typeof m.m === 'string' && m.q > 0) : [] });
       lidas.set(x.it.id, l);
     }
@@ -70,7 +74,8 @@
       const saldo = s.sys[it.id] === undefined ? null : s.sys[it.id];
       const r = { chave: chave(it), familia: s.nome, cod: it.cod || '', nome: it.nome, un: it.un || '', local: C.localItem(it),
         saldo, fisico: null, dif: null, tipo: 'nao_contado', pedidoEm, recontado, ultima,
-        quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | '),
+        quem: l.map(o => o.usuario + ': ' + C.fmt(o.total)).join(' | '),
+        pontos: l.filter(o => o.pt.length).map(o => ({ quem: o.usuario, pt: o.pt })), obs: [...new Set(l.map(o => o.obs).filter(Boolean))].join(' | '),
         motivos: l.slice().sort((a, b) => b.quando.localeCompare(a.quando)).map(o => o.mot || []).find(m => m.length) || [], motPor: '' };
       const comMotivo = l.slice().reverse().find(o => (o.mot || []).length);
       if (comMotivo) r.motPor = comMotivo.usuario;

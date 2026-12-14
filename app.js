@@ -202,9 +202,9 @@
 
   /* Contar, Não contados, Divergências e Recontagem (no funil do topo): usam o mesmo filtro de situação. */
   function marcarAbas() {
-    const f = $('filtro').value, itens = noLocal().itens, s = setor();
+    const f = $('filtro').value, itens = noLocal().itens, s = setor(), rec = recontando();
     const n = { '': itens.length, nao_contado: itens.filter(it => situacao(s, it).tipo === 'nao_contado').length, div: itens.filter(it => ['falta', 'sobra'].includes(situacao(s, it).tipo)).length,
-      recont: itens.filter(i => pedidas().includes(K.chave(i))).length };
+      recont: itens.filter(i => (rec || pedidas()).includes(K.chave(i))).length };
     for (const b of $('abas').children) {
       const v = b.dataset.f, ativa = v === f;
       b.classList.toggle('p', ativa); b.setAttribute('aria-pressed', ativa);
@@ -225,13 +225,15 @@
     const conf = confDe(emp(), loc(), setor().nome);
     $('fxEmp').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome;
     $('fxLoc').textContent = onde;
-    const total = n[''], feitos = total - n.nao_contado, largura = (total ? 100 * feitos / total : 0) + '%';
+    /* Recontando, o andamento e o ✔ de enviar valem só para os itens pedidos. */
+    const rec = recontando(), total = rec ? rec.length : n[''], faltam = rec ? noLocal().itens.filter(i => rec.includes(K.chave(i)) && situacao(setor(), i).tipo === 'nao_contado').length : n.nao_contado;
+    const feitos = total - faltam, largura = (total ? 100 * feitos / total : 0) + '%';
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
     $('progBarra').style.width = $('fxBarra').style.width = largura;
     $('progN').textContent = feitos + ' de ' + total + (visao ? ' · ' + visao : '');
     $('fxN').textContent = feitos + '/' + total + (visao ? ' · ' + visao : '');
     $('fxRec').hidden = !n.recont;
-    $('bPronto').hidden = !(total && !n.nao_contado);
+    $('bPronto').hidden = !(total && !faltam);
     pintarConf();
     $('bRecont').hidden = !n.recont;
     $('bRecont').setAttribute('aria-pressed', $('filtro').value === 'recont');
@@ -486,7 +488,7 @@
     /* Sem conferência aceita: os robôs. As solicitadas ficam só na caixa do topo. */
     if (ocioso || aceitar) {
       pintores = [];
-      $('q').value = ''; $('filtro').value = '';
+      $('q').value = ''; $('filtro').value = ''; recontVista = '';
       /* Se a cena já está na tela, não recomeça a conversa. */
       if (!$('lista').querySelector('.ocioso')) {
         $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
@@ -497,11 +499,15 @@
       avisos();
       return;
     }
+    /* Recontagem que chega (ou é aberta) mostra só os itens pedidos; o ícone laranja volta a todos. */
+    const rec = recontando(), recChave = rec ? loc() + '|' + setor().id + '|' + rec.join('|') : '';
+    if (recChave && recChave !== recontVista) { $('filtro').value = 'recont'; $('q').value = ''; }
+    recontVista = recChave;
     const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
     const itens = aqui.filter(it => {
       if (q && !C.norm(it.nome + ' ' + it.cod).includes(q)) return false;
       const t = situacao(s, it).tipo;
-      if (f === 'recont') return pedidas().includes(K.chave(it));
+      if (f === 'recont') return (rec || pedidas()).includes(K.chave(it));
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
     pintores = [];
@@ -534,7 +540,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 131;
+  const VERSAO = 132;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -791,15 +797,24 @@
     gravarInfo({ enviadas: Object.assign({}, infoLista().enviadas, { [c.id]: hoje() + ' ' + agora() }),
       fotos: Object.assign({}, infoLista().fotos, { [chaveGrupo(e.id, c.local, grupo)]: fotoCont(e, c.local, grupo) }) });
   }
-  function situacaoConf(c) {
+  /* Itens da conferência que ainda faltam recontar (pedidos depois do último envio deste aparelho). */
+  function aRecontarDe(c) {
     const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id];
     const p = K.pedidoDoDia((infoLista().recontagens || {})[c.empresa], c.data);
-    const rec = p ? its.filter(x => {
-      const k = K.chave(x.it);
-      return p.itens.includes(k) && (!env || ((p.desde || {})[k] || p.quando) > env);
-    }).length : 0;
+    return p ? its.map(x => K.chave(x.it)).filter(k => p.itens.includes(k) && (!env || ((p.desde || {})[k] || p.quando) > env)) : [];
+  }
+  function situacaoConf(c) {
+    const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id], rec = aRecontarDe(c).length;
     return { itens: its.length, recontar: rec, enviada: !!env && !rec };
   }
+  /* Celular só recontando o grupo aberto: as chaves pedidas. null = contagem normal, inclusive quando o pedido chega no meio dela. */
+  function recontando() {
+    const c = toque() && grupos().length ? confDe(emp(), loc(), setor().nome) : null, info = infoLista();
+    if (!c || ((info.iniciadas || {})[c.id] && !(info.enviadas || {})[c.id])) return null;
+    const l = aRecontarDe(c);
+    return l.length ? l : null;
+  }
+  let recontVista = '';
   function abrirConf(c) {
     const e = Q.empresaDe(estado.empresas, c.empresa), its = Q.itens(e, c.local, c.grupo);
     if (!its.length) return alert('Este aparelho ainda não tem os itens desta conferência. Aguarde a lista chegar.');
@@ -812,7 +827,10 @@
         for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; if (estado.motivos) delete estado.motivos[x.it.id]; }
       }
     }
-    gravarInfo({ iniciadas: Object.assign({}, iniciadas, { [c.id]: true }), aMao: hoje() });
+    /* Aparelho que só vai recontar não começa a conferência inteira. */
+    const soRec = s.recontar && !iniciadas[c.id];
+    gravarInfo(Object.assign({ aMao: hoje() }, soRec ? {} : { iniciadas: Object.assign({}, iniciadas, { [c.id]: true }) }));
+    recontVista = '';
     fecharLocal(); avisoConf = null;
     revendo = s.enviada ? c.id : null;
     $('q').value = ''; $('filtro').value = '';
@@ -1268,7 +1286,7 @@
     /* O que este aparelho já tinha enviado desta conferência e depois apagou vai como apagado. Item aguardando recontagem não. */
     f.ref = conf ? 'c' + conf.id : [data, C.nomeArq(emp().nome), localAtual(), fam].join('|');
     const antes = ((infoLista().jaEnviados || {})[f.ref] || []).filter(k => !pedidas().includes(k));
-    const c = K.contagemDe(estado, emp().id, grupo, localAtual(), meta, antes);
+    const c = K.contagemDe(estado, emp().id, grupo, localAtual(), Object.assign({ nomesPontos: PONTOS }, meta), antes);
     f.apagados = c.itens.filter(i => !i.q.length).length;
     f.chaves = c.itens.filter(i => i.q.length).map(i => K.chave(i));
     f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(c) });
@@ -1302,8 +1320,10 @@
   };
   $('fGrupo').onchange = resumoFim;
   $('fOk').onclick = async () => {
-    const f = montar(), faltam = f.total.nao_contado;
-    if (faltam && !confirm((faltam === 1 ? '1 item ainda não foi contado.' : faltam + ' itens ainda não foram contados.') + '\n\nEnviar mesmo assim? No computador, aparecem como Não contado. Se acabou o produto, conte 0.')) return;
+    const f = montar(), rec = f.conf && C.nomeArq(setor().nome) === $('fGrupo').value ? recontando() : null;
+    const faltam = rec ? rec.filter(k => !f.chaves.includes(k)).length : f.total.nao_contado;
+    if (faltam && !confirm((faltam === 1 ? '1 item ' + (rec ? 'pedido ainda não foi recontado.' : 'ainda não foi contado.') : faltam + ' itens ' + (rec ? 'pedidos ainda não foram recontados.' : 'ainda não foram contados.'))
+      + (rec ? '\n\nEnviar mesmo assim? O item sai da recontagem neste celular. Se acabou o produto, conte 0.' : '\n\nEnviar mesmo assim? No computador, aparecem como Não contado. Se acabou o produto, conte 0.'))) return;
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();

@@ -28,7 +28,7 @@
   }
   if (!estado || !servidor || sessao !== hoje() || !estado.usuario) {
     msg('Abra o app neste computador, conecte ao Google e entre com o seu login. Depois toque em Conferência.');
-    for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
+    for (const id of ['emp', 'data', 'buscar', 'relDia']) $(id).disabled = true;
     return;
   }
   /* Já entrou: nome e Sair aparecem mesmo sem permissão, para dar para trocar de usuário. */
@@ -36,7 +36,7 @@
   $('sair').hidden = false;
   if (!C.permitido(estado, estado.usuario, 'consulta')) {
     msg('A Conferência não está liberada para o seu usuário. Fale com o administrador.');
-    for (const id of ['emp', 'data', 'buscar']) $(id).disabled = true;
+    for (const id of ['emp', 'data', 'buscar', 'relDia']) $(id).disabled = true;
     return;
   }
   /* "admin" = pode tratar: o administrador ou quem ele liberou. */
@@ -187,6 +187,8 @@
       nome.setAttribute('aria-expanded', aberto === l.chave);
       const item = cel(nome);
       item.append(el('small', '', l.local + ' · ' + l.familia + (l.quem ? ' · ' + l.quem : '')));
+      /* Quanto foi contado em cada ponto; com mais de um aparelho, diz de quem é. */
+      for (const p of l.pontos || []) item.append(el('small', '', (l.pontos.length > 1 ? p.quem + ': ' : '') + p.pt.map(([n, q]) => n + ' = ' + C.fmt(q)).join(' · ')));
       if (l.corrigido) item.append(el('small', '', 'Corrigido por ' + l.corPor + '. Original: ' + num(l.contado) + '. ' + l.corMotivo));
       cel(num(l.fisico), 'n'); cel(num(l.saldo), 'n'); cel(l.dif === null ? '' : C.sinal(l.dif), 'n').style.fontWeight = 700;
       cel(nomeSituacao(l));
@@ -332,14 +334,77 @@
   }
   $('excel').onclick = () => baixar('conferencia_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : '') + '.xlsx', K.planilha($('emp').value, atual));
   /* Tela simples de faltas e sobras, só para mostrar (print/WhatsApp): sem botões nem edição dentro da lista. */
-  $('relatorio').onclick = () => {
-    const semRec = t => atual.linhas.filter(l => l.tipo === t && K.etapa(l) !== 'recontagem').length;
-    $('relInfo').textContent = $('emp').value + (conf ? ' · ' + conf.local + ' · ' + Q.nomeGrupo(empresa(), conf.grupo) : '') + ' · ' + dataBR(atual.data);
-    resumir('relResumo', [['Faltas', semRec('falta'), 'f'], ['Sobras', semRec('sobra'), 's']]);
-    mostrarDif('relDif', () => '', atual.linhas);
-    $('dRel').showModal();
+  const diferencas = linhas => linhas.filter(l => (l.tipo === 'falta' || l.tipo === 'sobra') && K.etapa(l) !== 'recontagem').map(l => ({ nome: l.nome, tipo: l.tipo, dif: l.dif }));
+  $('relatorio').onclick = () => window.Relatorio.abrir({ titulo: 'Relatório de diferenças', arquivo: 'relatorio_' + pasta() + '_' + atual.data + (conf ? '_' + conf.id : ''),
+    sub: $('emp').value + (conf ? ' · ' + conf.local + ' · ' + Q.nomeGrupo(empresa(), conf.grupo) : '') + ' · ' + dataBR(atual.data), secoes: [{ itens: diferencas(atual.linhas) }] });
+
+  /* ---------- relatório por dia, empresa e setores ---------- */
+  const empRel = () => C.empresasVisiveis(estado, estado.usuario).find(e => e.nome === $('rdEmp').value);
+  function setoresRel() {
+    $('rdSetores').replaceChildren(...C.locaisDe(empRel()).map(n => {
+      const l = el('label', 'mot2'), x = el('input'); x.type = 'checkbox'; x.value = n; x.checked = !conf || conf.local === n || $('rdEmp').value !== $('emp').value;
+      l.append(x, el('span', '', n)); return l;
+    }));
+  }
+  $('relDia').onclick = () => {
+    $('rdEmp').replaceChildren(...C.empresasVisiveis(estado, estado.usuario).map(e => el('option', '', e.nome)));
+    $('rdEmp').value = $('emp').value; $('rdData').value = $('data').value || hoje(); $('rdData').max = hoje(); $('rdData').min = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10); /* o servidor lista 90 dias */
+    $('rdMsg').textContent = ''; $('rdGerar').disabled = false; setoresRel(); $('dRelDia').showModal();
   };
-  $('relFechar').onclick = () => $('dRel').close();
+  $('rdEmp').onchange = setoresRel;
+  $('rdCancelar').onclick = () => $('dRelDia').close();
+  /* Uma seção por conferência. Com o saldo do dia guardado, ou ainda aberta: calcula. Finalizada antes disso existir: usa o resultado gravado ao finalizar. */
+  async function montarRelDia(e, data, locais) {
+    const emp = C.nomeArq(e.nome), nomeDe = c => c.local + ' · ' + Q.nomeGrupo(e, c.grupo);
+    const doDia = (await chamar('conferencias')).conferencias.filter(c => c.empresa === emp && c.data === data && locais.includes(c.local)).sort((a, b) => b.id - a.id);
+    const valem = doDia.filter(c => !cancelada(c)), notas = [], secoes = [];
+    if (!valem.length) throw new Error('Nenhuma conferência ' + (doDia.length ? 'válida (só canceladas) ' : '') + 'em ' + dataBR(data) + ' nos setores marcados.');
+    const [cont, lst, sal, mar] = await Promise.all([chamar('contagens', { empresa: emp, data }), chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' }),
+      chamar('saldosGuardados', { empresa: emp, datas: [data] }), chamar('marcacoes', { empresa: emp, data })]);
+    const contagens = cont.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean), ped = (lst.recontagens || {})[emp] || null;
+    let gravados = null, aptos = [];
+    const feitas = new Set(), sem = [], vazias = [], recont = [], conflito = [], saldoDeAgora = [];
+    for (const c of valem) {
+      const k = c.local + '|' + c.grupo, g = (sal.saldos || {})[c.id] || null;
+      if (feitas.has(k)) continue;
+      let itens;
+      if (c.concluida && !g) {
+        if (!gravados) gravados = (await chamar('comparacoes', { empresa: emp, ano: data.slice(0, 4) }, 90000)).resultados;
+        const r = gravados.find(x => x.conferencia === c.id);
+        if (!r) { sem.push([k, Q.idTxt(c.id) + ' ' + nomeDe(c) + ' (resultado não encontrado)']); continue; }
+        itens = r.itens.map(i => ({ nome: i.nome, tipo: i.dif < 0 ? 'falta' : 'sobra', dif: i.dif }));
+      } else {
+        const comAptos = M.somarNoPdv(Q.comSaldoGuardado(e, [g]), (estado.motel || {})[emp], c, contagens, Q.casa), r = Q.resultado(e, c, comAptos, ped, g);
+        const semConf = (comAptos.find(x => x && x.tipo === 'apartamentos') || {}).naoConferidos || [];
+        if (semConf.length) aptos = semConf;
+        if (!r.enviadas) { sem.push([k, Q.idTxt(c.id) + ' ' + nomeDe(c)]); continue; }
+        const linhas = K.aplicarMarcas(r, mar.marcas || {}).linhas;
+        itens = diferencas(linhas);
+        recont.push(...linhas.filter(l => K.etapa(l) === 'recontagem').map(l => l.nome));
+        conflito.push(...linhas.filter(l => l.tipo === 'conflito' && K.etapa(l) !== 'recontagem').map(l => l.nome));
+        if (!g && data !== hoje()) saldoDeAgora.push(nomeDe(c));
+      }
+      feitas.add(k);
+      if (itens.length) secoes.push({ titulo: nomeDe(c), itens }); else vazias.push(nomeDe(c));
+    }
+    const faltam = sem.filter(x => !feitas.has(x[0])).map(x => x[1]), abertas = valem.filter(c => !c.concluida && feitas.has(c.local + '|' + c.grupo)).length;
+    secoes.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
+    for (const [t, l] of [['Sem diferença: ', vazias], ['Sem contagem: ', faltam], ['Em recontagem, fora do relatório: ', recont], ['Apartamentos não conferidos (pode aparecer falta no PDV): ', aptos.map(String)], ['Contagens em conflito, fora do relatório: ', conflito], ['Calculado com o saldo de agora, porque o do dia não foi guardado: ', saldoDeAgora]]) if (l.length) notas.push(t + l.sort((a, b) => a.localeCompare(b, 'pt-BR')).join(', ') + '.');
+    if (abertas) notas.push('Há conferência ainda não finalizada: os números podem mudar.');
+    return { titulo: 'Relatório de diferenças', arquivo: 'relatorio_' + emp + '_' + data, sub: e.nome + ' · ' + locais.join(' e ') + ' · ' + dataBR(data), secoes, notas };
+  }
+  $('rdGerar').onclick = async () => {
+    const locais = [...$('rdSetores').querySelectorAll('input:checked')].map(x => x.value), data = $('rdData').value;
+    if (!data) return ($('rdMsg').textContent = 'Escolha a data.');
+    if (!locais.length) return ($('rdMsg').textContent = 'Marque pelo menos um setor.');
+    $('rdGerar').disabled = true; $('rdMsg').textContent = 'Montando o relatório…';
+    try {
+      const d = await montarRelDia(empRel(), data, locais);
+      if (!$('dRelDia').open) return;
+      $('dRelDia').close(); window.Relatorio.abrir(d);
+    } catch (e) { $('rdMsg').textContent = e.message; }
+    finally { $('rdGerar').disabled = false; }
+  };
   $('guardar').onclick = async () => {
     if (atual.linhas.some(l => K.etapa(l) === 'recontagem')) return mostrarFim();
     if (atual.data !== hoje() && !guardado(conf) && !confirm('A comparação usa o saldo que está neste computador agora. Ele é o saldo de ' + dataBR(atual.data) + '?')) return;
@@ -525,6 +590,8 @@
       l.style.marginBottom = '12px';
       l.append(el('div', '', x.item + ' (' + C.sinal(x.valor) + ') não encontrado:'), abre, painel); caixa.push(l);
     }
+    const zerados = juntar('zerados');
+    if (zerados.length) caixa.push(lista('Sem contagem e com saldo 0 no sistema, vão como 0:', zerados));
     if (fora.length) caixa.push(lista('Não serão gravados (sem contagem, sem saldo, conflito ou recontagem):', fora));
     if (trocados) caixa.push(el('p', 'nota', trocados + ' item(ns) já têm outro número neste dia e serão substituídos.'));
     $('pPend').replaceChildren(...caixa);
@@ -1026,6 +1093,7 @@
     abaAtual = 'set'; passo = 'set';
     $('titulo').textContent = 'Comparar setores'; document.title = 'Comparar setores — Conferência de Estoque';
     for (const id of ['sA', 'sB', 'sTroca']) $(id).hidden = false;
+    $('relDia').hidden = true;
     $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page'); $('navSug').href = './?de=comp#sugestoes';
   }
   mostrarAba();

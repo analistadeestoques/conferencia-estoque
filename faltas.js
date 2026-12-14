@@ -27,9 +27,11 @@
 
   /* itens: linhas da conferência; linhas: [{l, nome, atual}] da planilha; pares: escolhas já feitas {nome no app: nome na planilha}. */
   function casar(itens, linhas, pares) {
-    const gravar = [], semPar = [], fora = [], usadas = new Set(), pendentes = [];
+    const gravar = [], semPar = [], fora = [], zerados = [], usadas = new Set(), pendentes = [];
     for (const i of itens) {
       const etapa = K.etapa(i);
+      /* Saldo 0 e ninguém contou: não há diferença, vai 0. Com saldo, continua fora: pode ter sido esquecido. */
+      if (etapa === 'nao' && i.saldo === 0) { zerados.push(i); pendentes.push(i); continue; }
       if (etapa === 'recontagem' || !['ok', 'falta', 'sobra'].includes(i.tipo)) { fora.push(i.nome); continue; }
       pendentes.push(i);
     }
@@ -38,7 +40,7 @@
         const i = pendentes[n], alvo = acha(i);
         if (!alvo || usadas.has(alvo.l)) continue;
         usadas.add(alvo.l); pendentes.splice(n, 1);
-        gravar.push({ l: alvo.l, nome: alvo.nome, item: i.nome, valor: i.dif, atual: alvo.atual, escolha: !!escolha });
+        gravar.push({ l: alvo.l, nome: alvo.nome, item: i.nome, valor: zerados.includes(i) ? 0 : i.dif, atual: alvo.atual, escolha: !!escolha });
       }
     };
     const unica = (lista, f) => { const x = lista.filter(f); return x.length === 1 ? x[0] : null; };
@@ -46,9 +48,10 @@
     passo(i => unica(linhas, r => exato(r.nome) === exato(i.nome)));
     /* Sem a medida só vale quando não há dúvida dos dois lados. */
     passo(i => unica(itens, o => curto(o.nome) === curto(i.nome)) && unica(linhas, r => curto(r.nome) === curto(i.nome)));
-    for (const i of pendentes.reverse()) semPar.push({ item: i.nome, valor: i.dif });
+    /* Zerado que não tem linha na planilha não precisa de escolha. */
+    for (const i of pendentes.reverse()) if (!zerados.includes(i)) semPar.push({ item: i.nome, valor: i.dif });
     gravar.sort((a, b) => a.l - b.l);
-    return { gravar, semPar, fora, livres: linhas.filter(r => !usadas.has(r.l)).map(r => r.nome),
+    return { gravar, semPar, fora, zerados: gravar.filter(g => zerados.some(i => i.nome === g.item)).map(g => g.item), livres: linhas.filter(r => !usadas.has(r.l)).map(r => r.nome),
       trocados: gravar.filter(g => g.atual !== '' && Number(String(g.atual).replace(',', '.')) !== g.valor).length };
   }
 
@@ -65,10 +68,10 @@
     return { ano: 2000 + Number(ano), mes: PASTAS[Number(mes) - 1],
       nome: data.slice(8) + '-' + data.slice(5, 7) + '_PORTAL_BEACH_' + (grupo === 'CEREAIS_DIVERSOS' ? 'CEREAIS_E_DIVERSOS' : grupo) };
   }
-  /* Cód, Produto, Und, Conferência, OMIE, Falta, Sobra, Obs. */
+  /* Cód, Produto, Und, Conferência, OMIE, Falta, Sobra, Obs. Sem diferença: 0 em Falta e em Sobra. */
   function linhasAlmox(itens, textoMotivos) {
     const n = v => (typeof v === 'number' ? v : '');
-    return itens.map(i => [i.cod, i.nome, i.un, n(i.fisico), n(i.saldo), i.tipo === 'falta' ? i.dif : '', i.tipo === 'sobra' ? i.dif : '',
+    return itens.map(i => [i.cod, i.nome, i.un, n(i.fisico), n(i.saldo), i.tipo === 'falta' ? i.dif : i.tipo === 'ok' ? 0 : '', i.tipo === 'sobra' ? i.dif : i.tipo === 'ok' ? 0 : '',
       [{ nao_contado: 'Não contado', sem_saldo: 'Sem saldo', conflito: 'Conflito' }[i.tipo], textoMotivos(i.motivos), i.obs].filter(Boolean).join(' · ')]);
   }
 

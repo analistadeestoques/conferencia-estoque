@@ -634,7 +634,10 @@
       if (!grupos.length) return 'Marque pelo menos um grupo.';
       const def = { id: r ? r.id : 0, empresa: C.nomeArq(emp().nome), local: setor.value, grupos, colunas: r ? r.colunas : [] };
       let valores = {};
-      if (!r) { const velhos = await aproveitarIdeais(emp(), setor.value, grupos); def.colunas = velhos.colunas; valores = velhos.valores; }
+      if (!r) { const velhos = await aproveitarIdeais(emp(), setor.value, grupos); def.colunas = velhos.colunas; valores = velhos.valores;
+        /* Só doses e nada aproveitado: já nasce com garrafas × doses por garrafa. */
+        if (!def.colunas.length && grupos.every(g => /^DOSES?$/.test(g))) def.colunas = [{ id: 'c1', nome: 'Garrafas' }, { id: 'c2', nome: 'Doses por garrafa' }];
+      }
       await salvarDefinicao(def, valores);
     });
   }
@@ -685,8 +688,20 @@
     const antigo = vistos.sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || '')))[0];
     return { q, app: true, dia: A.hoje(), hora: antigo.hora || '', por: antigo.por || '' };
   }
-  /* Quantidade ideal = soma das colunas preenchidas. */
-  const colunasDe = (r, k) => r.colunas.map(c => (r.valores[k] || {})[c.id]);
+  /* Doses: com as colunas "Garrafas" e "Doses" (ou "Doses por garrafa"), o ideal é uma vezes a outra, em doses.
+     As outras colunas ficam fora da conta. Faltando uma das duas quantidades, ainda não há ideal. */
+  function porGarrafa(r) {
+    const achar = re => r.colunas.find(c => re.test(C.norm(c.nome)));
+    const g = achar(/^garrafas?$/), d = achar(/^doses?( por garrafa)?$/);
+    return g && d ? { g, d } : null;
+  }
+  /* Quantidade ideal = soma das colunas preenchidas (ou garrafas × doses por garrafa). */
+  const colunasDe = (r, k) => {
+    const v = r.valores[k] || {}, pg = porGarrafa(r);
+    if (!pg) return r.colunas.map(c => v[c.id]);
+    const g = v[pg.g.id], d = v[pg.d.id];
+    return typeof g === 'number' && typeof d === 'number' ? [C.arred(g * d)] : [];
+  };
   const idealDe = (r, k) => Q.requisitar(colunasDe(r, k), 0);
   const traco = v => v === null || v === undefined ? '—' : C.fmt(v);
   /* O que impede de mostrar a lista; null quando está tudo pronto. */
@@ -722,22 +737,25 @@
     }
     const salvo = el('span', 'nota'); salvo.setAttribute('role', 'status'); salvo.id = 'pcSalvoReq';
     const avisar = t => { salvo.textContent = t; };
+    const pg = porGarrafa(r), naConta = c => !pg || c === pg.g || c === pg.d;
     const dica = el('div', 'lote plano');
-    dica.append(el('span', 'nota', r.colunas.length ? 'Quanto cada lugar precisa ter. Salva sozinho ao digitar.' : 'Use o + da tabela para criar a primeira coluna.'), salvo);
+    dica.append(el('span', 'nota', pg ? 'Garrafas que ficam no PDV × doses que cada garrafa rende = total em doses. Salva sozinho ao digitar.' : r.colunas.length ? 'Quanto cada lugar precisa ter. Salva sozinho ao digitar.' : 'Use o + da tabela para criar a primeira coluna.'), salvo);
 
-    const itens = itensDaReq(r), mais = pode() && r.colunas.length < 12;
+    const itens = itensDaReq(r), mais = pode() && !pg && r.colunas.length < 12;
     const t = el('table', 'tabReq'), h = el('tr');
     h.append(el('th', '', 'Produto'));
     for (const c of r.colunas) {
-      const th = el('th', 'n', c.nome);
-      if (pode()) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
+      const th = el('th', 'n', pg && c === pg.d ? 'Doses por garrafa' : c.nome);
+      if (!naConta(c)) th.append(el('small', 'foraConta', 'não entra na conta'));
+      /* As duas colunas da conta têm nome fixo: trocar o nome mudaria o cálculo. */
+      if (pode() && (!pg || !naConta(c))) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
       h.append(th);
     }
     if (mais) {
       const th = el('th', 'c colMais'), b = botao('+', () => janelaColuna(r), 'maisCol');
       b.setAttribute('aria-label', 'Nova coluna'); th.append(b); h.append(th);
     }
-    h.append(el('th', 'n', 'Total'));
+    h.append(el('th', 'n', pg ? 'Total em doses' : 'Total'));
     t.append(h);
     for (const l of itens) {
       const tr = el('tr');
@@ -745,7 +763,7 @@
       const campos = r.colunas.map(col => {
         const c = el('input', 'ideal'), v = (r.valores[l.k] || {})[col.id];
         c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
-        c.disabled = !pode(); c.setAttribute('aria-label', col.nome + ': ' + l.it.nome);
+        c.disabled = !pode() || !naConta(col); c.setAttribute('aria-label', col.nome + ': ' + l.it.nome);
         celula(tr, c, 'n');
         return c;
       });
