@@ -326,7 +326,10 @@
   function nova() {
     opcoes('nEmp', A.empresas().map(x => [x.id, x.nome]), A.emp().id);
     locaisDaNova(A.loc());
-    opcoes('nResp', [['', 'Quem contar'], ...(A.estado().usuarios || []).map(n => [n, n])], '');
+    /* Responsável: só o administrador escolhe. Usuário comum fica com o próprio nome. */
+    const eu = A.usuario(), livre = !A.estado().admin || A.souAdmin();
+    opcoes('nResp', livre ? [['', 'Quem contar'], ...(A.estado().usuarios || []).map(n => [n, n])] : [[eu, eu]], livre ? '' : eu);
+    $('nResp').disabled = !livre;
     $('nData').value = dia || A.hoje(); $('nMsg').textContent = ''; $('nOk').disabled = false;
     $('dNova').showModal();
   }
@@ -987,8 +990,11 @@
     empresa.onchange = () => verSetores(setor.value, []);
     setor.onchange = () => verGrupos([]);
     verSetores(r ? r.local : A.loc(), r ? r.grupos : []);
-    resp.replaceChildren(opcao('', 'Ninguém (fica em branco)'), ...(A.estado().usuarios || []).map(n => opcao(n, n)));
-    resp.value = r ? (r.responsavel || '') : '';
+    /* Responsável: só o administrador escolhe. Usuário comum fica com o próprio nome. */
+    const eu = A.usuario(), livre = !A.estado().admin || A.souAdmin();
+    resp.replaceChildren(...(livre ? [opcao('', 'Ninguém (fica em branco)'), ...(A.estado().usuarios || []).map(n => opcao(n, n))] : [opcao(eu, eu)]));
+    resp.value = livre ? (r ? (r.responsavel || '') : '') : eu;
+    resp.disabled = !livre;
     ativo.type = 'checkbox'; ativo.checked = r ? !!r.ativo : true;
     const campoAtivo = el('label', 'marcaCad'); campoAtivo.append(ativo, document.createTextNode(' Ativa'));
 
