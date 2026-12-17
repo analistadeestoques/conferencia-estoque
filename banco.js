@@ -27,25 +27,29 @@
   let mapas = null;
   async function carregar(forcar) {
     if (mapas && !forcar && Date.now() - mapas.quando < 600000) return mapas;
-    const [empresas, locais, familias, itens] = await Promise.all([
+    const [empresas, locais, familias, produtos, itens] = await Promise.all([
       SB.rest('/empresas?select=id,chave'),
       SB.rest('/locais?select=id,empresa_id,chave'),
       SB.rest('/familias?select=id,empresa_id,chave'),
-      SB.rest('/itens?select=id,empresa_id,local_id,situacao,produtos(codigo_chave,nome_chave),locais(chave)&limit=5000')
+      SB.rest('/produtos?select=id,empresa_id,codigo_chave,nome_chave&limit=5000'),
+      SB.rest('/itens?select=id,empresa_id,local_id,produto_id,situacao,produtos(codigo_chave,nome_chave),locais(chave)&limit=5000')
     ]);
-    const m = { quando: Date.now(), empresas: {}, locais: {}, familias: {}, itens: {} };
+    const m = { quando: Date.now(), empresas: {}, locais: {}, familias: {}, produtos: {}, itens: {} };
     for (const e of empresas) m.empresas[e.chave] = e.id;
     for (const l of locais) m.locais[l.empresa_id + '|' + l.chave] = l.id;
     for (const f of familias) m.familias[f.empresa_id + '|' + f.chave] = f.id;
+    for (const p of produtos) m.produtos[[p.empresa_id, p.codigo_chave || '', p.nome_chave || ''].join('|')] = p.id;
     for (const i of itens) {
       const p = i.produtos || {}, l = i.locais || {};
-      m.itens[[i.empresa_id, l.chave, p.codigo_chave || '', p.nome_chave || ''].join('|')] = i.id;
+      m.itens[[i.empresa_id, l.chave, p.codigo_chave || '', p.nome_chave || ''].join('|')] = { id: i.id, situacao: i.situacao };
     }
     mapas = m;
     return m;
   }
-  const idItem = (m, empresaId, localChave, it) =>
-    m.itens[[empresaId, localChave, C.chaveCod(it.cod || ''), C.norm(it.nome || '')].join('|')];
+
+  const chaveItem = (empresaId, localChave, it) =>
+    [empresaId, localChave, C.chaveCod(it.cod || ''), C.norm(it.nome || '')].join('|');
+  const idItem = (m, empresaId, localChave, it) => (m.itens[chaveItem(empresaId, localChave, it)] || {}).id;
 
   /* A conferência precisa existir antes das contagens. Quem cria é o
      computador, que tem a marca inventário. */
@@ -135,6 +139,110 @@
     return r;
   }
 
+  /* ---------- o cadastro e o saldo ----------
+     Mantém no banco a mesma lista de itens que o app tem, e o saldo do dia.
+     Só o administrador consegue: as regras do banco exigem isso.
+     Item que sumiu do app NÃO é apagado, é marcado como desligado — as
+     contagens antigas continuam apontando para algo que existe. */
+  const KSALDOEM = KEY + '-saldo-em';
+  const diaDoSaldo = (empresaId, local, grupoChave) => {
+    try {
+      const m = JSON.parse(localStorage.getItem(KSALDOEM)) || {};
+      return m[[empresaId, local, grupoChave].join('|')] || '';
+    } catch (e) { return ''; }
+  };
+  const hojeData = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+  async function criar(caminho, linha, mapa, chave) {
+    const r = await SB.rest(caminho, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify([linha]) });
+    if (r && r[0]) { mapa[chave] = r[0].id; return r[0].id; }
+    return null;
+  }
+
+  async function espelharLista() {
+    const r = { locais: 0, familias: 0, produtos: 0, itens: 0, desligados: 0, reativados: 0, saldos: 0, erros: [], semEmpresa: [] };
+    if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
+    const estado = estadoApp();
+    if (!estado.empresas || !estado.empresas.length) { r.erros.push('este computador não tem a lista de itens'); return r; }
+    let m;
+    try { m = await carregar(true); } catch (e) { r.erros.push('não consegui ler o cadastro do banco: ' + e.message); return r; }
+    const lista = C.listaItens(estado), vistos = new Set(), saldos = [];
+    for (let n = 0; n < lista.empresas.length; n++) {
+      const e = lista.empresas[n], empresaId = m.empresas[C.nomeArq(e.nome)];
+      if (!empresaId) { r.semEmpresa.push(e.nome); continue; }
+      const idApp = (estado.empresas[n] || {}).id;
+      for (const s of e.setores) {
+        const familiaChave = C.nomeArq(s.nome);
+        let familiaId = m.familias[empresaId + '|' + familiaChave];
+        for (const it of s.itens) {
+          const local = C.localItem(it), localChave = C.chaveLocal(local);
+          try {
+            if (!familiaId) { familiaId = await criar('/familias', { empresa_id: empresaId, nome: s.nome, chave: familiaChave }, m.familias, empresaId + '|' + familiaChave); r.familias++; }
+            let localId = m.locais[empresaId + '|' + localChave];
+            if (!localId) { localId = await criar('/locais', { empresa_id: empresaId, nome: local, chave: localChave }, m.locais, empresaId + '|' + localChave); r.locais++; }
+            const codigoChave = C.chaveCod(it.cod || ''), nomeChave = C.norm(it.nome || '');
+            const chaveProd = [empresaId, codigoChave, nomeChave].join('|');
+            let produtoId = m.produtos[chaveProd];
+            if (!produtoId) {
+              produtoId = await criar('/produtos', { empresa_id: empresaId, codigo: it.cod || '', codigo_chave: codigoChave,
+                nome: it.nome, nome_chave: nomeChave, unidade: it.un || '' }, m.produtos, chaveProd);
+              r.produtos++;
+            }
+            const chave = chaveItem(empresaId, localChave, it);
+            let item = m.itens[chave];
+            if (!item) {
+              const id = await criar('/itens', { empresa_id: empresaId, produto_id: produtoId, local_id: localId,
+                familia_id: familiaId, situacao: 'ativo' }, {}, '');
+              if (id) { item = m.itens[chave] = { id, situacao: 'ativo' }; r.itens++; }
+            } else if (item.situacao === 'desligado') {
+              await SB.rest('/itens?id=eq.' + item.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ situacao: 'ativo' }) });
+              item.situacao = 'ativo'; r.reativados++;
+            }
+            if (!item) continue;
+            vistos.add(chave);
+            /* O saldo do sistema, com o dia que o app carimbou para o grupo. */
+            if (it.sys !== undefined && it.sys !== null) {
+              const dia = diaDoSaldo(idApp, local, familiaChave) || hojeData();
+              saldos.push({ item_id: item.id, data: dia, quantidade: it.sys, origem: 'app' });
+            }
+          } catch (x) { r.erros.push((it.cod ? it.cod + ' · ' : '') + it.nome + ': ' + x.message); }
+          if (r.erros.length > 20) { r.erros.push('… parei de listar os erros'); return r; }
+        }
+      }
+    }
+    /* O saldo vai em lotes: uma viagem por 500 itens, não uma por item. */
+    for (let i = 0; i < saldos.length; i += 500) {
+      const lote = saldos.slice(i, i + 500);
+      try {
+        await SB.rest('/saldos_sistema?on_conflict=item_id,data', {
+          method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(lote)
+        });
+        r.saldos += lote.length;
+      } catch (x) { r.erros.push('saldo: ' + x.message); }
+    }
+
+    /* O que o banco tem e o app não tem mais: desliga, nunca apaga.
+       TRAVA: se fosse desligar muita coisa de uma vez, é sinal de que esta
+       lista está incompleta (sincronização pela metade, por exemplo). Nesse
+       caso não desliga nada e avisa — desligar em massa estraga o histórico
+       e dá trabalho para desfazer. */
+    const aDesligar = Object.entries(m.itens).filter(([chave, item]) => !vistos.has(chave) && item.situacao !== 'desligado');
+    const ativosNoBanco = Object.values(m.itens).filter(i => i.situacao !== 'desligado').length;
+    if (aDesligar.length > 10 && aDesligar.length > ativosNoBanco * 0.1) {
+      r.erros.push('não desliguei nada: seriam ' + aDesligar.length + ' itens de uma vez, de ' + ativosNoBanco + '. Confira a lista deste computador.');
+      return r;
+    }
+    for (const [chave, item] of aDesligar) {
+      if (vistos.has(chave) || item.situacao === 'desligado') continue;
+      try {
+        await SB.rest('/itens?id=eq.' + item.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ situacao: 'desligado' }) });
+        item.situacao = 'desligado'; r.desligados++;
+      } catch (x) { r.erros.push('não consegui desligar um item: ' + x.message); }
+    }
+    return r;
+  }
+
   /* Compara o que está no banco com o que veio do Google, para o dia. */
   async function comparar(empresaChave, data, contagens) {
     const r = { iguais: 0, diferentes: [], soNoGoogle: [], soNoBanco: [], semId: 0, erros: [] };
@@ -167,5 +275,5 @@
   }
 
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
-  window.Banco = { espelhar, comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
+  window.Banco = { espelhar, espelharLista, comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

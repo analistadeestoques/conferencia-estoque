@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 136;
+  const VERSAO = 137;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1543,8 +1543,20 @@
       gravarInfo({ recontagens: agoraPedidos });
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
-    })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ }).finally(() => { sincLista = null; });
+    })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ })
+      .then(espelharCadastro).finally(() => { sincLista = null; });
     return sincLista;
+  }
+  /* Mantém o cadastro e o saldo do banco em dia, no computador do
+     administrador, depois que a lista chega. Em segundo plano e sem
+     reclamar: o Google continua sendo a verdade. No máximo de hora em hora,
+     para não fazer viagem à toa. */
+  let cadastroEm = 0;
+  async function espelharCadastro() {
+    if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
+    if (Date.now() - cadastroEm < 3600000) return;
+    cadastroEm = Date.now();
+    try { await window.Banco.espelharLista(); } catch (e) { cadastroEm = 0; }
   }
   agendarLista = () => {
     clearTimeout(esperaLista);
