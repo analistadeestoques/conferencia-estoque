@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 138;
+  const VERSAO = 139;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1657,7 +1657,7 @@
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
-    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar;
+    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
@@ -1667,7 +1667,7 @@
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');

@@ -266,6 +266,118 @@
     return r;
   }
 
+  /* ---------- o saldo congelado de cada conferência ----------
+     O computador pede ao Google, a cada busca, o saldo que ficou guardado
+     na conferência (a trava da versão 130: saldo novo não muda conferência
+     aberta ontem). É outra coisa do saldo diário, então tem tabela própria
+     e é copiado tal como está. A chave de cada item é a mesma que o app usa
+     (K.chave), montada a partir do que este computador tem. */
+  const itensDoApp = (estado, empresaNome, local, grupo) => {
+    const K = window.Comparar, Q = window.Conf;
+    const e = (estado.empresas || []).find(x => C.norm(x.nome) === C.norm(empresaNome));
+    if (!e) return [];
+    const r = [];
+    for (const s of e.setores || []) {
+      if (grupo && !Q.casa(s.nome, grupo)) continue;
+      for (const it of s.itens || []) {
+        if (local && C.localItem(it) !== local) continue;
+        r.push({ it, chave: K.chave(it), local: C.localItem(it) });
+      }
+    }
+    return r;
+  };
+  const idDaConferencia = async numero => {
+    if (conferencias[numero]) return conferencias[numero];
+    const r = await SB.rest('/conferencias?select=id&numero=eq.' + Number(numero) + '&limit=1');
+    return r && r[0] ? (conferencias[numero] = r[0].id) : null;
+  };
+
+  /* Copia para o banco o saldo congelado que o Google entregou. */
+  async function espelharGuardados(empresaChave, guardados) {
+    const r = { conferencias: 0, linhas: 0, erros: [] };
+    if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
+    const estado = estadoApp();
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    const empresaId = m.empresas[empresaChave];
+    if (!empresaId) { r.erros.push('empresa ' + empresaChave + ' não existe no banco'); return r; }
+    const nomeEmpresa = ((estado.empresas || []).find(x => C.nomeArq(x.nome) === empresaChave) || {}).nome || '';
+    for (const numero of Object.keys(guardados || {})) {
+      const g = guardados[numero];
+      if (!g || !g.itens || !g.data) continue;
+      let confId = null;
+      try { confId = await idDaConferencia(numero); } catch (e) { r.erros.push('conferência ' + numero + ': ' + e.message); continue; }
+      if (!confId) continue;           /* ainda não espelhada: entra na próxima */
+      const linhas = [];
+      for (const { it, local } of itensDoApp(estado, nomeEmpresa, g.local, g.grupo)) {
+        const q = g.itens[window.Comparar.chave(it)];
+        if (typeof q !== 'number') continue;
+        const item = idItem(m, empresaId, C.chaveLocal(local), it);
+        if (item) linhas.push({ conferencia_id: confId, item_id: item, quantidade: q });
+      }
+      try {
+        if (linhas.length) {
+          await SB.rest('/saldos_conferencia?on_conflict=conferencia_id,item_id', {
+            method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(linhas)
+          });
+          r.linhas += linhas.length;
+        }
+        await SB.rest('/conferencias?id=eq.' + confId, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ saldo_data: g.data, saldo_trocado: !!g.trocado, saldo_quando: g.quando || null }) });
+        r.conferencias++;
+      } catch (e) { r.erros.push('conferência ' + numero + ': ' + e.message); }
+    }
+    return r;
+  }
+
+  /* Lê do banco o saldo congelado, na mesma forma que o Google entrega.
+     Devolve null quando não dá para confiar: aí o computador usa o Google. */
+  async function lerGuardados(empresaChave, data) {
+    if (!SB.cfg() || !SB.cfg().lerSaldo || !SB.passe()) return null;
+    let m, linhas;
+    const comecou = Date.now();
+    try {
+      m = await carregar();
+      const empresaId = m.empresas[empresaChave];
+      if (!empresaId) return null;
+      linhas = await SB.rest('/conferencias?select=numero,saldo_data,saldo_trocado,saldo_quando,locais(nome),familias(chave),saldos_conferencia(item_id,quantidade)' +
+        '&empresa_id=eq.' + empresaId + '&data=eq.' + data + '&limit=500');
+    } catch (e) { return null; }
+    if (!linhas || !linhas.length) return null;
+    const estado = estadoApp();
+    const nomeEmpresa = ((estado.empresas || []).find(x => C.nomeArq(x.nome) === empresaChave) || {}).nome || '';
+    const empresaId = m.empresas[empresaChave];
+    /* De item do banco para a chave que o app entende. */
+    const porId = {};
+    for (const { it, local } of itensDoApp(estado, nomeEmpresa, '', '')) {
+      const id = idItem(m, empresaId, C.chaveLocal(local), it);
+      if (id) porId[id] = window.Comparar.chave(it);
+    }
+    const r = {};
+    for (const c of linhas) {
+      if (!c.saldo_data) continue;
+      const itens = {};
+      let achou = 0, perdidos = 0;
+      for (const l of c.saldos_conferencia || []) {
+        const chave = porId[l.item_id];
+        if (!chave) { perdidos++; continue; }
+        itens[chave] = Number(l.quantidade); achou++;
+      }
+      /* Trava: se parte dos itens não casar com este computador, não dá para
+         confiar neste saldo — melhor o Google, que é a verdade de hoje. */
+      if (perdidos) return null;
+      if (!achou) continue;
+      r[c.numero] = { data: c.saldo_data, grupo: (c.familias || {}).chave || '', local: (c.locais || {}).nome || '',
+        trocado: !!c.saldo_trocado, quando: c.saldo_quando || '', itens: itens };
+    }
+    ultimaLeitura = { de: 'banco', ms: Date.now() - comecou, conferencias: Object.keys(r).length };
+    return Object.keys(r).length ? r : null;
+  }
+  let ultimaLeitura = null;
+  const comoVeio = () => ultimaLeitura;
+  const marcarGoogle = ms => { ultimaLeitura = { de: 'Google', ms: ms, conferencias: 0 }; };
+
   /* Compara o que está no banco com o que veio do Google, para o dia. */
   async function comparar(empresaChave, data, contagens) {
     const r = { iguais: 0, diferentes: [], soNoGoogle: [], soNoBanco: [], semId: 0, erros: [] };
@@ -298,5 +410,5 @@
   }
 
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
-  window.Banco = { espelhar, espelharLista, comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
+  window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle, comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

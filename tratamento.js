@@ -398,6 +398,8 @@
     if (g.desligado) corpo.append(el('p', 'nota', !window.Supa.gravaContagens()
       ? 'A gravação no Supabase está desligada neste computador (Configurações › Conexão com o Supabase).'
       : 'Este computador não está logado no Supabase. Ligue também a chavinha do login e entre de novo.'));
+    const veio = window.Banco.comoVeio && window.Banco.comoVeio();
+    if (veio) corpo.append(el('p', 'nota', 'Último saldo guardado desta tela veio ' + (veio.de === 'banco' ? 'do banco' : 'do Google') + ', em ' + (veio.ms / 1000).toFixed(1) + 's.'));
     corpo.append(lin('Itens iguais nos dois lados', r.iguais, tudoIgual ? '#0a7a4a' : ''));
     if (r.diferentes.length) corpo.append(lin('Quantidade diferente', r.diferentes.length, '#b00020'));
     if (r.soNoGoogle.length) corpo.append(lin('Só na planilha', r.soNoGoogle.length, '#b00020'));
@@ -408,7 +410,9 @@
     for (const d of r.soNoGoogle.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': ' + d.motivo));
     for (const n of g.semItem.slice(0, 20)) corpo.append(el('p', 'nota', 'sem par no banco: ' + n));
     for (const x of (g.erros || []).concat(r.erros || []).slice(0, 10)) corpo.append(el('p', 'nota', '⚠ ' + x));
+    const falhou = (g.erros || []).concat(r.erros || []).some(x => /não respondeu|Entre de novo|permission|JWT/i.test(x));
     $('bcMsg').textContent = g.desligado ? 'Não deu para copiar, então não há o que comparar.'
+      : falhou ? 'O banco não respondeu: nada foi copiado nem comparado. A planilha continua valendo.'
       : nadaParaComparar ? 'Nenhuma contagem com conferência neste dia: não há o que comparar.'
       : tudoIgual ? '✔ Os dois lados estão iguais.' : 'Há diferenças. A planilha continua valendo.';
   }
@@ -1059,7 +1063,21 @@
       })();
       const pLista = consultar(dias.length, () => chamar('lista', { versao: pedidos[dias.length].versao }));
       /* Script antigo não conhece este pedido: segue com o saldo deste computador, como antes. */
-      const pSaldos = chamar('saldosGuardados', { empresa: emp, datas: [data] }, 20000).then(r => r.saldos || {}, e => /desconhecid/i.test(e.message) ? {} : Promise.reject(e));
+      /* Saldo congelado das conferências. Com a chavinha ligada, vem do
+         banco; qualquer dúvida (banco mudo, vazio ou item que não casa),
+         vem do Google, como sempre. E o que vem do Google é copiado para o
+         banco, para a próxima busca já encontrar lá. */
+      const pedirSaldosAoGoogle = () => {
+        const t0 = Date.now();
+        return chamar('saldosGuardados', { empresa: emp, datas: [data] }, 20000).then(r => {
+          if (window.Banco) window.Banco.marcarGoogle(Date.now() - t0);
+          const s = r.saldos || {};
+          if (window.Banco && window.Supa && window.Supa.gravaContagens()) window.Banco.espelharGuardados(emp, s).catch(() => {});
+          return s;
+        }, e => /desconhecid/i.test(e.message) ? {} : Promise.reject(e));
+      };
+      const pSaldos = (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
+        .then(x => x || pedirSaldosAoGoogle());
       pSaldos.catch(() => {});
       const pMarcas = consultar(dias.length + 1, () => chamar('marcacoes', { empresa: emp, data })).catch(() => null);
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
