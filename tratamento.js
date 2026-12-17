@@ -352,6 +352,60 @@
     $('rdMsg').textContent = ''; $('rdGerar').disabled = false; setoresRel(); $('dRelDia').showModal();
   };
   $('rdEmp').onchange = setoresRel;
+
+  /* ---------- Etapa 5: banco x planilha ---------- */
+  let ultimasContagens = null;
+  const temBanco = () => !!(window.Supa && window.Supa.gravaContagens());
+  function mostrarBotaoBanco() { $('bBanco').hidden = !temBanco(); }
+  mostrarBotaoBanco();
+  $('bBanco').onclick = () => {
+    $('bcEmp').replaceChildren(...C.empresasVisiveis(estado, estado.usuario).map(e => el('option', '', e.nome)));
+    $('bcEmp').value = $('emp').value;
+    $('bcData').value = $('data').value || hoje(); $('bcData').max = hoje();
+    $('bcMsg').textContent = ''; $('bcCorpo').replaceChildren();
+    $('dBanco').showModal();
+  };
+  $('bcFechar').onclick = () => $('dBanco').close();
+  $('bcIr').onclick = async () => {
+    const e = C.empresasVisiveis(estado, estado.usuario).find(x => x.nome === $('bcEmp').value);
+    const emp = C.nomeArq(e.nome), data = $('bcData').value;
+    if (!data) return ($('bcMsg').textContent = 'Escolha o dia.');
+    $('bcIr').disabled = true; $('bcCorpo').replaceChildren();
+    $('bcMsg').textContent = 'Buscando as contagens do dia…';
+    try {
+      const guardadas = ultimasContagens && ultimasContagens.emp === emp && ultimasContagens.data === data ? ultimasContagens.l : null;
+      const contagens = guardadas || (await chamar('contagens', { empresa: emp, data })).arquivos
+        .map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+      $('bcMsg').textContent = 'Copiando para o banco…';
+      const g = await window.Banco.espelhar(emp, data, contagens);
+      $('bcMsg').textContent = 'Comparando…';
+      const r = await window.Banco.comparar(emp, data, contagens);
+      desenharBanco(g, r, data);
+    } catch (x) {
+      $('bcMsg').textContent = 'Não deu para comparar: ' + x.message + ' (a planilha não foi afetada).';
+    }
+    $('bcIr').disabled = false;
+  };
+  function desenharBanco(g, r, data) {
+    const corpo = $('bcCorpo'), lin = (t, v, cor) => {
+      const d = el('div', 'relL'); d.append(el('span', '', t), el('b', '', String(v)));
+      if (cor) d.style.color = cor; return d;
+    };
+    const tudoIgual = !r.diferentes.length && !r.soNoGoogle.length && !r.soNoBanco.length && !g.erros.length;
+    corpo.replaceChildren();
+    corpo.append(el('p', 'nota', dataBR(data) + ' · ' + (g.desligado ? 'a gravação no banco está desligada' : g.conferencias + ' conferência(s), ' + g.gravadas + ' linha(s) copiadas')));
+    corpo.append(lin('Itens iguais nos dois lados', r.iguais, tudoIgual ? '#0a7a4a' : ''));
+    if (r.diferentes.length) corpo.append(lin('Quantidade diferente', r.diferentes.length, '#b00020'));
+    if (r.soNoGoogle.length) corpo.append(lin('Só na planilha', r.soNoGoogle.length, '#b00020'));
+    if (r.soNoBanco.length) corpo.append(lin('Só no banco', r.soNoBanco.length, '#b00020'));
+    if (r.semId || g.semId) corpo.append(lin('Contagens sem ID (fora da comparação)', Math.max(r.semId, g.semId)));
+    if (g.semItem.length) corpo.append(lin('Itens que não existem no banco', g.semItem.length, '#8a6d00'));
+    for (const d of r.diferentes.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': planilha ' + d.planilha + ' · banco ' + d.banco));
+    for (const d of r.soNoGoogle.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': ' + d.motivo));
+    for (const n of g.semItem.slice(0, 20)) corpo.append(el('p', 'nota', 'sem par no banco: ' + n));
+    for (const x of (g.erros || []).concat(r.erros || []).slice(0, 10)) corpo.append(el('p', 'nota', '⚠ ' + x));
+    $('bcMsg').textContent = tudoIgual ? '✔ Os dois lados estão iguais.' : 'Há diferenças. A planilha continua valendo.';
+  }
   $('rdCancelar').onclick = () => $('dRelDia').close();
   /* Uma seção por conferência. Com o saldo do dia guardado, ou ainda aberta: calcula. Finalizada antes disso existir: usa o resultado gravado ao finalizar. */
   async function montarRelDia(e, data, locais) {
@@ -1005,6 +1059,12 @@
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
       if (v !== vez) return;
+      /* Etapa 5: o computador copia para o banco o que acabou de receber.
+         Em segundo plano e sem reclamar: a planilha é que vale. */
+      ultimasContagens = { emp, data, l: contagens };
+      if (window.Banco && window.Supa && window.Supa.gravaContagens()) {
+        window.Banco.espelhar(emp, data, contagens).catch(() => {});
+      }
       /* Nada enviado na data: avisa já, sem esperar o resto. */
       if (!conf && !contagens.length) return esconder(), msg('Nenhuma contagem enviada em ' + dataBR(data) + ' para ' + $('emp').value + '.');
       const [lista, guardadas, saldosNovos] = await Promise.all([pLista, pMarcas, pSaldos]);

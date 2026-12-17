@@ -121,9 +121,15 @@
     try { await comPasse('/auth/v1/logout', { method: 'POST', body: '{}' }, p.access_token); } catch (e) { /* o passe já foi embora daqui */ }
   }
 
+  /* Etapa 5: a chavinha de gravar as contagens no banco, separada da do login. */
+  const gravaContagens = () => { const c = cfg(); return !!(c && c.url && c.chave && c.gravar); };
+
+  /* Uma conversa qualquer com as tabelas, já com o passe. Devolve o corpo. */
+  const rest = (caminho, opc) => comPasse('/rest/v1' + caminho, opc);
+
   /* Confere se o endereço e a chave servem, sem precisar de login. */
   const testar = () => pedir('/auth/v1/settings', {});
 
   window.Supa = { cfg, gravarCfg, configurado, ligado, emailDe, entrar, renovar, token, passe,
-    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar };
+    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar, rest, gravaContagens };
 })();

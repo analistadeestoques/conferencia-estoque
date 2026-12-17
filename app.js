@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 133;
+  const VERSAO = 134;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1369,6 +1369,13 @@
     $('fOnde').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
     $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
       + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    /* Etapa 5: toda contagem precisa de uma conferência, senão não há como
+       comparar o banco com a planilha. Decidido com o usuário em 17/12/2026. */
+    if (!conf) {
+      $('fOk').disabled = true;
+      $('fMsg').textContent = 'Esta contagem está sem conferência. Peça ao administrador para abrir a conferência deste grupo e setor, ou espere o agendamento das 6h.';
+      return;
+    }
     const parciais = emp().setores.filter(s => C.nomeArq(s.nome) === $('fGrupo').value)
       .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && emBranco(s, i)).length, 0);
     if (parciais) $('fMsg').textContent = 'Atenção: ' + parciais + (parciais === 1 ? ' item está' : ' itens estão') + ' com ponto em branco. A diferença vai considerar só o que foi digitado.';
@@ -1635,16 +1642,17 @@
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
-    $('sbLigar').checked = !!c.login;
+    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
+    if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
     $('sbSair').hidden = !c.url; $('sbMsg').textContent = '';
     $('dSb').showModal();
   }
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');

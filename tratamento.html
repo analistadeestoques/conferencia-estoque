@@ -103,7 +103,7 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
 </nav>
 <main>
 <div class="miolo">
-  <header class="linha"><h1 id="titulo">Conferência</h1><button type="button" id="relDia">📋 Relatório por dia</button></header>
+  <header class="linha"><h1 id="titulo">Conferência</h1><button type="button" id="relDia">📋 Relatório por dia</button><button type="button" id="bBanco" hidden>🗄️ Banco x planilha</button></header>
   <div class="linha filtros uma">
     <select id="fId" aria-label="ID da conferência" hidden></select>
     <select id="emp" aria-label="Empresa"></select>
@@ -206,6 +206,14 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
   <p class="nota" id="relMsg" role="status"></p>
   <div class="linha" style="justify-content:flex-end"><button type="button" id="relFechar">Fechar</button><button type="button" class="p" id="relImg">Salvar imagem</button></div>
 </dialog>
+<dialog id="dBanco" aria-labelledby="bcTit" style="width:min(640px,94vw)">
+  <h3 id="bcTit">Banco x planilha</h3>
+  <p class="nota">Compara, no dia escolhido, o que está na planilha (o que o Google recebeu) com a cópia gravada no Supabase. A planilha continua sendo a oficial.</p>
+  <div class="linha" style="margin:12px 0;flex-wrap:nowrap"><select id="bcEmp" aria-label="Empresa" style="flex:1;min-width:0"></select><input type="date" id="bcData" aria-label="Dia" style="flex:1;min-width:0"></div>
+  <p class="nota" id="bcMsg" role="status"></p>
+  <div id="bcCorpo"></div>
+  <div class="linha" style="justify-content:flex-end"><button type="button" class="p" id="bcIr">Copiar e comparar</button><button type="button" id="bcFechar">Fechar</button></div>
+</dialog>
 <dialog id="dRelDia" aria-labelledby="rdTit">
   <h3 id="rdTit">Relatório por dia</h3>
   <p class="nota">Faltas e sobras de todas as conferências do dia, nos setores marcados.</p>
@@ -230,6 +238,8 @@ body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padd
   <div class="linha entre"><button type="button" id="eCancelar">Cancelar</button><button type="button" class="p" id="eOk">Encerrar contagem</button></div>
 </dialog>
 <script src="core.js"></script>
+<script src="supabase.js"></script>
+<script src="banco.js"></script>
 <script src="xlsx.js"></script>
 <script src="comparar.js"></script>
 <script src="conferencias.js"></script>
