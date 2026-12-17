@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 134;
+  const VERSAO = 135;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1373,7 +1373,7 @@
        comparar o banco com a planilha. Decidido com o usuário em 17/12/2026. */
     if (!conf) {
       $('fOk').disabled = true;
-      $('fMsg').textContent = 'Esta contagem está sem conferência. Peça ao administrador para abrir a conferência deste grupo e setor, ou espere o agendamento das 6h.';
+      $('fMsg').textContent = 'Esta contagem está sem conferência. Se ela acabou de ser aberta no computador, espere alguns segundos. Senão, peça ao administrador para abrir a conferência deste grupo e setor.';
       return;
     }
     const parciais = emp().setores.filter(s => C.nomeArq(s.nome) === $('fGrupo').value)
@@ -1393,6 +1393,9 @@
     opcoes($('fGrupo'), fams.filter(s => !contandoAqui || C.nomeArq(s.nome) === atual).map(s => [C.nomeArq(s.nome), s.nome]), chaves.includes(atual) ? atual : chaves[0]);
     resumoFim();
     $('dFim').showModal();
+    /* A conferência pode ter sido aberta agora no computador: busca a lista
+       antes de dizer que não há. Sem internet, segue com o que o aparelho tem. */
+    if (navigator.onLine) sincronizarLista().then(() => { if ($('dFim').open) resumoFim(); }).catch(() => {});
   };
   $('fGrupo').onchange = resumoFim;
   $('fOk').onclick = async () => {
