@@ -714,6 +714,19 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
   </form>
 </dialog>
 
+<dialog id="dSb">
+  <h3>Conectar ao Supabase</h3>
+  <p id="sbEstado"></p>
+  <form id="sbForm">
+    <input id="sbUrl" class="pin" type="url" placeholder="Endereço do banco (https://….supabase.co)" autocomplete="off" spellcheck="false">
+    <input id="sbChave" class="pin" type="password" placeholder="Chave pública (sb_publishable_…)" autocomplete="off" spellcheck="false">
+    <label class="ver"><input type="checkbox" id="sbLigar"> Usar o login do Supabase neste aparelho</label>
+    <p id="sbTexto">A chave fica só neste aparelho. Com a chavinha desligada, o app entra pelo Google, como sempre.</p>
+    <div id="sbMsg" role="alert"></div>
+    <div class="row"><button class="p" type="submit" id="sbOk">Salvar</button><button type="button" class="x" id="sbSair">Desconectar este aparelho do Supabase</button><button type="button" data-fechar>Fechar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dNova">
   <h3>Nova conferência</h3>
   <form id="nForm">
@@ -804,7 +817,8 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
 <button type="button" class="opc" id="mLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><b>Enviar link de conexão</b><small>Para ligar outro celular ou tablet</small></button>
 <button type="button" class="opc" id="mLista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg><b>Enviar lista de itens</b><small>Os aparelhos recebem itens e saldo</small></button>
 <button type="button" class="opc" id="mUsuarios"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 7M18 14c3 1 4 3 4 7"/></svg><b>Usuários</b><small>Ver quem tem acesso, adicionar e trocar senha</small></button>
-<button type="button" class="opc" id="mServ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h11a4 4 0 0 0 0-8 6 6 0 0 0-12-1 4.500 4.500 0 0 0 1 9z"/></svg><b>Conectar ao Google</b><small>Endereço e chave do script</small></button></div></section>
+<button type="button" class="opc" id="mServ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h11a4 4 0 0 0 0-8 6 6 0 0 0-12-1 4.500 4.500 0 0 0 1 9z"/></svg><b>Conectar ao Google</b><small>Endereço e chave do script</small></button>
+<button type="button" class="opc" id="mSupa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7c0-1.700 3.600-3 8-3s8 1.300 8 3-3.600 3-8 3-8-1.300-8-3zM4 7v10c0 1.700 3.600 3 8 3s8-1.300 8-3V7M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg><b>Conectar ao Supabase</b><small>Banco novo: endereço, chave e a chavinha do login</small></button></div></section>
 <section class="grupo" id="gSeg"><h4>Segurança dos dados</h4><div class="cartao"><button type="button" class="opc" id="mBk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v5h7V4M8 20v-6h8v6"/></svg><b>Baixar backup</b><small>Guarde o arquivo fora do aparelho</small></button>
 <button type="button" class="opc" id="mRs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.200M7 2v4H3M12 8v4l3 2"/></svg><b>Restaurar backup</b><small>Substitui os dados deste aparelho</small></button></div></section>
   </div>
@@ -928,6 +942,7 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
   <button type="button" class="grande" id="nvB">Atualizar agora</button>
 </dialog>
 <script src="core.js"></script>
+<script src="supabase.js"></script>
 <script src="xlsx.js"></script>
 <script src="comparar.js"></script>
 <script src="motel.js"></script>

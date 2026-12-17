@@ -416,7 +416,9 @@
       ['mUsuarios', 'Usuários', 'Quem tem acesso, permissões e senha', 'Abrir'],
       ['mLink', 'Ligar um celular ou tablet', 'Envia o link de conexão', 'Enviar'],
       ['mLista', 'Enviar lista de itens', 'Os aparelhos recebem itens e saldo', 'Enviar'],
-      ['mServ', 'Conexão com o Google', A.servidor() ? 'Este computador está conectado' : 'Servidor central das contagens', 'Abrir']]),
+      ['mServ', 'Conexão com o Google', A.servidor() ? 'Este computador está conectado' : 'Servidor central das contagens', 'Abrir'],
+      ['mSupa', 'Conexão com o Supabase', (window.Supa || {}).ligado && window.Supa.ligado() ? 'Este computador entra pelo Supabase'
+        : (window.Supa || {}).configurado && window.Supa.configurado() ? 'Conectado, com a chavinha desligada' : 'Banco novo: endereço, chave e a chavinha do login', 'Abrir']]),
     bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]));
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],

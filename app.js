@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const C = window.Core, K = window.Comparar, Q = window.Conf, M = window.Motel, KEY = 'conferencia-estoque-v1';
+  const SB = window.Supa;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const aviso = t => { $('aviso').textContent = t; $('aviso').style.display = t ? 'block' : 'none'; };
@@ -540,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 132;
+  const VERSAO = 133;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -714,6 +715,52 @@
   function pedirNovaSenha(nome, antigo) {
     mostrar('trocar'); trocando = { nome, antigo }; $('uPin').focus();
   }
+  /* Etapa 4 da mudança para o Supabase. Com a chavinha ligada, o banco confere
+     a senha antes do caminho de hoje. Nenhum dado passa por ele ainda: itens,
+     saldo e contagens continuam no script do Google, e é por isso que as duas
+     senhas precisam ser a MESMA — é a senha de hoje que autoriza a gravação no
+     Google. Devolve 'google' quando o app deve seguir pelo login de sempre. */
+  async function entrarPeloSupabase(nome, login, senha) {
+    const erro = t => { $('uErro').textContent = t; };
+    const desligarChavinha = () => { const c = SB.cfg(); if (c) { c.login = false; SB.gravarCfg(c); } };
+    let p = null;
+    erro('Entrando…');
+    try { p = await SB.entrar(login, senha); }
+    catch (e) {
+      if (e.semRede) { erro('O Supabase não respondeu. Entrando pelo Google.'); return 'google'; }
+      /* Administrador com o código de 8 números: a recuperação continua no script
+         do Google, porque trocar a senha no cofre exige a chave secreta. */
+      if (nome === estado.admin && /^\d{8}$/.test(senha)) {
+        desligarChavinha();
+        erro('Código de recuperação: desliguei a chavinha deste aparelho.');
+        return 'google';
+      }
+      /* Senha recusada aqui ainda pode estar certa no Google: quem decide é o
+         caminho de sempre, para ninguém ficar de fora por causa do banco novo. */
+      aviso(e.status === 401 || /api key/i.test(e.message)
+        ? 'O Supabase recusou a chave deste aparelho. A entrada foi pelo Google; confira a chave em Configurações.'
+        : 'O Supabase recusou esta senha. Enquanto as duas não forem iguais, a entrada é pelo Google.');
+      return 'google';
+    }
+    let cad = null;
+    try { cad = await SB.meuCadastro(login, p.access_token); } catch (e) { /* entrou no banco; o cadastro pode esperar */ }
+    if (cad && cad.situacao === 'inativo') { SB.sair(); return erro('Este cadastro está inativo.'); }
+    const hash = await resumoPin(nome, senha);
+    /* Senha provisória: a pessoa cria a dela agora, e tem de ser a mesma do app. */
+    if (cad && cad.senha_definida === false) {
+      pedirNovaSenha(nome, '');
+      trocando.supa = true;
+      return erro('Senha provisória aceita. Crie a sua senha: use a mesma que você já usa no app hoje.');
+    }
+    if (!await confere((estado.pins || {})[nome], hash)) {
+      SB.sair();
+      return erro('Esta senha entra no Supabase, mas não é a senha que o app usa hoje. Nesta etapa as duas precisam ser iguais.');
+    }
+    aviso('');
+    guardarChave(nome, hash);
+    concluir(nome);
+    return 'pronto';
+  }
   async function entrar() {
     const erro = t => { $('uErro').textContent = t; };
     const senha = $('uPin').value, repetida = $('uPin2').value;
@@ -727,6 +774,8 @@
     if (!comLogin(login) && servidor()) await sincronizar();
     let nome = comLogin(login);
     if (!nome) return recusa();
+    /* Chavinha do Supabase ligada neste aparelho: ele confere quem é a pessoa antes. */
+    if (SB.ligado() && await entrarPeloSupabase(nome, login, senha) !== 'google') return;
     if (!temPin(nome)) return estado.admin ? erro('Peça ao administrador uma senha provisória.') : pedirNovaSenha(nome, '');
     let hash = await resumoPin(nome, senha);
     if (!await confere(estado.pins[nome], hash) && servidor()) { await sincronizar(); nome = comLogin(login); if (!nome) return recusa(); hash = await resumoPin(nome, senha); }
@@ -742,10 +791,22 @@
     concluir(nome);
   }
   async function trocarSenha(senha, repetida, erro) {
-    const { nome, antigo } = trocando;
+    const { nome, antigo, supa } = trocando;
     if (senha.length < 6) return erro(SENHA_CURTA);
     if (senha !== repetida) return erro('As duas senhas precisam ser iguais.');
     const hash = await resumoPin(nome, senha);
+    /* Criando a senha depois da provisória do Supabase: ela passa a ser a senha
+       do cofre, e tem de ser a mesma que o app já usa, porque é essa que
+       autoriza a gravação no Google. O app não é tocado aqui. */
+    if (supa) {
+      if (!await confere((estado.pins || {})[nome], hash)) return erro('Use a mesma senha que você já usa no app hoje: nesta etapa as duas andam juntas.');
+      try { await SB.trocarSenha(senha); }
+      catch (e) { return erro(e.semRede ? 'Para criar a senha é preciso internet.' : 'O Supabase recusou: ' + e.message); }
+      try { await SB.marcarSenhaDefinida(logins()[nome]); } catch (e) { /* a marca pode esperar; a senha já mudou */ }
+      aviso('');
+      guardarChave(nome, hash);
+      return concluir(nome);
+    }
     if (hash === antigo) return erro('A nova senha precisa ser diferente da atual.');
     if (servidor()) {
       try {
@@ -760,6 +821,14 @@
       }
     }
     guardarSenha(nome, hash);
+    /* As duas senhas andam juntas enquanto a chavinha existir. */
+    if (SB.ligado() && SB.passe()) {
+      try { await SB.trocarSenha(senha); }
+      catch (e) {
+        const c = SB.cfg(); if (c) { c.login = false; SB.gravarCfg(c); }
+        aviso('A senha mudou no app, mas o Supabase recusou. Desliguei a chavinha deste aparelho.');
+      }
+    }
     concluir(nome);
   }
   async function criarAqui(senha, repetida, erro) {
@@ -1559,6 +1628,43 @@
   };
   $('uServ').onclick = abrirServidor;
   $('mServ').onclick = () => { $('dMenu').close(); abrirServidor(); };
+
+  /* Conexão com o Supabase (Etapa 4 da mudança). A chave fica só neste aparelho:
+     o repositório do app é público. Sem login ela não abre nada, porque todas as
+     tabelas têm regra de acesso. A chavinha é deste aparelho, não da rede. */
+  function abrirSupabase() {
+    const c = SB.cfg() || {};
+    $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
+    $('sbLigar').checked = !!c.login;
+    $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
+      : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
+    $('sbSair').hidden = !c.url; $('sbMsg').textContent = '';
+    $('dSb').showModal();
+  }
+  $('sbForm').onsubmit = async e => {
+    e.preventDefault();
+    const msg = t => { $('sbMsg').textContent = t; };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked };
+    if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
+    if (!cfg.chave) return msg('Informe a chave pública.');
+    if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');
+    const antes = SB.cfg();
+    msg('Conferindo…');
+    SB.gravarCfg(cfg);
+    try { await SB.testar(); }
+    catch (ex) {
+      SB.gravarCfg(antes);
+      return msg(ex.semRede ? 'O Supabase não respondeu. Verifique a internet e o endereço.' : 'O Supabase recusou a chave. ' + ex.message);
+    }
+    $('dSb').close();
+    alert(cfg.login ? 'Pronto. Este aparelho passa a entrar pelo Supabase, com a mesma senha de hoje. Se o banco não responder, a entrada volta sozinha pelo Google.'
+      : 'Pronto. A chavinha está desligada: este aparelho continua entrando pelo Google.');
+  };
+  $('sbSair').onclick = async () => {
+    if (!confirm('Desconectar este aparelho do Supabase? A entrada volta a ser só pelo Google.')) return;
+    await SB.sair(); SB.gravarCfg(null); $('dSb').close(); cabecalho();
+  };
+  $('mSupa').onclick = () => { $('dMenu').close(); abrirSupabase(); };
   window.addEventListener('online', () => { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
