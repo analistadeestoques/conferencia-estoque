@@ -34,22 +34,34 @@
       SB.rest('/produtos?select=id,empresa_id,codigo_chave,nome_chave&limit=5000'),
       SB.rest('/itens?select=id,empresa_id,local_id,produto_id,situacao,produtos(codigo_chave,nome_chave),locais(chave)&limit=5000')
     ]);
-    const m = { quando: Date.now(), empresas: {}, locais: {}, familias: {}, produtos: {}, itens: {} };
+    const m = { quando: Date.now(), empresas: {}, locais: {}, familias: {}, produtos: {}, porCodigo: {}, itens: {} };
     for (const e of empresas) m.empresas[e.chave] = e.id;
     for (const l of locais) m.locais[l.empresa_id + '|' + l.chave] = l.id;
     for (const f of familias) m.familias[f.empresa_id + '|' + f.chave] = f.id;
-    for (const p of produtos) m.produtos[[p.empresa_id, p.codigo_chave || '', p.nome_chave || ''].join('|')] = p.id;
+    for (const p of produtos) {
+      m.produtos[[p.empresa_id, p.codigo_chave || '', p.nome_chave || ''].join('|')] = p.id;
+      /* Quem tem código é reconhecido por ele: renomear no app não cria produto novo. */
+      if (p.codigo_chave) m.porCodigo[p.empresa_id + '|' + p.codigo_chave] = { id: p.id, nome_chave: p.nome_chave || '' };
+    }
     for (const i of itens) {
-      const p = i.produtos || {}, l = i.locais || {};
-      m.itens[[i.empresa_id, l.chave, p.codigo_chave || '', p.nome_chave || ''].join('|')] = { id: i.id, situacao: i.situacao };
+      const l = i.locais || {};
+      m.itens[[i.empresa_id, l.chave, i.produto_id].join('|')] = { id: i.id, situacao: i.situacao };
     }
     mapas = m;
     return m;
   }
 
-  const chaveItem = (empresaId, localChave, it) =>
-    [empresaId, localChave, C.chaveCod(it.cod || ''), C.norm(it.nome || '')].join('|');
-  const idItem = (m, empresaId, localChave, it) => (m.itens[chaveItem(empresaId, localChave, it)] || {}).id;
+  /* O produto do banco: pelo código, quando existe; senão pelo nome. */
+  function idProduto(m, empresaId, it) {
+    const cod = C.chaveCod(it.cod || ''), nome = C.norm(it.nome || '');
+    if (cod && m.porCodigo[empresaId + '|' + cod]) return m.porCodigo[empresaId + '|' + cod].id;
+    return m.produtos[[empresaId, cod, nome].join('|')];
+  }
+  const chaveItem = (m, empresaId, localChave, it) => {
+    const p = idProduto(m, empresaId, it);
+    return p ? [empresaId, localChave, p].join('|') : '';
+  };
+  const idItem = (m, empresaId, localChave, it) => (m.itens[chaveItem(m, empresaId, localChave, it)] || {}).id;
 
   /* A conferência precisa existir antes das contagens. Quem cria é o
      computador, que tem a marca inventário. */
@@ -160,7 +172,7 @@
   }
 
   async function espelharLista() {
-    const r = { locais: 0, familias: 0, produtos: 0, itens: 0, desligados: 0, reativados: 0, saldos: 0, erros: [], semEmpresa: [] };
+    const r = { locais: 0, familias: 0, produtos: 0, renomeados: 0, itens: 0, desligados: 0, reativados: 0, saldos: 0, erros: [], semEmpresa: [] };
     if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
     const estado = estadoApp();
     if (!estado.empresas || !estado.empresas.length) { r.erros.push('este computador não tem a lista de itens'); return r; }
@@ -182,13 +194,24 @@
             if (!localId) { localId = await criar('/locais', { empresa_id: empresaId, nome: local, chave: localChave }, m.locais, empresaId + '|' + localChave); r.locais++; }
             const codigoChave = C.chaveCod(it.cod || ''), nomeChave = C.norm(it.nome || '');
             const chaveProd = [empresaId, codigoChave, nomeChave].join('|');
-            let produtoId = m.produtos[chaveProd];
+            let produtoId = idProduto(m, empresaId, it);
+            const porCod = codigoChave ? m.porCodigo[empresaId + '|' + codigoChave] : null;
+            if (produtoId && porCod && porCod.nome_chave !== nomeChave) {
+              /* Mesmo código, nome novo: foi renomeado no app. Atualiza, não cria outro. */
+              await SB.rest('/produtos?id=eq.' + produtoId, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify({ nome: it.nome, nome_chave: nomeChave, unidade: it.un || '' }) });
+              porCod.nome_chave = nomeChave;
+              m.produtos[chaveProd] = produtoId;
+              r.renomeados++;
+            }
             if (!produtoId) {
               produtoId = await criar('/produtos', { empresa_id: empresaId, codigo: it.cod || '', codigo_chave: codigoChave,
                 nome: it.nome, nome_chave: nomeChave, unidade: it.un || '' }, m.produtos, chaveProd);
+              if (produtoId && codigoChave) m.porCodigo[empresaId + '|' + codigoChave] = { id: produtoId, nome_chave: nomeChave };
               r.produtos++;
             }
-            const chave = chaveItem(empresaId, localChave, it);
+            if (!produtoId) { r.erros.push((it.cod ? it.cod + ' · ' : '') + it.nome + ': não consegui criar o produto'); continue; }
+            const chave = [empresaId, localChave, produtoId].join('|');
             let item = m.itens[chave];
             if (!item) {
               const id = await criar('/itens', { empresa_id: empresaId, produto_id: produtoId, local_id: localId,

@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [138, '17/12/2026', 'Cópia para o banco: produto com código passa a ser reconhecido pelo código, e não pelo nome. Item renomeado no app agora atualiza o nome no banco, em vez de tentar criar um produto repetido.'],
   [137, '17/12/2026', 'Preparação da leitura pelo Supabase: no computador do administrador, com a gravação ligada, a lista de itens e o saldo do dia passam a ser copiados para o banco quando a lista chega. Item que sai do app fica marcado como desligado no banco, nunca apagado, para o histórico das contagens continuar de pé. Nada muda na contagem nem no celular.'],
   [136, '17/12/2026', 'Banco x planilha (computador): vale a última contagem de cada aparelho, como já valia na planilha — item contado duas vezes não aparece mais como diferença. Conferência criada ao mesmo tempo pelas duas cópias deixou de dar erro. E a tela deixou de dizer que os dois lados estão iguais quando, na verdade, nada foi copiado.'],
   [135, '17/12/2026', 'Ao abrir o Finalizar, o app busca a lista de conferências antes de dizer que não há nenhuma: conferência aberta no computador agora mesmo passa a ser reconhecida sem esperar. O aviso também ficou mais claro.'],
