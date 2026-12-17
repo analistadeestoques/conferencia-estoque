@@ -391,9 +391,13 @@
       const d = el('div', 'relL'); d.append(el('span', '', t), el('b', '', String(v)));
       if (cor) d.style.color = cor; return d;
     };
-    const tudoIgual = !r.diferentes.length && !r.soNoGoogle.length && !r.soNoBanco.length && !g.erros.length;
+    const nadaParaComparar = !r.iguais && !r.diferentes.length && !r.soNoGoogle.length && !r.soNoBanco.length;
+    const tudoIgual = !nadaParaComparar && !r.diferentes.length && !r.soNoGoogle.length && !r.soNoBanco.length && !g.erros.length;
     corpo.replaceChildren();
-    corpo.append(el('p', 'nota', dataBR(data) + ' · ' + (g.desligado ? 'a gravação no banco está desligada' : g.conferencias + ' conferência(s), ' + g.gravadas + ' linha(s) copiadas')));
+    corpo.append(el('p', 'nota', dataBR(data) + ' · ' + (g.desligado ? 'a cópia não foi feita' : g.conferencias + ' conferência(s), ' + g.gravadas + ' linha(s) copiadas')));
+    if (g.desligado) corpo.append(el('p', 'nota', !window.Supa.gravaContagens()
+      ? 'A gravação no Supabase está desligada neste computador (Configurações › Conexão com o Supabase).'
+      : 'Este computador não está logado no Supabase. Ligue também a chavinha do login e entre de novo.'));
     corpo.append(lin('Itens iguais nos dois lados', r.iguais, tudoIgual ? '#0a7a4a' : ''));
     if (r.diferentes.length) corpo.append(lin('Quantidade diferente', r.diferentes.length, '#b00020'));
     if (r.soNoGoogle.length) corpo.append(lin('Só na planilha', r.soNoGoogle.length, '#b00020'));
@@ -404,7 +408,9 @@
     for (const d of r.soNoGoogle.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': ' + d.motivo));
     for (const n of g.semItem.slice(0, 20)) corpo.append(el('p', 'nota', 'sem par no banco: ' + n));
     for (const x of (g.erros || []).concat(r.erros || []).slice(0, 10)) corpo.append(el('p', 'nota', '⚠ ' + x));
-    $('bcMsg').textContent = tudoIgual ? '✔ Os dois lados estão iguais.' : 'Há diferenças. A planilha continua valendo.';
+    $('bcMsg').textContent = g.desligado ? 'Não deu para copiar, então não há o que comparar.'
+      : nadaParaComparar ? 'Nenhuma contagem com conferência neste dia: não há o que comparar.'
+      : tudoIgual ? '✔ Os dois lados estão iguais.' : 'Há diferenças. A planilha continua valendo.';
   }
   $('rdCancelar').onclick = () => $('dRelDia').close();
   /* Uma seção por conferência. Com o saldo do dia guardado, ou ainda aberta: calcula. Finalizada antes disso existir: usa o resultado gravado ao finalizar. */
