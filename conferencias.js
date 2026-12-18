@@ -31,8 +31,11 @@
     : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local)));
 
   /* A empresa com o saldo guardado de cada conferência no lugar do saldo de agora, só nos itens dela.
-     Item que não tinha saldo quando foi guardado continua sem. A lista do aparelho não muda. */
-  function comSaldoGuardado(empresa, guardados) {
+     Item que não tinha saldo quando foi guardado continua sem — é o que mantém o resultado da conferência
+     fiel ao momento em que ela foi aberta. Fora de uma conferência (tela por data, sem ID), não há momento
+     a respeitar: aí vale apagarFaltantes = false, e o item que o saldo guardado não tem fica com o de agora,
+     em vez de aparecer sem saldo. */
+  function comSaldoGuardado(empresa, guardados, apagarFaltantes) {
     const l = (guardados || []).filter(g => g && g.itens);
     if (!l.length) return empresa;
     return Object.assign({}, empresa, { setores: empresa.setores.map(s => {
@@ -41,7 +44,7 @@
       const sys = Object.assign({}, s.sys);
       for (const g of meus) for (const it of s.itens) if (C.localItem(it) === g.local) {
         const q = g.itens[K.chave(it)];
-        if (typeof q === 'number') sys[it.id] = q; else delete sys[it.id];
+        if (typeof q === 'number') sys[it.id] = q; else if (apagarFaltantes !== false) delete sys[it.id];
       }
       return Object.assign({}, s, { sys });
     }) });

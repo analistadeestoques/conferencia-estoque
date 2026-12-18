@@ -71,7 +71,9 @@
   let saldos = {};
   const guardado = c => c ? saldos[c.id] || null : null;
   const empresaBase = () => estado.empresas.find(e => e.nome === $('emp').value);
-  const empresa = () => Q.comSaldoGuardado(empresaBase(), conf ? [guardado(conf)] : Object.values(saldos).filter(g => g.data === $('data').value));
+  const doDia = () => Object.values(saldos).filter(g => g && g.data === $('data').value);
+  const empresa = () => conf ? Q.comSaldoGuardado(empresaBase(), [guardado(conf)])
+    : Q.comSaldoGuardado(empresaBase(), doDia(), false);
   const pasta = () => C.nomeArq($('emp').value);
   const pedir = (acao, dados) => chamar(acao, Object.assign({ empresa: pasta() }, dados));
 
@@ -163,6 +165,24 @@
   const nomeSituacao = l => (l.tipo === 'conflito' ? 'Conflito' : K.etapa(l) === 'divergente' ? K.ROTULO[l.tipo] : K.ETAPAS[K.etapa(l)])
     + (l.resolvido ? ' · resolvido' : '') + (l.recontado ? ' · recontado' : '');
 
+  /* Dois produtos do mesmo setor com o mesmo código: o computador não tem como separar um do outro.
+     Nos motéis isso também tira o produto da soma dos apartamentos, que é feita por código. */
+  function avisoRepetidos() {
+    const por = new Map();
+    for (const l of atual.linhas) {
+      if (!l.cod) continue;
+      const k = l.local + '|' + C.chaveCod(l.cod);
+      if (!por.has(k)) por.set(k, { cod: l.cod, local: l.local, nomes: [] });
+      const g = por.get(k);
+      if (!g.nomes.some(n => C.norm(n) === C.norm(l.nome))) g.nomes.push(l.nome);
+    }
+    const repetidos = [...por.values()].filter(g => g.nomes.length > 1)
+      .map(g => g.nomes.join(' e ') + ' (código ' + g.cod + (g.local ? ', ' + g.local : '') + ')');
+    if (!repetidos.length) return '';
+    return 'Código repetido no cadastro: ' + repetidos.join('; ') + '. Enquanto estiverem assim, o computador não separa um do outro'
+      + ' e, nos motéis, a quantidade dos apartamentos não entra nesses produtos. Arrume o cadastro antes de finalizar.';
+  }
+
   function mostrarPendencias() {
     const doLugar = atual.linhas.filter(noLugar), antes = $('fSit').value || 'dif';
     $('fSit').replaceChildren(...SITUACOES.map(([id, nome, f]) => { const o = el('option', '', nome + ' (' + doLugar.filter(f).length + ')'); o.value = id; return o; }));
@@ -170,6 +190,8 @@
     const n = t => doLugar.filter(l => l.tipo === t).length;
     mostrarSaldoDe();
     $('aptosFora').textContent = avisoAptos(); $('aptosFora').hidden = !aptosFora.length;
+    const repetidos = avisoRepetidos();
+    $('codRepetido').textContent = repetidos; $('codRepetido').hidden = !repetidos;
     resumir('resumo', [['Faltas', n('falta'), 'f'], ['Sobras', n('sobra'), 's'], ['Não contados', n('nao_contado')], [dataBR(atual.data) + ' ·', atual.responsaveis.join(', ')]]);
     const ls = filtrados();
     for (const k of [...selecionados]) if (!ls.some(l => l.chave === k)) selecionados.delete(k);
@@ -209,6 +231,15 @@
 
   /* Conferência com saldo guardado: diz de que dia ele é e permite trocar, de propósito, pelo de agora. */
   function mostrarSaldoDe() {
+    /* Sem ID a tela mistura dias e grupos: diz de onde veio o saldo, em vez de deixar o número sem explicação. */
+    if (!conf) {
+      const l = doDia();
+      $('saldoDe').hidden = !l.length;
+      $('saldoAgora').hidden = true;
+      if (l.length) $('saldoDeTxt').textContent = 'Sem ID: ' + (l.length === 1 ? 'o grupo com conferência deste dia usa o saldo guardado dele' : 'os ' + l.length + ' grupos com conferência deste dia usam o saldo guardado deles')
+        + '; o resto usa o saldo de agora.';
+      return;
+    }
     const g = guardado(conf);
     $('saldoDe').hidden = !g;
     if (!g) return;
