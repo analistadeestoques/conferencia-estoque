@@ -1142,13 +1142,20 @@
     } catch (e) { if (v === vez) msg(e.message + (antigo ? ' Mostrando o que foi visto às ' + antigo + '; toque em Atualizar (↻).' : '')); }
   }
   let aptosFora = [];
-  const somadas = contagens => {
-    const l = M.somarNoPdv(empresa(), (estado.motel || {})[pasta()], conf, contagens, Q.casa);
+  /* Sem ID a tela não tem uma conferência para somar, mas as do dia existem: a soma dos apartamentos
+     vale para cada uma delas, senão o PDV do motel apareceria só com o que o celular contou. */
+  const confsDoDia = () => conferencias.filter(c => c && c.empresa === pasta() && c.data === $('data').value);
+  const somadas = (contagens, confs) => {
+    const m = (estado.motel || {})[pasta()];
+    let l = contagens;
+    for (const c of confs) l = M.somarNoPdv(empresa(), m, c, l, Q.casa);
     aptosFora = (l.find(c => c && c.tipo === 'apartamentos') || {}).naoConferidos || [];
     return l;
   };
   const avisoAptos = () => aptosFora.length ? 'Apartamentos não conferidos (' + aptosFora.length + '): ' + aptosFora.join(', ') + '. O PDV não inclui os produtos deles, por isso pode aparecer falta.' : '';
-  const montar = (contagens, ped, data) => (aptosFora = [], conf) ? Q.resultado(empresa(), conf, somadas(contagens), ped || null) : K.comparar(empresa(), contagens, { data, pedido: ped || null });
+  const montar = (contagens, ped, data) => (aptosFora = [], conf)
+    ? Q.resultado(empresa(), conf, somadas(contagens, [conf]), ped || null)
+    : K.comparar(empresa(), somadas(contagens, confsDoDia()), { data, pedido: ped || null });
   const esconder = () => { base = atual = null; $('corpo').hidden = true; mostrarAba(); };
   function desenhar(r, m) {
       marcas = m; base = r;
