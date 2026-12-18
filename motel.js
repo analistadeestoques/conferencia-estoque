@@ -198,16 +198,30 @@
     const junta = juntar(envios, conf.data), coz = cozinhaDe(contagens, conf.data);
     if (coz) junta.coz = Object.fromEntries(m.itens.map(i => [i.cod, coz[C.chaveCod(i.cod)]]).filter(x => x[1] !== undefined));
     const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
-    const itens = [], somados = totais(m, junta, null);
+    /* A soma só responde pelo que sai do apartamento (kit) ou da cozinha. Produto contado direto no
+       PDV e fora do kit — as doses do bar, por exemplo — daria 0 na conta: fica com o que foi contado. */
+    const noKit = new Set(m.itens.filter(i => i.kit > 0).map(i => C.chaveCod(i.cod)));
+    const itens = [], cobertos = new Set(), somados = totais(m, junta, null);
     for (const l of somados.linhas) {
+      if (!noKit.has(C.chaveCod(l.cod)) && !l.coz) continue;
       const x = todos.find(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
-      if (x) itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv], obs: '' });
+      if (!x) continue;
+      itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv], obs: '' });
+      if (x.it.cod) cobertos.add(C.chaveCod(x.it.cod));
     }
+    if (!itens.length) return contagens;
     const soma = { tipo: 'apartamentos', naoConferidos: somados.naoConferidos.map(numero), conferencia: conf.id, empresa: C.nomeArq(empresa.nome), grupo: conf.grupo, local: conf.local, data: conf.data,
       hora: envios.map(e => e.hora || '').sort().pop() || '00:00', aparelho: 'apartamentos+cozinha',
       usuario: [...new Set(envios.map(e => e.usuario).filter(Boolean))].join(', ') || 'Apartamentos', itens };
-    return contagens.filter(c => !(c && c.tipo !== 'motel' && c.conferencia === conf.id || c && c.tipo !== 'motel' && !c.conferencia && c.data === conf.data
-      && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local))).concat(soma);
+    /* Da contagem enviada pelo celular sai só o item que a soma cobre; o resto continua valendo como foi contado. */
+    const doPdv = c => c && c.tipo !== 'motel' && (c.conferencia ? c.conferencia === conf.id
+      : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local));
+    const resto = contagens.map(c => {
+      if (!doPdv(c)) return c;
+      const fica = (c.itens || []).filter(i => !(i.cod && cobertos.has(C.chaveCod(i.cod))));
+      return fica.length ? Object.assign({}, c, { itens: fica }) : null;
+    }).filter(Boolean);
+    return resto.concat(soma);
   }
   const api = { somarNoPdv, numero, cozinhaDe, chave, produtos, cadastro, salvarCadastro, lerPlanilha, aplicarPlanilha, novaConf, marcar, marcados, totais, juntar, lerSismotel, planilha, pacote };
   if (typeof module !== 'undefined') module.exports = api; else root.Motel = api;
