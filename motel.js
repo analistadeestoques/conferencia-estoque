@@ -208,7 +208,7 @@
     for (const c of ultima.values()) for (const i of c.itens || []) {
       if (!i.cod || !(i.q || []).length) continue;
       const k = C.chaveCod(i.cod);
-      noPdv.set(k, (noPdv.get(k) || []).concat([i.q]));
+      noPdv.set(k, (noPdv.get(k) || []).concat([{ nome: i.nome || '', q: i.q }]));
     }
     /* A soma só responde pelo que sai do apartamento (kit) ou da cozinha. Produto contado direto no
        PDV e fora do kit — as doses do bar, por exemplo — daria 0 na conta: fica com o que foi contado. */
@@ -216,13 +216,21 @@
     const itens = [], cobertos = new Set(), somados = totais(m, junta, null);
     for (const l of somados.linhas) {
       if (!noKit.has(C.chaveCod(l.cod)) && !l.coz) continue;
-      const x = todos.find(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
-      if (!x) continue;
+      /* Código repetido no cadastro: a diferença do apartamento é gravada pelo código, então não há como
+         saber de qual dos produtos ela é. Ficam os dois fora da soma, e a tela Conferência avisa quais são. */
+      const mesmos = todos.filter(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
+      if (mesmos.length !== 1) continue;
+      const x = mesmos[0];
+      const doCod = x.it.cod ? (noPdv.get(C.chaveCod(x.it.cod)) || []) : [];
+      /* Sobra de um cadastro antigo com o mesmo código (produto renomeado, cópia que ficou): vale a linha
+         com o nome do produto. Sem nenhuma com o nome, valem as que há — é o caso do produto renomeado
+         depois da contagem. */
+      const comNome = doCod.filter(z => C.norm(z.nome) === C.norm(x.it.nome));
+      const bar = comNome.length ? comNome : doCod;
       /* Dois aparelhos contaram o mesmo produto no PDV: somar escondia o desencontro. Fica fora da soma,
          para a tela mostrar "contagens diferentes" e alguém decidir. */
-      const bar = x.it.cod ? (noPdv.get(C.chaveCod(x.it.cod)) || []) : [];
       if (bar.length > 1) continue;
-      itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv].concat(bar[0] || []), obs: '' });
+      itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv].concat(bar[0] ? bar[0].q : []), obs: '' });
       if (x.it.cod) cobertos.add(C.chaveCod(x.it.cod));
     }
     if (!itens.length) return contagens;
