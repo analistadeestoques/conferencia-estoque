@@ -188,9 +188,9 @@
     ] };
   }
 
-  /* Conferência do PDV de um motel: o PDV é a soma dos apartamentos (enviados pelo celular) com a Cozinha do dia.
-     Quando os apartamentos já chegaram, a soma entra como a contagem do PDV; as contagens avulsas do próprio PDV
-     nesta conferência deixam de valer (senão divergiriam da soma, item a item). Sem apartamentos, nada muda. */
+  /* Conferência do PDV de um motel: o PDV é o que está nos apartamentos (enviados pelo celular) mais o estoque
+     que fica fora deles — a Cozinha do dia e o que o celular contou no próprio PDV. Os três se somam, como na
+     fórmula da planilha, "(22*4)+Cozinha". Sem apartamentos, nada muda. */
   function somarNoPdv(empresa, m, conf, contagens, casa) {
     if (!m || !conf || !/pdv/i.test(conf.local || '') || C.norm(conf.local) === C.norm(C.ALMOX)) return contagens;
     const envios = contagens.filter(c => c && c.tipo === 'motel' && c.data === conf.data && c.apt);
@@ -198,6 +198,18 @@
     const junta = juntar(envios, conf.data), coz = cozinhaDe(contagens, conf.data);
     if (coz) junta.coz = Object.fromEntries(m.itens.map(i => [i.cod, coz[C.chaveCod(i.cod)]]).filter(x => x[1] !== undefined));
     const todos = empresa.setores.flatMap(s => s.itens.map(it => ({ s, it })));
+    /* O que o celular contou no próprio PDV desta conferência: vale a última contagem de cada aparelho. */
+    const doPdv = c => c && c.tipo !== 'motel' && (c.conferencia ? c.conferencia === conf.id
+      : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local));
+    const ultima = new Map();
+    const momento = c => String(c.data || '') + ' ' + String(c.hora || '');
+    for (const c of contagens.filter(doPdv).sort((a, b) => momento(a).localeCompare(momento(b)))) ultima.set(c.aparelho, c);
+    const noPdv = new Map();
+    for (const c of ultima.values()) for (const i of c.itens || []) {
+      if (!i.cod || !(i.q || []).length) continue;
+      const k = C.chaveCod(i.cod);
+      noPdv.set(k, (noPdv.get(k) || []).concat([i.q]));
+    }
     /* A soma só responde pelo que sai do apartamento (kit) ou da cozinha. Produto contado direto no
        PDV e fora do kit — as doses do bar, por exemplo — daria 0 na conta: fica com o que foi contado. */
     const noKit = new Set(m.itens.filter(i => i.kit > 0).map(i => C.chaveCod(i.cod)));
@@ -206,16 +218,18 @@
       if (!noKit.has(C.chaveCod(l.cod)) && !l.coz) continue;
       const x = todos.find(y => C.chaveCod(y.it.cod) === C.chaveCod(l.cod) && C.localItem(y.it) === conf.local && casa(y.s.nome, conf.grupo));
       if (!x) continue;
-      itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv], obs: '' });
+      /* Dois aparelhos contaram o mesmo produto no PDV: somar escondia o desencontro. Fica fora da soma,
+         para a tela mostrar "contagens diferentes" e alguém decidir. */
+      const bar = x.it.cod ? (noPdv.get(C.chaveCod(x.it.cod)) || []) : [];
+      if (bar.length > 1) continue;
+      itens.push({ familia: x.s.nome, cod: x.it.cod || '', nome: x.it.nome, un: x.it.un || '', cat: x.it.cat || '', q: [l.pdv].concat(bar[0] || []), obs: '' });
       if (x.it.cod) cobertos.add(C.chaveCod(x.it.cod));
     }
     if (!itens.length) return contagens;
     const soma = { tipo: 'apartamentos', naoConferidos: somados.naoConferidos.map(numero), conferencia: conf.id, empresa: C.nomeArq(empresa.nome), grupo: conf.grupo, local: conf.local, data: conf.data,
       hora: envios.map(e => e.hora || '').sort().pop() || '00:00', aparelho: 'apartamentos+cozinha',
       usuario: [...new Set(envios.map(e => e.usuario).filter(Boolean))].join(', ') || 'Apartamentos', itens };
-    /* Da contagem enviada pelo celular sai só o item que a soma cobre; o resto continua valendo como foi contado. */
-    const doPdv = c => c && c.tipo !== 'motel' && (c.conferencia ? c.conferencia === conf.id
-      : c.data === conf.data && (c.familia || c.grupo) === conf.grupo && (!c.local || c.local === conf.local));
+    /* Da contagem enviada pelo celular sai só o item que já entrou na soma; o resto continua valendo como foi contado. */
     const resto = contagens.map(c => {
       if (!doPdv(c)) return c;
       const fica = (c.itens || []).filter(i => !(i.cod && cobertos.has(C.chaveCod(i.cod))));
