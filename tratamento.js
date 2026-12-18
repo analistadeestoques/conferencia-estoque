@@ -523,8 +523,10 @@
     msg('');
     conferencias = novas; listarIds();
     const achadas = doId().filter(c => !finalizada(c) && c.data === data && Q.daConferencia(c, lidas).length)
-      .map(c => ({ c, linhas: K.aplicarMarcas(Q.resultado(empresaBase(), c, lidas, pedido, guardado(c)), marcas).linhas })).filter(x => x.linhas.length);
+      .map(c => ({ c, linhas: K.aplicarMarcas(Q.resultado(empresaBase(), c, somadas(lidas, [c]), pedido, guardado(c)), marcas).linhas })).filter(x => x.linhas.length);
     if (!achadas.length) return finalizar(' Nada foi gravado na planilha.');
+    /* Motel: a planilha é uma só, com um bloco por setor. O lote vai para a janela do motel. */
+    if (F.ehMotel($('emp').value)) return abrirMotelLote(achadas, data);
     /* Duas contagens do mesmo grupo no mesmo setor: só a mais nova vem marcada (a lista já vem da mais nova). */
     const vistos = new Set();
     const lote = achadas.filter(x => F.temPlanilha($('emp').value, x.c.local)).map(x => {
@@ -884,6 +886,7 @@
   /* Sem contagem, em conflito ou em recontagem não vai para a planilha; no PDV, também sem saldo. Antes virava falta falsa. */
   const itensMotel = bloco => atual.linhas.filter(i => i.cod && typeof i.fisico === 'number' && (bloco === 'almox' || typeof i.saldo === 'number') && K.etapa(i) !== 'recontagem');
   function abrirMotelBloco(bloco) {
+    loteMotel = null; $('mLote').hidden = $('mFora').hidden = true;
     $('mTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
     $('mSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
     const vao = new Set(itensMotel(bloco)), ficam = atual.linhas.filter(i => !vao.has(i)).map(i => i.nome);
@@ -894,8 +897,114 @@
     $('dMot').dataset.bloco = bloco;
     $('dMot').showModal();
   }
-  $('mCancelar').onclick = () => $('dMot').close();
-  $('mSo').onclick = () => { $('dMot').close(); finalizar(''); };
+  /* ---------- Motel sem ID: as conferências do dia num lote só, um bloco da planilha por setor ---------- */
+  let loteMotel = null;
+  const NOME_BLOCO = { pdv: 'PDV', almox: C.ALMOX };
+  const blocoDe = c => C.norm(c.local) === C.norm(C.ALMOX) ? 'almox' : 'pdv';
+  /* Por que uma linha não vai para a planilha; vazio = vai. Mesma regra de itensMotel, dita em palavras. */
+  const foraDaPlanilha = (i, bloco) => !i.cod ? 'sem código'
+    : K.etapa(i) === 'recontagem' ? 'em recontagem'
+    : i.tipo === 'conflito' ? 'contagens diferentes entre aparelhos'
+    : typeof i.fisico !== 'number' ? 'sem contagem'
+    : bloco !== 'almox' && typeof i.saldo !== 'number' ? 'sem saldo' : '';
+  const marcadasMotel = bloco => !loteMotel ? [] : loteMotel.itens.filter(x => x.marcada && (!bloco || x.bloco === bloco));
+  const linhasMotel = bloco => marcadasMotel(bloco).flatMap(x => x.linhas).filter(i => !foraDaPlanilha(i, bloco));
+  const blocosMotel = () => ['pdv', 'almox'].filter(b => loteMotel.itens.some(x => x.bloco === b));
+
+  function abrirMotelLote(achadas, data) {
+    loteMotel = { data, itens: achadas.map(x => {
+      const trava = x.linhas.some(i => K.etapa(i) === 'recontagem');
+      return Object.assign({}, x, { bloco: blocoDe(x.c), trava, marcada: !trava });
+    }) };
+    $('mTit').textContent = 'Finalizar conferências · ' + $('emp').value;
+    $('mSub').textContent = dataBR(data) + ' · ' + qtd(loteMotel.itens.length, 'conferência aberta', 'conferências abertas');
+    $('mLote').hidden = false;
+    $('mSo').disabled = $('mCancelar').disabled = false;
+    semBarra('mMsg'); $('mMsg').textContent = ''; botoesDe('mGravar').style.visibility = '';
+    pintarMotelLote();
+    $('dMot').showModal();
+  }
+  function pintarMotelLote() {
+    $('mLote').replaceChildren(...blocosMotel().map(b => {
+      const cx = el('div'), tit = el('div');
+      cx.style.cssText = 'border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;overflow:hidden';
+      tit.style.cssText = 'padding:8px 12px;background:#f4f1ea;font-weight:700;display:flex;gap:8px;align-items:center';
+      const quantos = el('small', 'nota', qtd(linhasMotel(b).length, 'produto para a planilha', 'produtos para a planilha'));
+      quantos.style.marginLeft = 'auto';
+      tit.append(el('span', '', NOME_BLOCO[b]), quantos);
+      cx.append(tit);
+      for (const x of loteMotel.itens.filter(y => y.bloco === b)) {
+        const l = el('label'), c = el('input'), t = el('span');
+        l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--bd)';
+        c.type = 'checkbox'; c.checked = x.marcada; c.disabled = x.trava || gravando;
+        c.onchange = () => { x.marcada = c.checked; pintarMotelLote(); };
+        t.append(el('div', '', Q.idTxt(x.c.id) + ' ' + Q.nomeGrupo(empresa(), x.c.grupo)),
+          el('div', 'nota', x.trava ? 'Em recontagem: ainda não pode finalizar'
+            : qtd(x.linhas.filter(i => !foraDaPlanilha(i, b)).length, 'produto para a planilha', 'produtos para a planilha')));
+        l.append(c, t);
+        cx.append(l);
+      }
+      return cx;
+    }));
+    /* Quem fica de fora, com o motivo: ninguém deve descobrir isso depois, olhando a planilha. */
+    const fora = [];
+    for (const x of loteMotel.itens) {
+      if (!x.marcada) { fora.push(Q.idTxt(x.c.id) + ' ' + Q.nomeGrupo(empresa(), x.c.grupo) + (x.trava ? ' (em recontagem)' : ' (desmarcada)')); continue; }
+      for (const i of x.linhas) { const m = foraDaPlanilha(i, x.bloco); if (m) fora.push(i.nome + ' (' + m + ')'); }
+    }
+    $('mFora').hidden = !fora.length;
+    $('mFora').textContent = fora.length ? 'Ficam de fora: ' + fora.join('; ') + '.' : '';
+    mostrarDif('mDif', () => '', marcadasMotel().flatMap(x => x.linhas));
+    $('mGravar').disabled = gravando || !blocosMotel().some(b => linhasMotel(b).length);
+  }
+  /* Conclui no Google as conferências marcadas, uma a uma, e diz quais foram. */
+  async function concluirLoteMotel(extra) {
+    const feitas = [];
+    try { for (const x of marcadasMotel()) { await concluirId(x); feitas.push(Q.idTxt(x.c.id)); } }
+    catch (e) {
+      mostrarFim();
+      return msg((feitas.length ? 'Finalizada(s): ' + feitas.join(', ') + '. ' : '') + e.message + ' Finalize de novo o que faltou.');
+    }
+    loteMotel = null;
+    depoisDoLote(feitas, extra);
+  }
+  async function gravarLoteMotel() {
+    const etapas = ['Gravar', 'Finalizar', 'Pronto'], desde = Date.now();
+    const soltar = () => { $('mSo').disabled = $('mCancelar').disabled = false; };
+    const parar = texto => { soltar(); $('mGravar').disabled = false; semBarra('mMsg'); $('mMsg').textContent = texto; };
+    $('mGravar').disabled = $('mSo').disabled = $('mCancelar').disabled = true;
+    let gravados = 0;
+    const naoEncontrados = [], jaForam = [];
+    for (const b of blocosMotel()) {
+      const itens = linhasMotel(b).map(i => ({ cod: i.cod, nome: i.nome, sistema: i.saldo, contado: i.fisico }));
+      if (!itens.length) continue;
+      barra('mMsg', etapas, 0, 'Gravando ' + NOME_BLOCO[b] + ' na planilha…', false, desde);
+      const dados = { empresa: $('emp').value, bloco: b, dia: dataBR(loteMotel.data), itens };
+      const antes = jaForam.length ? ' O bloco ' + jaForam.join(' e ') + ' já foi gravado; gravar de novo regrava o mesmo dia.' : '';
+      let g;
+      try { g = await chamar('gravarMotelBloco', dados, 45000); }
+      catch (e) {
+        if (!e.semResposta) return parar(e.message + antes);
+        /* Sem resposta no prazo: confere direto na planilha antes de dizer que deu erro. */
+        barra('mMsg', ['Conferir', 'Finalizar', 'Pronto'], 0, 'O Google não respondeu. Conferindo a planilha…', true, desde);
+        let r = null;
+        try { r = await chamar('planilhaMotelBloco', { empresa: dados.empresa, bloco: b, dia: dados.dia }, 30000); } catch (x) { /* segue sem saber */ }
+        if (!r || !r.existe || !motelGravou(r.valores, itens)) {
+          return parar((r && r.existe ? 'O Google não respondeu e os números do ' + NOME_BLOCO[b] + ' ainda não estão todos na planilha. Toque em gravar de novo.'
+            : 'O Google não respondeu e não deu para conferir. Abra a planilha antes de continuar.') + antes);
+        }
+        g = { gravados: itens.length, naoEncontrados: [] };
+      }
+      gravados += g.gravados; naoEncontrados.push(...g.naoEncontrados); jaForam.push(NOME_BLOCO[b]);
+    }
+    barra('mMsg', etapas, 1, 'Finalizando as conferências…', false, desde);
+    $('dMot').close();
+    await concluirLoteMotel(' ' + gravados + ' item(ns) gravados na planilha do motel.'
+      + (naoEncontrados.length ? ' Não encontrados: ' + naoEncontrados.join(', ') + '.' : ''));
+  }
+
+  $('mCancelar').onclick = () => { loteMotel = null; $('dMot').close(); };
+  $('mSo').onclick = () => { $('dMot').close(); if (loteMotel) return concluirLoteMotel(' Nada foi gravado na planilha.'); finalizar(''); };
   /* Bate o que foi enviado contra o que está de fato na planilha (mesmo item, mesmo valor contado). */
   function motelGravou(valores, itens) {
     if (!valores) return false;
@@ -905,6 +1014,7 @@
     });
   }
   $('mGravar').onclick = async () => {
+    if (loteMotel) return gravarLoteMotel();
     const etapas = ['Gravar', 'Finalizar', 'Pronto'], bloco = $('dMot').dataset.bloco, desde = Date.now();
     const soltar = () => { $('mSo').disabled = $('mCancelar').disabled = false; };
     const parar = texto => { soltar(); $('mGravar').disabled = false; semBarra('mMsg'); $('mMsg').textContent = texto; };
