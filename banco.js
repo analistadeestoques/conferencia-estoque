@@ -409,6 +409,83 @@
     return r;
   }
 
+  /* ---------- a lista de itens pronta (Etapa 6) ----------
+     O computador guarda no banco uma CÓPIA da mesma lista que manda ao
+     Google, uma linha por empresa, e o celular aplica exatamente como aplica
+     a do Google. Não é montada das tabelas de propósito: a lista carrega
+     também os locais, os vínculos e, nos motéis, o kit do apartamento, e
+     vínculo e kit não existem nas tabelas (Etapa 10). Montar das tabelas
+     entregaria os itens certos e faria "Conferir apartamentos" sumir no
+     celular — erro silencioso, que é o que mais queremos evitar.
+
+     As tabelas de itens continuam em dia (espelharLista): são elas que vão
+     servir os painéis. Esta linha é só o caminho rápido de entrega. */
+  const contaItens = e => (e.setores || []).reduce((a, s) => a + ((s.itens || []).length), 0);
+
+  async function espelharListaPronta(lista, versao) {
+    const r = { empresas: 0, erros: [], semEmpresa: [] };
+    if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push('não consegui ler o cadastro do banco: ' + e.message); return r; }
+    const linhas = [];
+    for (const e of (lista && lista.empresas) || []) {
+      const empresaId = m.empresas[C.nomeArq(e.nome || '')];
+      if (!empresaId) { r.semEmpresa.push(e.nome); continue; }
+      const itens = contaItens(e);
+      /* Empresa sem item nenhum não sobrescreve a cópia boa que já está lá. */
+      if (!itens) { r.erros.push(e.nome + ': lista vazia, não copiei'); continue; }
+      linhas.push({ empresa_id: empresaId, versao: String(versao || ''), itens: itens, conteudo: e, gravado_em: new Date().toISOString() });
+    }
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/listas?on_conflict=empresa_id', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.empresas = linhas.length;
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+
+  /* Lê a lista do banco, na mesma forma que o Google entrega.
+     Devolve null em qualquer dúvida: aí vale o Google, como sempre. */
+  async function lerLista(versaoAtual) {
+    const c = SB.cfg();
+    if (!c || !c.lerLista || !SB.passe()) return null;
+    const comecou = Date.now();
+    let linhas;
+    try { linhas = await SB.rest('/listas?select=empresa_id,versao,itens,conteudo&limit=50'); }
+    catch (e) { return null; }
+    if (!linhas || !linhas.length) return null;
+    /* Versões diferentes entre empresas = cópia pela metade. Descarta. */
+    const versao = String(linhas[0].versao || '');
+    if (!versao || linhas.some(l => String(l.versao || '') !== versao)) return null;
+    if (versaoAtual && versao === versaoAtual) return { mesma: true, versao: versao };
+    const estado = estadoApp();
+    const empresas = [];
+    for (const l of linhas) {
+      const e = l.conteudo;
+      if (!e || typeof e.nome !== 'string' || !Array.isArray(e.setores)) return null;
+      const velha = (estado.empresas || []).find(x => C.norm(x.nome) === C.norm(e.nome));
+      /* TRAVA: menos itens do que este aparelho já tem para a empresa é sinal
+         de cópia incompleta, e item sumido da tela de quem conta é o pior
+         erro possível. Na dúvida, Google. */
+      if (velha && contaItens(e) < contaItens(velha)) return null;
+      empresas.push(e);
+    }
+    /* Empresa que este aparelho tem e o banco não trouxe (a regra de acesso
+       mostra só as empresas da pessoa) continua exatamente como está. */
+    const nomes = new Set(empresas.map(e => C.norm(e.nome)));
+    const doApp = C.listaItens(estado).empresas.filter(e => !nomes.has(C.norm(e.nome)));
+    ultimaLista = { de: 'banco', ms: Date.now() - comecou, empresas: empresas.length, itens: empresas.reduce((a, e) => a + contaItens(e), 0) };
+    return { lista: { saldo: true, empresas: empresas.concat(doApp) }, versao: versao, ms: ultimaLista.ms, doBanco: empresas.length };
+  }
+  let ultimaLista = null;
+  const comoVeioLista = () => ultimaLista;
+  const marcarListaGoogle = ms => { ultimaLista = { de: 'Google', ms: ms, empresas: 0, itens: 0 }; };
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
-  window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle, comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
+  window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
+    espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
+    comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

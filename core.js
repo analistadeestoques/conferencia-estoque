@@ -1029,16 +1029,27 @@
     return mudou;
   }
 
-  /* Link de conexão (endereço do script + chave, depois do "#"). */
+  /* Link de conexão (endereço do script + chave, depois do "#").
+     Etapa 6: o link leva TAMBÉM o endereço e a chave publicável do Supabase
+     (campos sb/sc), para ninguém precisar digitar chave em celular. A chave
+     publicável sozinha não abre nada: todas as tabelas têm regra de acesso e,
+     sem login, não devolvem uma linha. Link antigo, sem esses campos,
+     continua valendo. */
   const enderecoValido = u => /^(https:\/\/script\.google\.com\/.+\/exec|http:\/\/localhost[:/].*)$/.test(u);
-  function linkConexao(base, cfg) {
-    const t = btoa(JSON.stringify({ u: cfg.url, c: cfg.chave })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const enderecoSupabase = u => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u || '');
+  function linkConexao(base, cfg, supa) {
+    const d = { u: cfg.url, c: cfg.chave };
+    if (supa && enderecoSupabase(supa.url) && supa.chave) { d.sb = supa.url; d.sc = supa.chave; }
+    const t = btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return base + '#conectar=' + t;
   }
   function lerLink(hash) {
     try {
       const d = JSON.parse(atob(String(hash).replace(/^#conectar=/, '').replace(/-/g, '+').replace(/_/g, '/')));
-      return typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u) ? { url: d.u, chave: d.c } : null;
+      if (!(typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u))) return null;
+      const r = { url: d.u, chave: d.c };
+      if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) r.supa = { url: d.sb, chave: d.sc };
+      return r;
     } catch (e) { return null; }
   }
 

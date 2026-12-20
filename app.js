@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 145;
+  const VERSAO = 146;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1524,7 +1524,10 @@
           if (mudou) { salvar(); tudo(); salvar(); }
         }
         if (!digitando() && carimbarImportado(r.saldoEm)) tudo();
-        if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) await enviarLista(true);
+        if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) {
+          const env = await enviarLista(true);
+          await copiarLista((env && env.versao) || '');
+        } else await copiarLista(r.versao || '');
         return;
       }
       gravarInfo({ origem: false });
@@ -1557,6 +1560,46 @@
     if (Date.now() - cadastroEm < 3600000) return;
     cadastroEm = Date.now();
     try { await window.Banco.espelharLista(); } catch (e) { cadastroEm = 0; }
+  }
+  /* Etapa 6: a CÓPIA da lista pronta, para o celular ler rápido. Sai na hora
+     quando a lista muda de versão (senão o item novo demoraria até uma hora
+     para aparecer no celular); quando nada mudou, no máximo de hora em hora.
+     Só o computador do administrador, só em segundo plano, e qualquer falha
+     deixa tudo como estava — o Google continua sendo a verdade. */
+  let listaEm = 0, listaNoBanco = '';
+  async function copiarLista(versao) {
+    if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
+    if (!versao) return;
+    if (versao === listaNoBanco && Date.now() - listaEm < 3600000) return;
+    const versaoAntes = listaNoBanco, quandoAntes = listaEm;
+    listaNoBanco = versao; listaEm = Date.now();
+    try {
+      const r = await window.Banco.espelharListaPronta(C.listaItens(estado), versao);
+      if (!r || !r.empresas) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
+    } catch (e) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
+  }
+  /* Etapa 6: a lista de itens vinda do banco, pedida AO MESMO TEMPO que a do
+     Google. A que chegar primeiro enche a tela; o Google continua chegando
+     atrás e corrige qualquer diferença. Em qualquer dúvida (banco mudo,
+     versão misturada, menos itens do que este aparelho já tem), o banco.js
+     devolve nada e fica valendo o Google. O computador que é a ORIGEM da
+     lista não lê: quem monta é ele. */
+  async function listaDoBanco() {
+    if (!window.Banco || !identificado() || !SB.passe()) return;
+    const c = SB.cfg();
+    if (!c || !c.lerLista) return;
+    if (infoLista().origem === true || digitando()) return;
+    let r = null;
+    try { r = await window.Banco.lerLista(infoLista().versao || ''); } catch (e) { return; }
+    if (!r || r.mesma || !r.lista) return;
+    let novo = null;
+    try { novo = C.aplicarLista(estado, r.lista); } catch (e) { return; }
+    /* Entre o pedido e a resposta alguém pode ter começado a digitar, ou este
+       aparelho pode ter virado a origem da lista. */
+    if (!novo || digitando() || infoLista().origem === true) return;
+    estado = novo;
+    gravarInfo({ versao: r.versao, formato: 2 });
+    salvar(); tudo(); salvar();
   }
   agendarLista = () => {
     clearTimeout(esperaLista);
@@ -1621,7 +1664,9 @@
     const c = servidor();
     $('dMenu').close();
     if (!c) { abrirServidor(); $('sMsg').textContent = 'Para enviar o link, primeiro conecte este aparelho: informe o endereço e a chave.'; return; }
-    const url = C.linkConexao(location.origin + location.pathname, c);
+    /* Etapa 6: se este computador já está no Supabase, o link leva junto o
+       endereço e a chave publicável, para ninguém digitar chave em celular. */
+    const url = C.linkConexao(location.origin + location.pathname, c, SB.cfg());
     if (navigator.share) {
       try { await navigator.share({ title: 'Conectar a Conferência de Estoque', url }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
@@ -1635,12 +1680,34 @@
     history.replaceState(null, '', location.pathname + location.search); // tira a chave da barra de endereço
     if (!cfg) return alert('Link de conexão inválido. Peça outro ao administrador.');
     const atual = servidor();
-    if (atual && atual.url === cfg.url && atual.chave === cfg.chave) return alert('Este aparelho já está conectado.');
+    /* Já conectado ao mesmo Google: o que o link pode trazer de novo é o banco. */
+    if (atual && atual.url === cfg.url && atual.chave === cfg.chave) return ligarBancoDoLink(cfg.supa, true);
     if (atual && lerFila().length) return alert('Há contagens pendentes. Envie-as antes de abrir o link de novo.');
     if (!confirm(atual ? 'ATENÇÃO: este aparelho já está conectado, com outro endereço ou chave. Trocar? Só aceite se o link veio do seu administrador.'
       : 'Conectar este aparelho ao Google? Só aceite se o link veio do seu administrador.')) return;
     try { await conectar(cfg); }
-    catch (e) { alert('Não foi possível conectar. ' + (e.semRede ? 'Verifique a internet e abra o link de novo.' : e.message)); }
+    catch (e) { return alert('Não foi possível conectar. ' + (e.semRede ? 'Verifique a internet e abra o link de novo.' : e.message)); }
+    await ligarBancoDoLink(cfg.supa, false);
+  }
+  /* Etapa 6: o link traz também o endereço e a chave do banco. Aqui a pessoa
+     decide — e, dizendo sim, este aparelho passa a entrar pelo Supabase e a
+     ler a lista do banco. Tudo volta atrás por uma chavinha em Configurações. */
+  async function ligarBancoDoLink(supa, soBanco) {
+    const c = SB.cfg() || {};
+    const jaEstá = supa && c.url === supa.url && c.chave === supa.chave && c.login && c.lerLista;
+    if (!supa || jaEstá) { if (soBanco) alert('Este aparelho já está conectado.'); return; }
+    if (lerFila().length) return alert('Há contagens pendentes. Envie-as antes de ligar este aparelho ao banco.');
+    if (!confirm('Ligar este aparelho ao banco novo?\n\nA entrada passa a ser pelo banco e a lista de itens vem de lá, o que faz o app abrir mais rápido. ' +
+      'Na PRIMEIRA entrada é preciso internet, e o administrador passa uma senha provisória.\n\nDá para desfazer em Configurações a qualquer momento.')) return;
+    const antes = SB.cfg();
+    SB.gravarCfg(Object.assign({}, c, { url: supa.url, chave: supa.chave, login: true, lerLista: true }));
+    try { await SB.testar(); }
+    catch (e) {
+      SB.gravarCfg(antes);
+      return alert('Não consegui falar com o banco. ' + (e.semRede ? 'Verifique a internet e abra o link de novo.' : e.message) + ' Nada mudou neste aparelho.');
+    }
+    cabecalho();
+    alert('Pronto. Este aparelho está ligado ao banco. Na próxima entrada use a senha provisória que o administrador passou e crie a sua senha — que tem de ser a mesma que você usa hoje.');
   }
   window.addEventListener('hashchange', abrirLink);
   $('sSair').onclick = () => {
@@ -1657,7 +1724,7 @@
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
-    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo;
+    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
@@ -1667,7 +1734,7 @@
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');
@@ -1688,8 +1755,8 @@
     await SB.sair(); SB.gravarCfg(null); $('dSb').close(); cabecalho();
   };
   $('mSupa').onclick = () => { $('dMenu').close(); abrirSupabase(); };
-  window.addEventListener('online', () => { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
+  window.addEventListener('online', () => { enviarFila(); listaDoBanco(); sincronizar().then(sincronizarLista).then(() => receber(true)); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { enviarFila(); listaDoBanco(); sincronizar().then(sincronizarLista).then(() => receber(true)); } });
   setInterval(() => { if (lerFila().length && navigator.onLine) enviarFila(); }, 60000);
   /* Celular aberto: procura conferência nova ou recontagem de tempos em tempos. */
   setInterval(() => { if (toque() && document.visibilityState === 'visible' && navigator.onLine && identificado()) sincronizarLista(); }, 45000);
@@ -2224,7 +2291,7 @@
     lote: (botao, ids, local, grupo) => { marcarDeFora(ids, local, grupo); $(botao).onclick(); } });
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
-  mostrarPendentes(); enviarFila(); sincronizar().then(sincronizarLista); abrirLink();
+  mostrarPendentes(); enviarFila(); listaDoBanco(); sincronizar().then(sincronizarLista); abrirLink();
   document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + rotuloVersao(VERSAO); });
   /* Versão nova: janela obrigatória, sem “Depois”. O que mudou vem do novidades.js já guardado pela versão nova. */
   let recarregando = false;
