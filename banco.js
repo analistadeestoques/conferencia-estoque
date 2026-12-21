@@ -840,6 +840,58 @@
   }
   const comoVaiAProva = () => prova;
 
+
+  /* ---------- as requisicoes (Etapa 10) ----------
+     Mesma receita: a lista vem do banco, e criar/gravar continua no Google.
+     A fila de digitacao das quantidades NAO foi tocada -- e o unico lugar do
+     app com gravacao continua, e o ganho ali seria zero. */
+  const KREQ = KEY + '-req-espelho';
+  async function espelharRequisicoes(lista) {
+    const r = { gravadas: 0, fora: 0, erros: [] };
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe() || !lista) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    const agora = new Date().toISOString(), linhas = [];
+    for (const x of lista) {
+      const empresaId = x && m.empresas[x.empresa];
+      if (!empresaId || !x.id) { r.fora++; continue; }
+      linhas.push({ numero: Number(x.id), empresa_id: empresaId, local: x.local || '',
+        grupos: (x.grupos || []).map(g => C.nomeArq(g)), extra: x, espelhada_em: agora });
+    }
+    if (r.fora) for (const l of linhas) l.espelhada_em = null;
+    try { localStorage.setItem(KREQ, JSON.stringify({ total: linhas.length, quando: Date.now(), ok: !r.fora })); } catch (e) { /* sem espaco */ }
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/requisicoes?on_conflict=numero', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.gravadas = linhas.length;
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+  /* Dez minutos, como os agendamentos: requisicao criada em outro computador
+     nao tem sincronismo que avise. */
+  async function lerRequisicoes() {
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe()) return null;
+    let marca = null;
+    try { marca = JSON.parse(localStorage.getItem(KREQ)); } catch (e) { marca = null; }
+    if (!marca || !marca.ok || Date.now() - marca.quando > 600000) return null;
+    let linhas;
+    try { linhas = await SB.rest('/requisicoes?select=numero,extra&espelhada_em=not.is.null&limit=2000'); }
+    catch (e) { return null; }
+    if (!linhas || linhas.length < marca.total) return null;
+    const r = [];
+    for (const l of linhas) {
+      const x = l.extra;
+      if (!x || typeof x !== 'object' || Number(x.id) !== Number(l.numero)) return null;
+      r.push(x);
+    }
+    return r;
+  }
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
   window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
@@ -847,6 +899,7 @@
     espelharAgendamentos, lerAgendamentos, comoVeioAg,
     gravarContagem, lerContagens, comoVeioContagem, marcarContagemGoogle,
     espelharMarcacoes, lerMarcacoes, espelharResultados, lerResultados,
+    espelharRequisicoes, lerRequisicoes,
     contagensDoDia, comoVaiAProva,
     comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

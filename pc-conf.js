@@ -43,6 +43,7 @@
   }
   const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  const copiarReq = l => { try { if (window.Banco && l) window.Banco.espelharRequisicoes(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
     const lidas = [];
     await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
@@ -564,7 +565,14 @@
     if (rq.buscando || (rq.quem === quem && Date.now() - rq.quando < 20000)) return;
     if (rq.quem && rq.quem !== quem) { rq.saldos = {}; rq.colar = null; }
     Object.assign(rq, { buscando: true, quem, quando: Date.now() });
-    try { receber((await A.chamar('requisicoes', { auth: A.auth() })).requisicoes); rq.antigo = false; rq.erro = ''; }
+    try {
+      /* Etapa 10: a lista pode vir do banco; criar e digitar continuam no Google. */
+      let doBanco = null;
+      try { if (window.Banco) doBanco = await window.Banco.lerRequisicoes(); } catch (e) { doBanco = null; }
+      const lista = doBanco || (await A.chamar('requisicoes', { auth: A.auth() })).requisicoes;
+      if (!doBanco) copiarReq(lista);
+      receber(lista); rq.antigo = false; rq.erro = '';
+    }
     catch (e) { if (/desconhecid/i.test(e.message)) rq.antigo = true; else rq.erro = recusa(e); }
     rq.buscando = false; P.depois();
   }
@@ -575,6 +583,7 @@
   };
   async function salvarDefinicao(requisicao, valores) {
     const r = await A.chamar('salvarRequisicao', { auth: A.auth(), requisicao, valores });
+    copiarReq(r.requisicoes);
     receber(r.requisicoes); escolherReq(r.id);
   }
   let filaQ = Promise.resolve();
