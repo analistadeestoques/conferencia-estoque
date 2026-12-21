@@ -1039,7 +1039,13 @@
   const enderecoSupabase = u => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u || '');
   function linkConexao(base, cfg, supa) {
     const d = { u: cfg.url, c: cfg.chave };
-    if (supa && enderecoSupabase(supa.url) && supa.chave) { d.sb = supa.url; d.sc = supa.chave; }
+    if (supa && enderecoSupabase(supa.url) && supa.chave) {
+      d.sb = supa.url; d.sc = supa.chave;
+      /* Etapa 8: o celular nao tem menu -- toda configuracao chega por este
+         link. Se o computador que gera o link ja grava as contagens no
+         banco, o link leva isso junto. */
+      if (supa.contagem) d.ct = 1;
+    }
     const t = btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return base + '#conectar=' + t;
   }
@@ -1048,7 +1054,7 @@
       const d = JSON.parse(atob(String(hash).replace(/^#conectar=/, '').replace(/-/g, '+').replace(/_/g, '/')));
       if (!(typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u))) return null;
       const r = { url: d.u, chave: d.c };
-      if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) r.supa = { url: d.sb, chave: d.sc };
+      if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) r.supa = { url: d.sb, chave: d.sc, contagem: !!d.ct };
       return r;
     } catch (e) { return null; }
   }
