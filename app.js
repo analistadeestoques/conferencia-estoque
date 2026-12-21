@@ -105,6 +105,41 @@
     const dif = x.saldo === null ? null : C.arred(r.fisico - x.saldo);
     return { tipo: dif === null ? 'sem_saldo' : dif === 0 ? 'ok' : dif > 0 ? 'sobra' : 'falta', fisico: r.fisico, saldo: x.saldo, dif, recebida: r };
   }
+  /* Etapa 8: as contagens do dia podem vir do banco. Como aqui o erro
+     custaria caro -- uma contagem que some da tela de quem confere --, o
+     banco so e usado depois de PROVADO, e a prova se repete de 5 em 5
+     minutos: nessa hora o app pede ao Google tambem e compara os dois.
+     Qualquer diferenca, ou qualquer duvida, e o Google volta a mandar no dia
+     inteiro. Com a chavinha desligada, nada disto acontece. */
+  let provaBanco = { empresa: '', data: '', vale: false, quando: 0 };
+  const mesmasContagens = (a, b) => {
+    const chave = l => [...(l || [])].map(c => JSON.stringify([c.conferencia || '', c.aparelho || '', c.hora || '',
+      (c.itens || []).map(i => [i.cod, i.nome, (i.q || []).join('+')].join('~')).join(';')])).sort().join('|');
+    return chave(a) === chave(b);
+  };
+  async function contagensDoDia(empresaChave, data) {
+    const c = SB.cfg(), B = window.Banco;
+    const doGoogle = async () => {
+      const t = Date.now();
+      const r = await chamar('contagens', { auth: auth_(), empresa: empresaChave, data });
+      if (B && B.marcarContagemGoogle) B.marcarContagemGoogle(Date.now() - t);
+      return r.arquivos.map(t2 => { try { return JSON.parse(t2); } catch (x) { return null; } }).filter(Boolean);
+    };
+    if (!B || !c || !c.contagem || !SB.passe()) return doGoogle();
+    const mesmoDia = provaBanco.empresa === empresaChave && provaBanco.data === data;
+    if (mesmoDia && provaBanco.vale && Date.now() - provaBanco.quando < 300000) {
+      let doBanco = null;
+      try { doBanco = await B.lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
+      if (doBanco) return doBanco;
+    }
+    /* Hora de provar (ou de reprovar): pede aos dois, e vale o Google. */
+    const google = await doGoogle();
+    if (mesmoDia && !provaBanco.vale && provaBanco.quando) return google;   /* ja reprovou hoje */
+    let doBanco = null;
+    try { doBanco = await B.lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
+    provaBanco = { empresa: empresaChave, data: data, vale: !!doBanco && mesmasContagens(doBanco, google), quando: Date.now() };
+    return google;
+  }
   async function receber(agoraMesmo) {
     if (recebendo || !identificado() || !servidor() || soConfere() || !navigator.onLine) return;
     const e = emp(), data = hoje();
@@ -112,8 +147,7 @@
     recebendo = true;
     let mapa = recebidas.emp === e.id && recebidas.data === data ? recebidas.mapa : new Map();
     try {
-      const r = await chamar('contagens', { auth: auth_(), empresa: C.nomeArq(e.nome), data });
-      const contagens = r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+      const contagens = await contagensDoDia(C.nomeArq(e.nome), data);
       const lidas = K.comparar(e, contagens, { data, pedido: (infoLista().recontagens || {})[C.nomeArq(e.nome)] }).linhas;
       mapa = new Map(lidas.filter(l => l.fisico !== null || l.tipo === 'conflito').map(l => [l.chave, l]));
     } catch (x) { /* sem internet ou sem permissão: tenta de novo depois */ }
@@ -541,7 +575,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 148;
+  const VERSAO = 149;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1327,6 +1361,20 @@
     $('bPend').hidden = !n;
     $('bPend').textContent = '⏳ Enviar pendentes (' + n + ')';
   }
+  /* Etapa 8: a mesma contagem que vai para o Google vai tambem para o banco.
+     So o arquivo de contagem -- o backup do aparelho, que viaja no mesmo
+     pacote, nao tem nada que fazer la. Se falhar, ninguem fica sabendo: a
+     fila e o Google continuam sendo o caminho de verdade. */
+  function contagemParaBanco(pacote) {
+    const c = SB.cfg();
+    if (!window.Banco || !c || !c.contagem || !SB.passe() || !pacote) return;
+    const arq = (pacote.arquivos || []).find(a => /_contagem\.json$/.test(a.nome));
+    if (!arq) return;
+    let obj = null;
+    try { obj = JSON.parse(arq.conteudo); } catch (e) { return; }
+    const login = (C.loginsDe(estado.usuarios, estado.logins) || {})[estado.usuario] || '';
+    try { window.Banco.gravarContagem(arq.nome, obj, login).catch(() => {}); } catch (e) { /* nunca atrapalha */ }
+  }
   let enviando = null;
   function enviarFila() {
     if (!enviando) enviando = (async () => {
@@ -1406,6 +1454,7 @@
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
+    contagemParaBanco(f.pacote);
     const ja = Object.entries(Object.assign({}, infoLista().jaEnviados, { [f.ref]: [...new Set(((infoLista().jaEnviados || {})[f.ref] || []).filter(k => pedidas().includes(k)).concat(f.chaves))] })).slice(-30);
     gravarInfo({ aMao: '', jaEnviados: Object.fromEntries(ja) });
     if (f.conf) marcarEnviada(f.conf, f.conf.grupo);
@@ -1744,7 +1793,7 @@
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
-    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista; $('sbLerConf').checked = !!c.lerConf;
+    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista; $('sbLerConf').checked = !!c.lerConf; $('sbContagem').checked = !!c.contagem;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
@@ -1754,7 +1803,7 @@
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked, lerConf: $('sbLerConf').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked, lerConf: $('sbLerConf').checked, contagem: $('sbContagem').checked };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');
@@ -1794,6 +1843,7 @@
     enviarPacote: async pacote => {
       localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(pacote)));
       mostrarPendentes();
+      contagemParaBanco(pacote);
       let erro = await enviarFila();
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;

@@ -648,10 +648,68 @@
   let ultimoAg = null;
   const comoVeioAg = () => ultimoAg;
 
+  /* ---------- a contagem gravada pelo próprio aparelho (Etapa 8) ----------
+     O arquivo de contagem é guardado inteiro, do mesmo jeito que vai para o
+     Google, porque é ele que o computador entrega ao comparar.js. Assim ler
+     pelo banco dá exatamente o mesmo resultado que ler pelo Google.
+
+     REGRA DURA: isto nunca atrapalha a contagem. A fila do aparelho e o
+     Google continuam sendo o caminho de verdade; se aqui falhar, ninguém
+     fica sabendo e nada se perde. */
+  async function gravarContagem(arquivo, contagem, login) {
+    const r = { gravada: false, erros: [] };
+    const c = SB.cfg();
+    if (!c || !c.contagem || !SB.passe() || !arquivo || !contagem) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    const empresaId = m.empresas[contagem.empresa];
+    if (!empresaId) { r.erros.push('empresa ' + contagem.empresa + ' não existe no banco'); return r; }
+    try {
+      await SB.rest('/contagens_app?on_conflict=arquivo', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ arquivo: arquivo, empresa_id: empresaId, data: contagem.data,
+          usuario_login: login || loginDe(contagem.usuario), aparelho: contagem.aparelho || '',
+          conferencia: contagem.conferencia ? Number(contagem.conferencia) : null,
+          conteudo: contagem, gravado_em: new Date().toISOString() }])
+      });
+      r.gravada = true;
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+
+  /* As contagens de uma empresa num dia, como o Google entrega (uma lista de
+     arquivos de contagem já abertos). Devolve null em qualquer dúvida. */
+  async function lerContagens(empresaChave, data) {
+    const c = SB.cfg();
+    if (!c || !c.contagem || !SB.passe()) return null;
+    const comecou = Date.now();
+    let m, linhas;
+    try {
+      m = await carregar();
+      const empresaId = m.empresas[empresaChave];
+      if (!empresaId) return null;
+      linhas = await SB.rest('/contagens_app?select=arquivo,conteudo&empresa_id=eq.' + empresaId +
+        '&data=eq.' + data + '&order=gravado_em.asc&limit=2000');
+    } catch (e) { return null; }
+    if (!linhas) return null;
+    const r = [];
+    for (const l of linhas) {
+      const x = l.conteudo;
+      if (!x || typeof x !== 'object' || !Array.isArray(x.itens) || x.empresa !== empresaChave || x.data !== data) return null;
+      r.push(x);
+    }
+    ultimaContagem = { de: 'banco', ms: Date.now() - comecou, contagens: r.length };
+    return r;
+  }
+  let ultimaContagem = null;
+  const comoVeioContagem = () => ultimaContagem;
+  const marcarContagemGoogle = ms => { ultimaContagem = { de: 'Google', ms: ms, contagens: 0 }; };
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
   window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
     espelharConferencias, lerConferencias, comoVeioConf, esquecerConf,
     espelharAgendamentos, lerAgendamentos, comoVeioAg,
+    gravarContagem, lerContagens, comoVeioContagem, marcarContagemGoogle,
     comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();
