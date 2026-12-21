@@ -541,7 +541,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 146;
+  const VERSAO = 147;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1511,6 +1511,10 @@
       if (r.conferencias) {
         const mudouConf = JSON.stringify(r.conferencias) !== JSON.stringify(infoLista().conferencias || []);
         gravarInfo({ conferencias: r.conferencias });
+        /* Etapa 7: conferência criada, concluída ou excluída em qualquer
+           aparelho aparece aqui em até 20 segundos. Quando muda alguma
+           coisa, a lista inteira é recopiada já, sem esperar os 10 minutos. */
+        if (mudouConf) confEm = 0;
         if (mudouConf) setTimeout(() => { if (!digitando()) avisos(); mostrarRecebidas(); });
       }
       if (!r.versao) return;
@@ -1547,7 +1551,7 @@
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
     })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ })
-      .then(espelharCadastro).finally(() => { sincLista = null; });
+      .then(espelharCadastro).then(conferenciasCompletas).finally(() => { sincLista = null; });
     return sincLista;
   }
   /* Mantém o cadastro e o saldo do banco em dia, no computador do
@@ -1577,6 +1581,22 @@
       const r = await window.Banco.espelharListaPronta(C.listaItens(estado), versao);
       if (!r || !r.empresas) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
     } catch (e) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
+  }
+  /* Etapa 7: as conferências no banco. Quem copia é só o computador do
+     administrador. A lista INTEIRA (com o histórico) vem de um pedido ao
+     Google de 10 em 10 minutos, e já quando alguma conferência muda (o
+     sincronismo de 20 em 20 segundos avisa). Gravar continua sendo no
+     Google: é ele que dá o número da conferência. */
+  let confEm = 0;
+  async function conferenciasCompletas() {
+    if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
+    if (Date.now() - confEm < 600000) return;
+    confEm = Date.now();
+    try {
+      const r = await chamar('conferencias', { auth: auth_() });
+      const x = await window.Banco.espelharConferencias(r.conferencias, true);
+      if (!x || !x.gravadas) confEm = 0;
+    } catch (e) { confEm = 0; }
   }
   /* Etapa 6: a lista de itens vinda do banco, pedida AO MESMO TEMPO que a do
      Google. A que chegar primeiro enche a tela; o Google continua chegando
@@ -1724,7 +1744,7 @@
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
-    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista;
+    $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista; $('sbLerConf').checked = !!c.lerConf;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
@@ -1734,7 +1754,7 @@
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked, lerConf: $('sbLerConf').checked };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');

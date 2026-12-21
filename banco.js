@@ -484,8 +484,109 @@
   const comoVeioLista = () => ultimaLista;
   const marcarListaGoogle = ms => { ultimaLista = { de: 'Google', ms: ms, empresas: 0, itens: 0 }; };
 
+  /* ---------- as conferências (Etapa 7) ----------
+     As telas do computador pedem a lista de conferências ao Google várias
+     vezes por dia (Tratamento, Nova conferência). Aqui ela passa a vir do
+     banco. Gravar — criar, concluir, excluir — CONTINUA no Google, que é
+     quem dá o número da conferência; o banco só recebe a cópia.
+
+     A conferência do Google carrega mais campos do que as colunas da tabela
+     (enviada, concluidaPor, concluidaEm, diferencas, encerrada…), então ela
+     é guardada inteira em `extra` e devolvida igual, sem reconstruir nada.
+     As colunas continuam preenchidas: são elas que vão servir os painéis. */
+  const KLISTA = KEY + '-lista';
+  const KCONF = KEY + '-conf-espelho';
+  const infoDoAparelho = () => { try { return JSON.parse(localStorage.getItem(KLISTA)) || {}; } catch (e) { return {}; } };
+  const marcaConf = () => { try { return JSON.parse(localStorage.getItem(KCONF)) || null; } catch (e) { return null; } };
+  const quandoValido = x => { const t = Date.parse(x); return isFinite(t) ? new Date(t).toISOString() : null; };
+
+  function linhaConferencia(m, c, agora) {
+    const empresaId = m.empresas[c.empresa];
+    if (!empresaId || !c.id || !c.data) return null;
+    const localId = m.locais[empresaId + '|' + C.chaveLocal(c.local || '')];
+    const familiaId = m.familias[empresaId + '|' + C.nomeArq(c.grupo || '')];
+    if (!localId || !familiaId) return null;
+    const motivo = c.motivo || c.motivoEncerramento || '';
+    /* Igual ao que a tela mostra: concluída com motivo é "Cancelada". */
+    const situacao = c.concluida ? (motivo ? 'encerrada' : 'concluida') : 'aberta';
+    const fechada = situacao === 'aberta' ? null
+      : (quandoValido(c.concluidaEm) || quandoValido(c.concluida) || agora);
+    return { numero: Number(c.id), empresa_id: empresaId, local_id: localId, familia_id: familiaId,
+      data: c.data, responsavel: c.responsavel || '', situacao: situacao,
+      motivo: motivo || null, observacao: c.observacao || null,
+      fechada_em: fechada, fechada_por: situacao === 'aberta' ? null : (c.concluidaPor || ''),
+      criada_por: c.criadaPor || '', extra: c, espelhada_em: agora };
+  }
+
+  /* Guarda no banco a lista de conferências que o Google entregou.
+     completa = é a lista inteira (e não só as abertas do sincronismo). */
+  async function espelharConferencias(lista, completa) {
+    const r = { gravadas: 0, fora: 0, erros: [] };
+    if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
+    if (!lista || !lista.length) return r;
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push('não consegui ler o cadastro do banco: ' + e.message); return r; }
+    const agora = new Date().toISOString(), linhas = [];
+    for (const c of lista) {
+      const l = linhaConferencia(m, c, agora);
+      if (!l) { r.fora++; continue; } else linhas.push(l);
+    }
+    /* Uma conferência que não coube (local ou grupo que o banco ainda não
+       tem) faz a cópia inteira deixar de valer: melhor o Google do que uma
+       lista com um buraco. */
+    if (r.fora) for (const l of linhas) l.espelhada_em = null;
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/conferencias?on_conflict=numero', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.gravadas = linhas.length;
+      if (completa && !r.fora) {
+        try { localStorage.setItem(KCONF, JSON.stringify({ quando: Date.now(), total: linhas.length })); } catch (e) { /* sem espaço */ }
+      }
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+
+  /* Lê as conferências do banco, no mesmo formato do Google.
+     Devolve null em qualquer dúvida — aí a tela pede ao Google, como hoje. */
+  async function lerConferencias() {
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe()) return null;
+    /* Só vale se a lista INTEIRA já foi copiada alguma vez por este
+       computador: copiar só as abertas deixaria o histórico de fora. */
+    const marca = marcaConf();
+    if (!marca || !marca.total || Date.now() - marca.quando > 86400000) return null;
+    const comecou = Date.now();
+    let linhas;
+    try { linhas = await SB.rest('/conferencias?select=numero,extra&extra=not.is.null&espelhada_em=not.is.null&order=numero.desc&limit=5000'); }
+    catch (e) { return null; }
+    if (!linhas || linhas.length < marca.total) return null;
+    const r = [];
+    for (const l of linhas) {
+      const x = l.extra;
+      if (!x || typeof x !== 'object' || Number(x.id) !== Number(l.numero)) return null;
+      r.push(x);
+    }
+    /* TRAVA: as conferências abertas que o último sincronismo trouxe (no
+       máximo 20 segundos atrás) têm de estar todas aqui, e no mesmo estado.
+       É o que impede uma conferência criada agora de ficar invisível. */
+    const porId = new Map(r.map(x => [Number(x.id), x]));
+    for (const a of infoDoAparelho().conferencias || []) {
+      const x = porId.get(Number(a.id));
+      if (!x || !!x.concluida !== !!a.concluida) return null;
+    }
+    ultimaConf = { de: 'banco', ms: Date.now() - comecou, conferencias: r.length };
+    return r;
+  }
+  let ultimaConf = null;
+  const comoVeioConf = () => ultimaConf;
+  const esquecerConf = () => { try { localStorage.removeItem(KCONF); } catch (e) { /* nada a fazer */ } };
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
   window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
+    espelharConferencias, lerConferencias, comoVeioConf, esquecerConf,
     comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

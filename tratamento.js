@@ -62,6 +62,17 @@
     if (!r || !r.ok) throw new Error((r && r.erro) || 'O Google não respondeu como esperado.');
     return r;
   }
+  /* Etapa 7: a lista de conferências pode vir do banco, com a chavinha
+     "Ler as conferências do banco". Em qualquer dúvida o banco.js devolve
+     nada e a tela pede ao Google, como sempre. Gravar (criar, concluir,
+     excluir) continua indo so ao Google, que é quem dá o número. */
+  async function listaConferencias(prazo) {
+    if (window.Banco) {
+      try { const r = await window.Banco.lerConferencias(); if (r) return r; } catch (e) { /* vale o Google */ }
+    }
+    return (await chamar('conferencias', {}, prazo)).conferencias;
+  }
+  const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
 
   /* tratamento.html?setores=1: tela Comparar setores (sem ID, usa as contagens da data). */
   const modoSetores = new URLSearchParams(location.search).has('setores');
@@ -451,7 +462,7 @@
   /* Uma seção por conferência. Com o saldo do dia guardado, ou ainda aberta: calcula. Finalizada antes disso existir: usa o resultado gravado ao finalizar. */
   async function montarRelDia(e, data, locais) {
     const emp = C.nomeArq(e.nome), nomeDe = c => c.local + ' · ' + Q.nomeGrupo(e, c.grupo);
-    const doDia = (await chamar('conferencias')).conferencias.filter(c => c.empresa === emp && c.data === data && locais.includes(c.local)).sort((a, b) => b.id - a.id);
+    const doDia = (await listaConferencias()).filter(c => c.empresa === emp && c.data === data && locais.includes(c.local)).sort((a, b) => b.id - a.id);
     const valem = doDia.filter(c => !cancelada(c)), notas = [], secoes = [];
     if (!valem.length) throw new Error('Nenhuma conferência ' + (doDia.length ? 'válida (só canceladas) ' : '') + 'em ' + dataBR(data) + ' nos setores marcados.');
     const [cont, lst, sal, mar] = await Promise.all([chamar('contagens', { empresa: emp, data }), chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' }),
@@ -516,7 +527,7 @@
     const v = vez, data = atual.data;
     $('guardar').disabled = true; msg('Reconhecendo as contagens…');
     let novas;
-    try { novas = (await chamar('conferencias', {}, 30000)).conferencias; }
+    try { novas = await listaConferencias(30000); }
     catch (e) { $('guardar').disabled = false; return msg(e.message + ' Nada foi finalizado.'); }
     $('guardar').disabled = false;
     if (v !== vez || !atual) return;
@@ -544,7 +555,7 @@
     try {
       const resultado = K.historico(atual);
       if (conf) {
-        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length })).conferencias;
+        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length })).conferencias; copiarConf(conferencias);
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
         msg('Conferência ' + Q.idTxt(conf.id) + ' finalizada e guardada no histórico.' + extra);
@@ -751,7 +762,7 @@
   };
   async function concluirId(x) {
     const resultado = K.historico({ data: x.c.data, linhas: x.linhas });
-    conferencias = (await chamar('concluirConferencia', { id: x.c.id, resultado, diferencas: resultado.itens.length })).conferencias;
+    conferencias = (await chamar('concluirConferencia', { id: x.c.id, resultado, diferencas: resultado.itens.length })).conferencias; copiarConf(conferencias);
   }
   function depoisDoLote(feitas, extra) {
     listarIds(); mostrarFim();
@@ -1064,7 +1075,7 @@
     try {
       const resultado = Object.assign(atual ? K.historico(atual) : { data: conf.data, itens: [] }, { encerramento });
       if (conf) {
-        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length, encerrada: true, motivo, observacao })).conferencias;
+        conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length, encerrada: true, motivo, observacao })).conferencias; copiarConf(conferencias);
         conf = conferencias.find(c => c.id === conf.id) || conf;
         listarIds(); mostrarFim();
         msg('Conferência ' + Q.idTxt(conf.id) + ' encerrada. Motivo: ' + motivo + '.');
@@ -1344,7 +1355,7 @@
     if (lembrada) { conferencias = lembrada; abrir(); }
     if (modoSetores) return abrir();
     try {
-      const novas = (await chamar('conferencias')).conferencias;
+      const novas = await listaConferencias();
       const antes = conf && JSON.stringify(conf), id = conf && conf.id;
       conferencias = novas;
       const m = Q.lerVisto(estado.usuario); m.conferencias = novas; Q.guardarVisto(m);

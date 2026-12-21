@@ -31,6 +31,17 @@
       .finally(() => { delete voando[k]; });
     return voando[k];
   }
+  /* Etapa 7: a lista de conferências pode vir do banco, com a chavinha
+     "Ler as conferências do banco". Em qualquer dúvida o banco.js devolve
+     nada e a tela pede ao Google. Criar, concluir e excluir continuam indo
+     só ao Google, que é quem dá o número; o banco recebe a cópia depois. */
+  async function listaConferencias(auth) {
+    if (window.Banco) {
+      try { const r = await window.Banco.lerConferencias(); if (r) return { conferencias: r, doBanco: true }; } catch (e) { /* vale o Google */ }
+    }
+    return A.chamar('conferencias', { auth });
+  }
+  const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
     const lidas = [];
     await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
@@ -60,7 +71,7 @@
           .filter(d => vencida(empresa + '|' + d, d, forcar));
         const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d, soDia: true }))]);
         dias.forEach((d, i) => { if (prontos[i + 1]) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(prontos[i + 1]) }; });
-        const r = prontos[0] || await A.chamar('conferencias', { auth });
+        const r = prontos[0] || await listaConferencias(auth);
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
@@ -151,6 +162,7 @@
       try {
         dados.conferencias = (await A.chamar('concluirConferencia', { auth: A.auth(), id: c.id, diferencas: 0, encerrada: true, motivo, observacao,
           resultado: { data: c.data, itens: [], encerramento: { motivo, observacao, por: A.usuario(), quando } } })).conferencias;
+        copiarConf(dados.conferencias);
         avisoInicio = 'Conferência ' + Q.idTxt(c.id) + ' encerrada. Motivo: ' + motivo + '.';
         fechar(); P.pintar();
       } catch (e) { msgEl.textContent = e.message; ok.disabled = false; }
@@ -293,7 +305,7 @@
   }
   async function excluir(c) {
     if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
-    try { dados.conferencias = (await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias; }
+    try { dados.conferencias = (await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias; copiarConf(dados.conferencias); }
     catch (e) { avisoInicio = recusa(e); }
     P.pintar();
   }
@@ -340,7 +352,7 @@
     $('nOk').disabled = true; $('nMsg').textContent = 'Criando…';
     try {
       const r = await A.chamar('criarConferencia', { auth: A.auth(), empresa: C.nomeArq(e.nome), local, grupos, data: $('nData').value, responsavel: $('nResp').value });
-      dados.conferencias = r.conferencias; dia = $('nData').value; avisoInicio = '';
+      dados.conferencias = r.conferencias; copiarConf(r.conferencias); dia = $('nData').value; avisoInicio = '';
       $('dNova').close();
       if (e.id !== A.emp().id) A.irPara(e.id, local);
       P.pintar();
