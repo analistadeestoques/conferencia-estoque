@@ -42,6 +42,7 @@
     return A.chamar('conferencias', { auth });
   }
   const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
     const lidas = [];
     await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
@@ -964,7 +965,15 @@
     const quem = A.usuario() || '';
     if (ag.buscando || (ag.quem === quem && Date.now() - ag.quando < 20000)) return;
     Object.assign(ag, { buscando: true, quem, quando: Date.now() });
-    try { ag.lista = (await A.chamar('agendamentos', { auth: A.auth() })).agendamentos; ag.erro = ''; ag.antigo = false; }
+    try {
+      /* Etapa 7: a mesma chavinha das conferências vale aqui. Em qualquer
+         dúvida o banco.js devolve nada e a tela pergunta ao Google. */
+      let doBanco = null;
+      try { if (window.Banco) doBanco = await window.Banco.lerAgendamentos(); } catch (e) { doBanco = null; }
+      ag.lista = doBanco || (await A.chamar('agendamentos', { auth: A.auth() })).agendamentos;
+      if (!doBanco) copiarAg(ag.lista);
+      ag.erro = ''; ag.antigo = false;
+    }
     catch (e) { if (/desconhecid/i.test(e.message)) ag.antigo = true; else ag.erro = recusa(e); }
     ag.buscando = false; P.depois();
   }
@@ -1023,10 +1032,10 @@
           id: r ? r.id : 0, empresa: C.nomeArq(emp().nome), local: setor.value, grupos,
           dias: [...marcadosDias].sort(), horario: horario.value, responsavel: resp.value, ativo: ativo.checked, auth: A.auth(),
         };
-        ag.lista = (await A.chamar('salvarAgendamento', { auth: A.auth(), agendamento })).agendamentos;
+        ag.lista = (await A.chamar('salvarAgendamento', { auth: A.auth(), agendamento })).agendamentos; copiarAg(ag.lista);
       },
       r ? ['Excluir regra', 'Excluir a regra de ' + rotuloAg(r) + '?', async () => {
-        ag.lista = (await A.chamar('excluirAgendamento', { auth: A.auth(), id: r.id })).agendamentos;
+        ag.lista = (await A.chamar('excluirAgendamento', { auth: A.auth(), id: r.id })).agendamentos; copiarAg(ag.lista);
       }] : null);
   }
 

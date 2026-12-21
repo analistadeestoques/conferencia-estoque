@@ -584,9 +584,74 @@
   const comoVeioConf = () => ultimaConf;
   const esquecerConf = () => { try { localStorage.removeItem(KCONF); } catch (e) { /* nada a fazer */ } };
 
+  /* ---------- as regras de agendamento (Etapa 7, parte 2) ----------
+     Mesma receita das conferências: o computador copia a lista que o Google
+     entrega, a tela lê do banco, e criar, mudar e excluir continuam indo ao
+     Google. A regra inteira fica em `extra`; as colunas (grupos, dias,
+     horário, ativo) foram corrigidas em 21/12 para caber nela. */
+  const KAG = KEY + '-ag-espelho';
+  async function espelharAgendamentos(lista) {
+    const r = { gravadas: 0, fora: 0, erros: [] };
+    if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push('não consegui ler o cadastro do banco: ' + e.message); return r; }
+    const agora = new Date().toISOString(), linhas = [];
+    for (const a of lista || []) {
+      const empresaId = m.empresas[a.empresa];
+      const localId = empresaId && m.locais[empresaId + '|' + C.chaveLocal(a.local || '')];
+      if (!empresaId || !localId || !a.id) { r.fora++; continue; }
+      linhas.push({ numero: Number(a.id), empresa_id: empresaId, local_id: localId,
+        grupos: (a.grupos || []).map(g => C.nomeArq(g)), dias: (a.dias || []).map(Number),
+        horario: /^[0-2]\d:[0-5]\d$/.test(a.horario || '') ? a.horario : '06:00',
+        responsavel: a.responsavel || '', ativo: !!a.ativo,
+        ultimo_erro: a.ultimoErro || null, ultima_execucao: a.ultimaExecucao || null,
+        extra: a, espelhada_em: agora });
+    }
+    /* Regra que não coube derruba a cópia inteira: lista pela metade, não. */
+    if (r.fora) for (const l of linhas) l.espelhada_em = null;
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/agendamentos?on_conflict=numero', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.gravadas = linhas.length;
+      if (!r.fora) { try { localStorage.setItem(KAG, JSON.stringify({ quando: Date.now(), total: linhas.length })); } catch (e) { /* sem espaço */ } }
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+
+  async function lerAgendamentos() {
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe()) return null;
+    /* Dez minutos, e não um dia como nas conferências: regra criada em
+       outro computador não aparece aqui sozinha (não há sincronismo que
+       avise), então a cada dez minutos a tela volta a perguntar ao Google
+       uma vez e a cópia se refaz. */
+    let marca = null;
+    try { marca = JSON.parse(localStorage.getItem(KAG)); } catch (e) { marca = null; }
+    if (!marca || !marca.total || Date.now() - marca.quando > 600000) return null;
+    const comecou = Date.now();
+    let linhas;
+    try { linhas = await SB.rest('/agendamentos?select=numero,extra&extra=not.is.null&espelhada_em=not.is.null&limit=1000'); }
+    catch (e) { return null; }
+    if (!linhas || linhas.length < marca.total) return null;
+    const r = [];
+    for (const l of linhas) {
+      const x = l.extra;
+      if (!x || typeof x !== 'object' || Number(x.id) !== Number(l.numero)) return null;
+      r.push(x);
+    }
+    ultimoAg = { de: 'banco', ms: Date.now() - comecou, regras: r.length };
+    return r;
+  }
+  let ultimoAg = null;
+  const comoVeioAg = () => ultimoAg;
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
   window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
     espelharConferencias, lerConferencias, comoVeioConf, esquecerConf,
+    espelharAgendamentos, lerAgendamentos, comoVeioAg,
     comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();
