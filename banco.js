@@ -705,11 +705,148 @@
   const comoVeioContagem = () => ultimaContagem;
   const marcarContagemGoogle = ms => { ultimaContagem = { de: 'Google', ms: ms, contagens: 0 }; };
 
+
+  /* ---------- marcacoes e resultados (Etapa 9) ----------
+     As duas ultimas coisas que a tela de Tratamento pedia so ao Google.
+     Guardadas como vem; gravar continua sendo no Google, e a planilha de
+     faltas tambem. */
+  async function espelharMarcacoes(empresaChave, data, marcas) {
+    const r = { gravadas: 0, erros: [] };
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe() || !marcas) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    const empresaId = m.empresas[empresaChave];
+    if (!empresaId) { r.erros.push('empresa ' + empresaChave + ' nao existe no banco'); return r; }
+    const agora = new Date().toISOString();
+    const linhas = Object.keys(marcas).map(k => ({ empresa_id: empresaId, data: data, chave: k, conteudo: marcas[k], gravado_em: agora }));
+    marcaGuardada(empresaChave, data, linhas.length);
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/marcacoes?on_conflict=empresa_id,data,chave', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.gravadas = linhas.length;
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+  const KMAR = KEY + '-marcas-espelho';
+  const marcaGuardada = (empresa, data, total) => {
+    try { localStorage.setItem(KMAR, JSON.stringify({ empresa: empresa, data: data, total: total, quando: Date.now() })); } catch (e) { /* sem espaco */ }
+  };
+  /* Marcacao e coisa de minutos: a copia vale 2 minutos. Marcacao perdida
+     apareceria como "item ainda a ajustar", e isso nao pode acontecer por
+     causa de cache. */
+  async function lerMarcacoes(empresaChave, data) {
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe()) return null;
+    let marca = null;
+    try { marca = JSON.parse(localStorage.getItem(KMAR)); } catch (e) { marca = null; }
+    if (!marca || marca.empresa !== empresaChave || marca.data !== data || Date.now() - marca.quando > 120000) return null;
+    let m, linhas;
+    try {
+      m = await carregar();
+      const empresaId = m.empresas[empresaChave];
+      if (!empresaId) return null;
+      linhas = await SB.rest('/marcacoes?select=chave,conteudo&empresa_id=eq.' + empresaId + '&data=eq.' + data + '&limit=5000');
+    } catch (e) { return null; }
+    if (!linhas || linhas.length < marca.total) return null;
+    const r = {};
+    for (const l of linhas) {
+      if (!l.chave || !l.conteudo || typeof l.conteudo !== 'object') return null;
+      r[l.chave] = l.conteudo;
+    }
+    return r;
+  }
+
+  async function espelharResultados(empresaChave, resultados) {
+    const r = { gravados: 0, erros: [] };
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe() || !resultados) { r.desligado = true; return r; }
+    let m;
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    const empresaId = m.empresas[empresaChave];
+    if (!empresaId) { r.erros.push('empresa ' + empresaChave + ' nao existe no banco'); return r; }
+    const agora = new Date().toISOString(), linhas = [];
+    for (const x of resultados) {
+      if (!x || !x.conferencia || !x.data || !Array.isArray(x.itens)) continue;
+      linhas.push({ conferencia: Number(x.conferencia), empresa_id: empresaId, data: x.data, itens: x.itens, gravado_em: agora });
+    }
+    marcaResultados(empresaChave, linhas.length);
+    if (!linhas.length) return r;
+    try {
+      await SB.rest('/resultados?on_conflict=conferencia', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(linhas)
+      });
+      r.gravados = linhas.length;
+    } catch (e) { r.erros.push(e.message); }
+    return r;
+  }
+  const KRES = KEY + '-resultados-espelho';
+  const marcaResultados = (empresa, total) => {
+    try { localStorage.setItem(KRES, JSON.stringify({ empresa: empresa, total: total, quando: Date.now() })); } catch (e) { /* sem espaco */ }
+  };
+  /* Resultado guardado nao muda depois de gravado: a copia vale 1 hora. */
+  async function lerResultados(empresaChave, ano) {
+    const c = SB.cfg();
+    if (!c || !c.lerConf || !SB.passe()) return null;
+    let marca = null;
+    try { marca = JSON.parse(localStorage.getItem(KRES)); } catch (e) { marca = null; }
+    if (!marca || marca.empresa !== empresaChave || Date.now() - marca.quando > 3600000) return null;
+    let m, linhas;
+    try {
+      m = await carregar();
+      const empresaId = m.empresas[empresaChave];
+      if (!empresaId) return null;
+      linhas = await SB.rest('/resultados?select=conferencia,data,itens&empresa_id=eq.' + empresaId +
+        '&data=gte.' + ano + '-01-01&data=lte.' + ano + '-12-31&limit=5000');
+    } catch (e) { return null; }
+    if (!linhas || linhas.length < marca.total) return null;
+    const r = [];
+    for (const l of linhas) {
+      if (!l.conferencia || !Array.isArray(l.itens)) return null;
+      r.push({ conferencia: Number(l.conferencia), data: l.data, itens: l.itens });
+    }
+    return r;
+  }
+
+  /* A prova das contagens (Etapa 8), aqui para o app e o Tratamento usarem a
+     MESMA regra: so le do banco depois de os dois lados baterem, e reprova o
+     dia inteiro na primeira diferenca. `doGoogle` e quem sabe pedir ao Google
+     em cada pagina. */
+  let prova = { empresa: '', data: '', vale: false, quando: 0 };
+  const mesmasContagens = (a, b) => {
+    const chave = l => [...(l || [])].map(c => JSON.stringify([c.conferencia || '', c.aparelho || '', c.hora || '',
+      (c.itens || []).map(i => [i.cod, i.nome, (i.q || []).join('+')].join('~')).join(';')])).sort().join('|');
+    return chave(a) === chave(b);
+  };
+  async function contagensDoDia(empresaChave, data, doGoogle) {
+    const c = SB.cfg();
+    if (!c || !c.contagem || !SB.passe()) return doGoogle();
+    const mesmoDia = prova.empresa === empresaChave && prova.data === data;
+    if (mesmoDia && prova.vale && Date.now() - prova.quando < 300000) {
+      let doBanco = null;
+      try { doBanco = await lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
+      if (doBanco) return doBanco;
+    }
+    const google = await doGoogle();
+    if (mesmoDia && !prova.vale && prova.quando) return google;   /* ja reprovou hoje */
+    let doBanco = null;
+    try { doBanco = await lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
+    prova = { empresa: empresaChave, data: data, vale: !!doBanco && mesmasContagens(doBanco, google), quando: Date.now() };
+    return google;
+  }
+  const comoVaiAProva = () => prova;
+
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
   window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
     espelharConferencias, lerConferencias, comoVeioConf, esquecerConf,
     espelharAgendamentos, lerAgendamentos, comoVeioAg,
     gravarContagem, lerContagens, comoVeioContagem, marcarContagemGoogle,
+    espelharMarcacoes, lerMarcacoes, espelharResultados, lerResultados,
+    contagensDoDia, comoVaiAProva,
     comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
 })();

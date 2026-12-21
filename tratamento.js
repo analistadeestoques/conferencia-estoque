@@ -73,6 +73,35 @@
     return (await chamar('conferencias', {}, prazo)).conferencias;
   }
   const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  /* Etapa 9: as marcacoes e os resultados guardados tambem podem vir do
+     banco. Gravar continua sendo no Google -- e a planilha de faltas
+     tambem, que esta etapa nao toca. */
+  async function marcacoesDe(emp, data) {
+    if (window.Banco) {
+      try { const r = await window.Banco.lerMarcacoes(emp, data); if (r) return r; } catch (e) { /* vale o Google */ }
+    }
+    const r = await chamar('marcacoes', { empresa: emp, data });
+    try { if (window.Banco) window.Banco.espelharMarcacoes(emp, data, r.marcas || {}).catch(() => {}); } catch (e) { /* nunca atrapalha */ }
+    return r.marcas || {};
+  }
+  async function resultadosDe(emp, ano, prazo) {
+    if (window.Banco) {
+      try { const r = await window.Banco.lerResultados(emp, ano); if (r) return r; } catch (e) { /* vale o Google */ }
+    }
+    const r = await chamar('comparacoes', { empresa: emp, ano: ano }, prazo);
+    try { if (window.Banco) window.Banco.espelharResultados(emp, r.resultados || []).catch(() => {}); } catch (e) { /* nunca atrapalha */ }
+    return r.resultados || [];
+  }
+  /* O Relatorio por dia e so leitura: pode vir do banco, com a prova do
+     banco.js. A tela principal e a comparacao continuam no Google (ver
+     notas.md: a tela principal usa `soDia`, que eu nao sei reproduzir sem
+     ler o script do Google, e a comparacao PRECISA do Google para comparar). */
+  async function contagensDoDiaTrat(emp, data) {
+    const doGoogle = async () => (await chamar('contagens', { empresa: emp, data })).arquivos
+      .map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+    if (!window.Banco || !window.Banco.contagensDoDia) return doGoogle();
+    return window.Banco.contagensDoDia(emp, data, doGoogle);
+  }
 
   /* tratamento.html?setores=1: tela Comparar setores (sem ID, usa as contagens da data). */
   const modoSetores = new URLSearchParams(location.search).has('setores');
@@ -465,9 +494,10 @@
     const doDia = (await listaConferencias()).filter(c => c.empresa === emp && c.data === data && locais.includes(c.local)).sort((a, b) => b.id - a.id);
     const valem = doDia.filter(c => !cancelada(c)), notas = [], secoes = [];
     if (!valem.length) throw new Error('Nenhuma conferência ' + (doDia.length ? 'válida (só canceladas) ' : '') + 'em ' + dataBR(data) + ' nos setores marcados.');
-    const [cont, lst, sal, mar] = await Promise.all([chamar('contagens', { empresa: emp, data }), chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' }),
-      chamar('saldosGuardados', { empresa: emp, datas: [data] }), chamar('marcacoes', { empresa: emp, data })]);
-    const contagens = cont.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean), ped = (lst.recontagens || {})[emp] || null;
+    const [contagensDoRel, lst, sal, marcas] = await Promise.all([contagensDoDiaTrat(emp, data), chamar('lista', { versao: ler(KEY + '-lista', {}).versao || '' }),
+      chamar('saldosGuardados', { empresa: emp, datas: [data] }), marcacoesDe(emp, data)]);
+    const mar = { marcas: marcas };
+    const contagens = contagensDoRel, ped = (lst.recontagens || {})[emp] || null;
     let gravados = null, aptos = [];
     const feitas = new Set(), sem = [], vazias = [], recont = [], conflito = [], saldoDeAgora = [];
     for (const c of valem) {
@@ -475,7 +505,7 @@
       if (feitas.has(k)) continue;
       let itens;
       if (c.concluida && !g) {
-        if (!gravados) gravados = (await chamar('comparacoes', { empresa: emp, ano: data.slice(0, 4) }, 90000)).resultados;
+        if (!gravados) gravados = await resultadosDe(emp, data.slice(0, 4), 90000);
         const r = gravados.find(x => x.conferencia === c.id);
         if (!r) { sem.push([k, Q.idTxt(c.id) + ' ' + nomeDe(c) + ' (resultado não encontrado)']); continue; }
         itens = r.itens.map(i => ({ nome: i.nome, tipo: i.dif < 0 ? 'falta' : 'sobra', dif: i.dif }));
@@ -1231,7 +1261,7 @@
       const pSaldos = (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
         .then(x => x || pedirSaldosAoGoogle());
       pSaldos.catch(() => {});
-      const pMarcas = consultar(dias.length + 1, () => chamar('marcacoes', { empresa: emp, data })).catch(() => null);
+      const pMarcas = consultar(dias.length + 1, () => marcacoesDe(emp, data).then(marcas => ({ marcas: marcas }))).catch(() => null);
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
       if (v !== vez) return;

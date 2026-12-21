@@ -105,40 +105,20 @@
     const dif = x.saldo === null ? null : C.arred(r.fisico - x.saldo);
     return { tipo: dif === null ? 'sem_saldo' : dif === 0 ? 'ok' : dif > 0 ? 'sobra' : 'falta', fisico: r.fisico, saldo: x.saldo, dif, recebida: r };
   }
-  /* Etapa 8: as contagens do dia podem vir do banco. Como aqui o erro
-     custaria caro -- uma contagem que some da tela de quem confere --, o
-     banco so e usado depois de PROVADO, e a prova se repete de 5 em 5
-     minutos: nessa hora o app pede ao Google tambem e compara os dois.
-     Qualquer diferenca, ou qualquer duvida, e o Google volta a mandar no dia
-     inteiro. Com a chavinha desligada, nada disto acontece. */
-  let provaBanco = { empresa: '', data: '', vale: false, quando: 0 };
-  const mesmasContagens = (a, b) => {
-    const chave = l => [...(l || [])].map(c => JSON.stringify([c.conferencia || '', c.aparelho || '', c.hora || '',
-      (c.itens || []).map(i => [i.cod, i.nome, (i.q || []).join('+')].join('~')).join(';')])).sort().join('|');
-    return chave(a) === chave(b);
-  };
+  /* Etapa 8: as contagens do dia podem vir do banco. A regra de quando
+     confiar nele mora no banco.js (`contagensDoDia`), para esta tela e a do
+     Tratamento se comportarem igual: so le do banco depois de os dois lados
+     baterem, reprova o dia inteiro na primeira diferenca, e com a chavinha
+     desligada nem pergunta. */
   async function contagensDoDia(empresaChave, data) {
-    const c = SB.cfg(), B = window.Banco;
     const doGoogle = async () => {
       const t = Date.now();
       const r = await chamar('contagens', { auth: auth_(), empresa: empresaChave, data });
-      if (B && B.marcarContagemGoogle) B.marcarContagemGoogle(Date.now() - t);
+      if (window.Banco && window.Banco.marcarContagemGoogle) window.Banco.marcarContagemGoogle(Date.now() - t);
       return r.arquivos.map(t2 => { try { return JSON.parse(t2); } catch (x) { return null; } }).filter(Boolean);
     };
-    if (!B || !c || !c.contagem || !SB.passe()) return doGoogle();
-    const mesmoDia = provaBanco.empresa === empresaChave && provaBanco.data === data;
-    if (mesmoDia && provaBanco.vale && Date.now() - provaBanco.quando < 300000) {
-      let doBanco = null;
-      try { doBanco = await B.lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
-      if (doBanco) return doBanco;
-    }
-    /* Hora de provar (ou de reprovar): pede aos dois, e vale o Google. */
-    const google = await doGoogle();
-    if (mesmoDia && !provaBanco.vale && provaBanco.quando) return google;   /* ja reprovou hoje */
-    let doBanco = null;
-    try { doBanco = await B.lerContagens(empresaChave, data); } catch (e) { doBanco = null; }
-    provaBanco = { empresa: empresaChave, data: data, vale: !!doBanco && mesmasContagens(doBanco, google), quando: Date.now() };
-    return google;
+    if (!window.Banco || !window.Banco.contagensDoDia) return doGoogle();
+    return window.Banco.contagensDoDia(empresaChave, data, doGoogle);
   }
   async function receber(agoraMesmo) {
     if (recebendo || !identificado() || !servidor() || soConfere() || !navigator.onLine) return;
@@ -575,7 +555,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 149;
+  const VERSAO = 150;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
