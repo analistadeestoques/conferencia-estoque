@@ -404,6 +404,9 @@
     const numero = Number(await numeroNovo('sugestao'));
     const obj = { numero: numero, quando: new Date().toLocaleString('pt-BR'), usuario: usuario(),
       aba: d.abaTexto || d.aba || '', texto: String(d.texto || '').slice(0, 2000), status: 'Recebida', retorno: '' };
+    /* Foto da tela (sugestão nº 20): fica no `extra`, que é o objeto inteiro. O caminho aponta
+       para o espaço "sugestoes" do Storage; a imagem em si nunca passa pela planilha do Google. */
+    if (d.foto) obj.foto = String(d.foto).slice(0, 300);
     await inserir('sugestoes', [{ numero: numero, quando: obj.quando, usuario: obj.usuario, aba: d.aba || '',
       aba_texto: d.abaTexto || '', texto: obj.texto, status: 'Recebida', retorno: '', extra: obj }]);
     return { ok: true, numero: numero };

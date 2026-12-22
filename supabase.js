@@ -127,9 +127,20 @@
   /* Uma conversa qualquer com as tabelas, já com o passe. Devolve o corpo. */
   const rest = (caminho, opc) => comPasse('/rest/v1' + caminho, opc);
 
+  /* ---- Fotos das sugestões (espaço "sugestoes" do Storage, privado) ----
+     Guardar manda a imagem já encolhida; ver devolve um link que vence em
+     uma hora, porque o espaço não é público. */
+  const subirFoto = (caminho, blob) =>
+    comPasse('/storage/v1/object/sugestoes/' + caminho, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' } });
+  async function linkFoto(caminho) {
+    const r = await comPasse('/storage/v1/object/sign/sugestoes/' + caminho, { method: 'POST', body: JSON.stringify({ expiresIn: 3600 }) });
+    if (!r || !r.signedURL) return '';
+    return cfg().url.replace(/\/+$/, '') + '/storage/v1' + r.signedURL;
+  }
+
   /* Confere se o endereço e a chave servem, sem precisar de login. */
   const testar = () => pedir('/auth/v1/settings', {});
 
   window.Supa = { cfg, gravarCfg, configurado, ligado, emailDe, entrar, renovar, token, passe,
-    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar, rest, gravaContagens };
+    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar, rest, gravaContagens, subirFoto, linkFoto };
 })();

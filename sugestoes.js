@@ -31,6 +31,48 @@
   const corStatus = st => (STATUS.find(x => x[0] === st) || STATUS[0])[1];
   let filtroStatus = '';
 
+  /* ---- Foto da tela (sugestão nº 20) ----
+     A imagem vai para o espaço "sugestoes" do Supabase, nunca para a planilha do Google: não cabe
+     lá e são dados da operação. Por isso o campo só aparece onde o aparelho já usa o banco novo. */
+  const podeFoto = () => !!(window.Supa && window.Supa.passe() && window.Virada && window.Virada.cuidaDe('sugestao'));
+
+  /* Print de celular tem 1 a 3 MB; encolher antes evita envio travado no 4G. */
+  function encolher(arq) {
+    return new Promise((pronto, falhou) => {
+      const img = new Image(), url = URL.createObjectURL(arq);
+      img.onload = () => {
+        const max = 1080, e = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        cv.toBlob(b => b ? pronto(b) : falhou(new Error('Não consegui preparar a imagem.')), 'image/jpeg', 0.72);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); falhou(new Error('Não consegui ler essa imagem.')); };
+      img.src = url;
+    });
+  }
+
+  /* O espaço é privado: o link para ver vence em uma hora e é pedido na hora do clique. */
+  function verFoto(caminho) {
+    const b = el('button', 'liga fotoSug', '🖼 ver foto');
+    b.type = 'button';
+    b.onclick = async () => {
+      b.disabled = true; const antes = b.textContent; b.textContent = 'abrindo…';
+      try {
+        const url = await window.Supa.linkFoto(caminho);
+        const d = el('dialog', 'dFoto'), img = el('img'), fechar = el('button', 'btn', 'Fechar');
+        img.src = url; img.alt = 'Foto da tela enviada com a sugestão';
+        fechar.type = 'button'; fechar.onclick = () => d.close();
+        d.addEventListener('close', () => d.remove());
+        d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+        d.append(img, fechar); document.body.append(d); d.showModal();
+      } catch (e) { alert('Não consegui abrir a foto: ' + e.message); }
+      b.disabled = false; b.textContent = antes;
+    };
+    return b;
+  }
+
   /* Administrador (quem desenvolve): vê as sugestões numeradas, muda o status e escreve o retorno. */
   function listaAdmin(raiz, topo) {
     const A = window.App;
@@ -106,7 +148,9 @@
           };
           fechado();
         }
-        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), el('td', 'textoSug', s.texto), tdSt, tdRet);
+        const tdTexto = el('td', 'textoSug', s.texto);
+        if (s.foto && window.Supa && window.Supa.linkFoto) tdTexto.append(el('br'), verFoto(s.foto));
+        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), tdTexto, tdSt, tdRet);
         return linha;
       }));
       msg.textContent = itens.length ? (vis.length ? '' : 'Nenhuma sugestão com esse status.') : 'Nenhuma sugestão recebida ainda.';
@@ -144,8 +188,10 @@
         const tdSt = el('td'); tdSt.append(pil);
         const tdRet = el('td', 'retSug');
         tdRet.append(el('span', s.retorno ? 'retTxt' : 'retTxt vazio', s.retorno || 'Sem retorno ainda'));
+        const tdTexto = el('td', 'textoSug', s.texto || '');
+        if (s.foto && window.Supa && window.Supa.linkFoto) tdTexto.append(el('br'), verFoto(s.foto));
         linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando || ''),
-          el('td', '', s.aba || ''), el('td', 'textoSug', s.texto || ''), tdSt, tdRet);
+          el('td', '', s.aba || ''), tdTexto, tdSt, tdRet);
         return linha;
       }));
       tabela.hidden = !itens.length;
@@ -174,9 +220,17 @@
     const topo = el('div', 'topoPc');
     topo.append(el('h1', '', 'Sugestões ao DEV'));
     if (A.souAdmin()) return listaAdmin(raiz, topo);
-    const intro = el('p', 'nota', 'Viu algo que podia ficar melhor numa tela, ou tem uma ideia? Escreva aqui — a sugestão vai direto para quem desenvolve o app.');
+    const intro = el('p', 'nota', 'Viu algo que podia ficar melhor numa tela, tem uma ideia, ou algo deu errado? Escreva aqui — vai direto para quem desenvolve o app.');
 
     const form = el('form', 'sugForm');
+
+    /* Sugestão nº 20: o mesmo formulário serve para relatar problema. O que muda é o rótulo,
+       a ficha técnica que vai junto (versão, aparelho, navegador) e o campo da foto. */
+    const rotuloTipo = el('label', 'campoCad', 'O que você quer mandar?');
+    const selTipo = el('select');
+    selTipo.replaceChildren(...[['sugestao', 'Uma ideia ou sugestão'], ['problema', 'Um problema no app']]
+      .map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+    rotuloTipo.append(selTipo);
 
     const rotuloAba = el('label', 'campoCad', 'Sobre qual aba é a sugestão?');
     const selAba = el('select');
@@ -194,6 +248,14 @@
     texto.maxLength = 2000;
     rotuloTexto.append(texto);
 
+    /* Foto da tela: só aparece em "problema", e só onde o aparelho já usa o banco novo —
+       a imagem vai para o Supabase, nunca para a planilha do Google. */
+    const rotuloFoto = el('label', 'campoCad', 'Foto da tela (opcional)');
+    const arqFoto = el('input'); arqFoto.type = 'file'; arqFoto.accept = 'image/*';
+    const avisoFoto = el('small', 'nota', 'Tire o print no aparelho e escolha aqui. Mando encolhida, para não travar na internet do salão.');
+    rotuloFoto.append(arqFoto, avisoFoto);
+    const semFoto = el('p', 'nota', 'Para anexar a foto, este aparelho precisa estar no banco novo (Configurações › Conectar ao Supabase). Sem ela, o relato vai do mesmo jeito.');
+
     const msg = el('p', 'nota', '');
     msg.setAttribute('role', 'status');
     const enviar = el('button', 'btn p', 'Enviar sugestão');
@@ -201,7 +263,28 @@
     const acoes = el('div', 'acoesSug');
     acoes.append(enviar);
 
-    form.append(rotuloAba, rotuloTexto, msg, acoes);
+    /* Versão, sistema e navegador vão junto no relato de problema: costuma ajudar mais que o print. */
+    const fichaTecnica = () => {
+      const v = ((document.querySelector('.versao') || {}).textContent || '').trim();
+      const ua = navigator.userAgent;
+      const sis = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iPhone ou iPad' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : '';
+      const nav = (ua.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/) || [''])[0].replace('Edg', 'Edge');
+      return '— ' + [v, sis, nav].filter(Boolean).join(' · ');
+    };
+    function trocarTipo() {
+      const problema = selTipo.value === 'problema';
+      rotuloTexto.firstChild.textContent = problema ? 'O que aconteceu?' : 'O que você sugere?';
+      texto.placeholder = problema ? 'Conte o que você fez, o que esperava e o que apareceu…' : 'Descreva a sugestão ou a ideia que você teve…';
+      rotuloAba.firstChild.textContent = problema ? 'Em qual aba aconteceu?' : 'Sobre qual aba é a sugestão?';
+      enviar.textContent = problema ? 'Enviar o problema' : 'Enviar sugestão';
+      rotuloFoto.hidden = !problema || !podeFoto();
+      semFoto.hidden = !problema || podeFoto();
+      if (!problema) arqFoto.value = '';
+    }
+    selTipo.onchange = trocarTipo;
+
+    form.append(rotuloTipo, rotuloAba, rotuloTexto, rotuloFoto, semFoto, msg, acoes);
+    trocarTipo();
 
     form.onsubmit = async e => {
       e.preventDefault();
@@ -211,9 +294,20 @@
       enviar.disabled = true;
       msg.className = 'nota'; msg.textContent = 'Enviando…';
       try {
-        const r = await A.chamar('sugestao', { auth: A.auth(), aba: selAba.value, abaTexto: (ABAS.find(x => x[0] === selAba.value) || [])[1] || '', texto: valor });
-        texto.value = '';
-        msg.className = 'okSug'; msg.textContent = r && r.numero ? 'Sugestão nº ' + r.numero + ' enviada, com status “Recebida”. Obrigado!' : 'Sugestão enviada. Obrigado!';
+        const problema = selTipo.value === 'problema';
+        let foto = '';
+        if (problema && arqFoto.files && arqFoto.files[0] && podeFoto()) {
+          msg.textContent = 'Preparando a foto…';
+          const b = await encolher(arqFoto.files[0]);
+          foto = 'fotos/' + new Date().toISOString().slice(0, 7) + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+          msg.textContent = 'Enviando a foto…';
+          await window.Supa.subirFoto(foto, b);
+        }
+        msg.textContent = 'Enviando…';
+        const corpo = (problema ? '[Problema] ' + valor + '\n\n' + fichaTecnica() : valor);
+        const r = await A.chamar('sugestao', { auth: A.auth(), aba: selAba.value, abaTexto: (ABAS.find(x => x[0] === selAba.value) || [])[1] || '', texto: corpo, foto: foto });
+        texto.value = ''; arqFoto.value = '';
+        msg.className = 'okSug'; msg.textContent = r && r.numero ? 'Enviado com o nº ' + r.numero + ', com status “Recebida”. Obrigado!' : 'Enviado. Obrigado!';
         lista.recarregar();
       } catch (err) {
         msg.className = 'erroCad'; msg.textContent = err.message;
