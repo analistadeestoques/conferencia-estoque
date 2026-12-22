@@ -1067,9 +1067,12 @@
 
   /* Motivos da diferença. Quem conta informa; o administrador pode corrigir na tela de tratamento. */
   const MOTIVOS = [['perda', 'Perda ou quebra'], ['vencido', 'Vencido'], ['consumo', 'Consumo não lançado'],
-    ['transf', 'Transferência não lançada'], ['lanc', 'Erro de lançamento'], ['nid', 'Não identificado']];
+    ['transf', 'Transferência não lançada'], ['lanc', 'Erro de lançamento'],
+    /* Sugestão nº 13: bebida que se perdeu sem quebrar — congelou e estourou, ou perdeu o gás. */
+    ['congelada', 'Congelada'], ['choca', 'Choca'],
+    ['nid', 'Não identificado']];
   const nomeMotivo = id => (MOTIVOS.find(m => m[0] === id) || ['', id])[1];
-  /* Sobra não tem perda, vencido nem consumo. */
+  /* Sobra só tem os motivos de lançamento: produto perdido (perda, vencido, consumo, congelada, choca) nunca faz sobrar. */
   const motivosPara = dif => !dif ? [] : dif < 0 ? MOTIVOS : MOTIVOS.filter(m => ['transf', 'lanc', 'nid'].includes(m[0]));
   /* Quanto da diferença ainda não tem motivo; negativo = motivos somam mais que a diferença. */
   const semMotivo = (lista, dif) => arred(Math.abs(dif || 0) - (lista || []).reduce((t, x) => t + x.q, 0));

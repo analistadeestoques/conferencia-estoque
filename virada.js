@@ -153,9 +153,11 @@
     }
     if (!linhas.length) throw new Error('Nenhum grupo escolhido.');
     await inserir('conferencias', linhas);
-    /* O saldo de agora fica congelado já na criação, como o Google fazia ao
-       enviar: é ele que a conferência usa até ser concluída. */
-    for (const l of linhas) { try { await guardarSaldo(l.extra, false); } catch (e) { /* o saldo entra na próxima */ } }
+    /* NÃO congela o saldo aqui, de propósito. O Google só congela quando a
+       conferência é concluída, ou na primeira troca de saldo de um dia
+       seguinte. Congelar na criação faria uma correção de saldo feita no
+       mesmo dia parar de valer para a conferência aberta -- diferente do
+       que acontece hoje, e sem ninguém ter pedido. */
     return { ok: true, conferencias: await todasConf(), ids: ids };
   }
 
