@@ -50,7 +50,15 @@
      O abort() do fetch deveria bastar sozinho, mas já se viu na prática (motel, 07/12) a tela
      passar do prazo e nunca sair de "Gravando": por segurança, uma segunda contagem (prazo + 2s)
      também desiste, mesmo que o fetch/abort não tenha resolvido ainda. */
+  /* A VIRADA (22/12/2026): a mesma porta do app.js, aqui no Tratamento. A
+     ação que o banco já faz não vai mais ao Google. */
   async function chamar(acao, dados, prazo) {
+    if (window.Virada && window.Virada.cuidaDe(acao)) {
+      return window.Virada.acao(acao, dados, () => chamarGoogle(acao, dados, prazo));
+    }
+    return chamarGoogle(acao, dados, prazo);
+  }
+  async function chamarGoogle(acao, dados, prazo) {
     const limite = prazo || 60000, corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
     const pedido = fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal }).then(resp => resp.json());
     pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
@@ -99,6 +107,8 @@
   async function contagensDoDiaTrat(emp, data) {
     const doGoogle = async () => (await chamar('contagens', { empresa: emp, data })).arquivos
       .map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
+    /* Com a virada ligada, `chamar('contagens')` já é o banco. */
+    if (window.Virada && window.Virada.cuidaDe('contagens')) return doGoogle();
     if (!window.Banco || !window.Banco.contagensDoDia) return doGoogle();
     return window.Banco.contagensDoDia(emp, data, doGoogle);
   }

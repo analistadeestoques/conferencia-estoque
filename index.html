@@ -726,6 +726,14 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
     <label class="ver"><input type="checkbox" id="sbLerLista"> Ler a lista de itens do banco (o app abre mais rápido)</label>
     <label class="ver"><input type="checkbox" id="sbLerConf"> Ler as conferências e os agendamentos do banco (só no computador)</label>
     <label class="ver"><input type="checkbox" id="sbContagem"> Gravar e ler as contagens pelo banco</label>
+    <fieldset id="sbVirada" style="margin:8px 0;border:1px solid #dfe4ea;border-radius:10px;padding:8px 10px">
+      <legend>Gravar no banco, e não mais no Google</legend>
+      <label class="ver"><input type="checkbox" id="sbVextras"> Sugestões ao DEV e quantidades ideais</label>
+      <label class="ver"><input type="checkbox" id="sbVconferencias"> Criar, concluir, excluir e enviar conferências</label>
+      <label class="ver"><input type="checkbox" id="sbVdia"> Contagem, recontagem, saldo e lista de itens</label>
+      <label class="ver"><input type="checkbox" id="sbVagenda"> Regras de agendamento</label>
+      <p class="nota" style="margin:6px 0 0">Enquanto um celular da equipe ainda entrar pelo Google, deixe os dois do meio desligados: a contagem e a conferência dele precisam estar lá.</p>
+    </fieldset>
     <p id="sbTexto">A chave fica só neste aparelho. Com a chavinha desligada, o app entra pelo Google, como sempre.</p>
     <div id="sbMsg" role="alert"></div>
     <div class="row"><button class="p" type="submit" id="sbOk">Salvar</button><button type="button" class="x" id="sbSair">Desconectar este aparelho do Supabase</button><button type="button" data-fechar>Fechar</button></div>
@@ -954,6 +962,7 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
 <script src="motel.js"></script>
 <script src="novidades.js"></script>
 <script src="conferencias.js"></script>
+<script src="virada.js"></script>
 <script src="xadrez.js"></script>
 <script src="app.js"></script>
 <script src="pc.js"></script>

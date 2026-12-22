@@ -893,7 +893,10 @@
   }
 
   /* ultimas() fica exposto para dar para conferir a regra sem mexer no banco. */
-  window.Banco = { espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
+  /* idDeItem fica exposto para o virada.js achar o item do banco com a
+     MESMA regra daqui (código primeiro, depois nome), sem copiá-la. */
+  window.Banco = { idDeItem: idItem,
+    espelhar, espelharLista, espelharGuardados, lerGuardados, comoVeio, marcarGoogle,
     espelharListaPronta, lerLista, comoVeioLista, marcarListaGoogle,
     espelharConferencias, lerConferencias, comoVeioConf, esquecerConf,
     espelharAgendamentos, lerAgendamentos, comoVeioAg,

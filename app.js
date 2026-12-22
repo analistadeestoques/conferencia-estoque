@@ -117,6 +117,10 @@
       if (window.Banco && window.Banco.marcarContagemGoogle) window.Banco.marcarContagemGoogle(Date.now() - t);
       return r.arquivos.map(t2 => { try { return JSON.parse(t2); } catch (x) { return null; } }).filter(Boolean);
     };
+    /* Com a virada ligada, `chamar('contagens')` já é o banco (com a ponte
+       do que chegou pelo Google): a prova dos dois lados perde a razão de
+       ser e só faria a mesma leitura duas vezes. */
+    if (window.Virada && window.Virada.cuidaDe('contagens')) return doGoogle();
     if (!window.Banco || !window.Banco.contagensDoDia) return doGoogle();
     return window.Banco.contagensDoDia(empresaChave, data, doGoogle);
   }
@@ -555,7 +559,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 152;
+  const VERSAO = 153;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -597,7 +601,17 @@
   /* O abort() do fetch deveria bastar sozinho, mas já se viu na prática a tela passar do prazo
      e nunca desistir: por segurança, uma segunda contagem (prazo + 2s) também desiste, mesmo
      que o fetch/abort não tenha resolvido ainda (igual ao chamar() de tratamento.js). */
+  /* A VIRADA (22/12/2026): esta é a porta por onde o app inteiro fala com o
+     Google. A ação que o banco já sabe fazer para por aqui e não vai mais
+     adiante (virada.js). Com `cfg` — o teste da tela de conexão, que fala
+     com um endereço escolhido na hora — segue sempre para o Google. */
   async function chamar(acao, dados, cfg) {
+    if (!cfg && window.Virada && window.Virada.cuidaDe(acao)) {
+      return window.Virada.acao(acao, dados, () => chamarGoogle(acao, dados));
+    }
+    return chamarGoogle(acao, dados, cfg);
+  }
+  async function chamarGoogle(acao, dados, cfg) {
     const c = cfg || servidor(), limite = 30000;
     if (['usuarios', 'iniciar', 'salvar', 'senha', 'excluir', 'codigo', 'recuperar'].includes(acao)) dados = Object.assign({ v: 2 }, dados);
     const corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
@@ -1770,10 +1784,14 @@
   /* Conexão com o Supabase (Etapa 4 da mudança). A chave fica só neste aparelho:
      o repositório do app é público. Sem login ela não abre nada, porque todas as
      tabelas têm regra de acesso. A chavinha é deste aparelho, não da rede. */
+  /* Os grupos da virada (virada.js): cada um é uma chavinha deste
+     aparelho, e tirar a marca devolve aquele grupo ao Google na hora. */
+  const GRUPOS_VIRADA = ['extras', 'conferencias', 'dia', 'agenda'];
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
     $('sbLigar').checked = !!c.login; $('sbGravar').checked = !!c.gravar; $('sbLerSaldo').checked = !!c.lerSaldo; $('sbLerLista').checked = !!c.lerLista; $('sbLerConf').checked = !!c.lerConf; $('sbContagem').checked = !!c.contagem;
+    for (const g of GRUPOS_VIRADA) $('sbV' + g).checked = (c.virada || []).indexOf(g) >= 0;
     $('sbEstado').textContent = !c.url ? 'Informe o endereço do banco e a chave pública.'
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
@@ -1783,7 +1801,8 @@
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };
-    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked, lerConf: $('sbLerConf').checked, contagem: $('sbContagem').checked };
+    const cfg = { url: $('sbUrl').value.trim().replace(/\/+$/, ''), chave: $('sbChave').value.trim(), login: $('sbLigar').checked, gravar: $('sbGravar').checked, lerSaldo: $('sbLerSaldo').checked, lerLista: $('sbLerLista').checked, lerConf: $('sbLerConf').checked, contagem: $('sbContagem').checked,
+      virada: GRUPOS_VIRADA.filter(g => $('sbV' + g).checked) };
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)) return msg('O endereço deve ser https://….supabase.co, sem barra no fim.');
     if (!cfg.chave) return msg('Informe a chave pública.');
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');

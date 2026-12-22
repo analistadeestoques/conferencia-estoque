@@ -1,0 +1,444 @@
+/* A VIRADA: gravar no banco, e não mais no Google.
+   Escrito em 22/12/2026, desenho aprovado no mesmo dia
+   (SUPABASE/DESENHO-VIRADA-FINAL.md).
+
+   Até aqui o banco só era lido: quem gravava era o script do Google, e o
+   computador copiava a resposta para cá (Etapas 5 a 10, em banco.js). Este
+   arquivo faz o outro lado — cada ação que o app mandava ao Google passa a
+   acontecer no banco.
+
+   Como entra em cena: o app inteiro fala com o Google por UMA porta só,
+   `chamar(acao, dados)` (app.js e tratamento.js). Nessas duas portas entram
+   duas linhas: se `Virada.cuidaDe(acao)` disser que sim, quem responde é
+   este arquivo; senão nada muda.
+
+   A chavinha é por GRUPO de ações e fica na configuração deste aparelho
+   (`cfg.virada`, uma lista de nomes de grupo). Tirar um nome da lista faz
+   aquele grupo voltar ao Google na hora, sem publicar nada.
+
+   O QUE NÃO ESTÁ AQUI, de propósito:
+   - as planilhas do Drive (faltas, motéis, almoxarifado) e o e-mail: são do
+     Google por natureza;
+   - o cadastro de pessoas (salvar, excluir, senha, usuarios): enquanto um
+     celular da equipe ainda entrar pelo Google, a lista de usuários tem de
+     continuar sendo a de lá, senão a pessoa fica de fora;
+   - gravar requisição: não existe nenhuma cadastrada, então eu nunca vi o
+     objeto de verdade. A lição das Etapas 6 a 10 é não desenhar sem ver. */
+(function () {
+  'use strict';
+  const KEY = 'conferencia-estoque-v1';
+  const SB = () => window.Supa, BA = () => window.Banco;
+  const C = () => window.Core, K = () => window.Comparar, Q = () => window.Conf;
+
+  const estadoApp = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const usuario = () => estadoApp().usuario || '';
+  const agora = () => new Date().toISOString();
+  const hoje = () => new Date().toLocaleDateString('sv-SE');
+  const loginDe = nome => {
+    const e = estadoApp(), m = C().loginsDe(e.usuarios || [], e.logins || {});
+    return m[nome] || C().loginDe(nome || '') || '';
+  };
+  const dia = (data, n) => new Date(Date.parse(data + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+  /* ---------------------------------------------------------- os grupos */
+  const GRUPOS = {
+    extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais'],
+    conferencias: ['criarConferencia', 'concluirConferencia', 'excluirConferencia',
+      'enviarConferencias', 'atualizarSaldoConferencia'],
+    dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista'],
+    agenda: ['salvarAgendamento', 'excluirAgendamento']
+  };
+  const grupoDa = acao => Object.keys(GRUPOS).find(g => GRUPOS[g].indexOf(acao) >= 0) || '';
+  const ligados = () => { const c = SB().cfg(); return (c && Array.isArray(c.virada) && c.virada) || []; };
+
+  /* Só cuida da ação quando o aparelho está conectado, com passe, com a
+     chavinha de gravar ligada (as cópias do banco.js que este arquivo
+     reaproveita dependem dela) e com o grupo daquela ação ligado aqui. Em
+     qualquer dúvida: Google. */
+  function cuidaDe(acao) {
+    try {
+      const g = grupoDa(acao);
+      if (!g || !window.Supa || !window.Banco) return false;
+      const c = SB().cfg();
+      return !!(c && c.url && c.chave && c.gravar && SB().passe() && ligados().indexOf(g) >= 0);
+    } catch (e) { return false; }
+  }
+
+  /* ------------------------------------------------- conversa com o banco */
+  const rest = (caminho, opc) => SB().rest(caminho, opc);
+  const inserir = (tabela, linhas, conflito) => rest('/' + tabela + (conflito ? '?on_conflict=' + conflito : ''), {
+    method: 'POST',
+    headers: { Prefer: (conflito ? 'resolution=merge-duplicates,' : '') + 'return=minimal' },
+    body: JSON.stringify(linhas)
+  });
+  const mudar = (tabela, filtro, dados) => rest('/' + tabela + '?' + filtro, {
+    method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(dados)
+  });
+  const apagar = (tabela, filtro) => rest('/' + tabela + '?' + filtro, {
+    method: 'DELETE', headers: { Prefer: 'return=minimal' }
+  });
+  const numeroNovo = alvo => rest('/rpc/proximo_numero_' + alvo, { method: 'POST', body: '{}' });
+
+  /* ====================================================================
+     AS CONFERÊNCIAS
+     ==================================================================== */
+  /* A conferência que o app conhece é o objeto que o Google entregava. Ele
+     fica inteiro em `extra` (Etapa 7). Linha sem `extra` — as poucas que a
+     cópia das contagens criou — é remontada pelas colunas. */
+  const CAMPOS = 'numero,extra,data,responsavel,situacao,motivo,observacao,fechada_em,fechada_por,' +
+    'criada_por,empresas(chave),locais(chave),familias(chave)';
+  function objetoConf(l) {
+    if (l.extra && typeof l.extra === 'object') return l.extra;
+    const c = { id: Number(l.numero), empresa: (l.empresas || {}).chave || '', local: (l.locais || {}).chave || '',
+      grupo: (l.familias || {}).chave || '', data: l.data, responsavel: l.responsavel || '', criadaPor: l.criada_por || '' };
+    if (l.situacao !== 'aberta') {
+      c.concluida = l.fechada_em || true; c.concluidaEm = l.fechada_em || ''; c.concluidaPor = l.fechada_por || '';
+    }
+    if (l.situacao === 'encerrada') { c.encerrada = true; c.motivoEncerramento = l.motivo || ''; }
+    if (l.observacao) c.observacao = l.observacao;
+    return c;
+  }
+  const todasConf = async () =>
+    ((await rest('/conferencias?select=' + CAMPOS + '&order=numero.desc&limit=5000')) || []).map(objetoConf);
+
+  const umaConf = async numero => {
+    const r = await rest('/conferencias?select=id,empresa_id,data,' + CAMPOS + '&numero=eq.' + Number(numero) + '&limit=1');
+    if (!r || !r[0]) throw new Error('A conferência ' + Q().idTxt(numero) + ' não está no banco.');
+    return r[0];
+  };
+
+  /* O retrato do saldo de uma conferência, igual ao que o script do Google
+     guardava ao concluir (scRetrato, em Correcoes.gs): o saldo que a lista
+     deste computador tem AGORA para aquele setor e grupo. */
+  function retrato(conf, trocado) {
+    const e = (estadoApp().empresas || []).find(x => C().nomeArq(x.nome) === conf.empresa);
+    if (!e) return null;
+    const itens = {};
+    for (const x of Q().itens(e, conf.local, conf.grupo)) {
+      const q = (x.s.sys || {})[x.it.id];
+      if (typeof q === 'number') itens[K().chave(x.it)] = q;
+    }
+    const r = { empresa: conf.empresa, local: conf.local, grupo: conf.grupo, data: conf.data, quando: agora(), itens: itens };
+    if (trocado) r.trocado = true;
+    return r;
+  }
+  async function guardarSaldo(conf, trocado) {
+    const r = retrato(conf, trocado);
+    if (!r) return false;
+    const saida = await BA().espelharGuardados(conf.empresa, { [String(conf.id)]: r });
+    return !!(saida && saida.conferencias);
+  }
+
+  async function criarConferencia(d) {
+    const m = await BA().carregar();
+    const empresaId = m.empresas[d.empresa];
+    if (!empresaId) throw new Error('A empresa desta conferência não está no banco.');
+    const localId = m.locais[empresaId + '|' + C().chaveLocal(d.local || '')];
+    if (!localId) throw new Error('O setor ' + d.local + ' não está no banco.');
+    const todas = await todasConf(), linhas = [], ids = [];
+    for (const g of d.grupos || []) {
+      const grupo = C().nomeArq(g), familiaId = m.familias[empresaId + '|' + grupo];
+      if (!familiaId) throw new Error('O grupo ' + g + ' não está no banco.');
+      const repetida = todas.find(c => c.empresa === d.empresa && c.local === d.local &&
+        c.grupo === grupo && c.data === d.data && !c.concluida);
+      if (repetida) throw new Error('Já existe a conferência ' + Q().idTxt(repetida.id) + ' para este setor, grupo e dia.');
+      const numero = Number(await numeroNovo('conferencia'));
+      if (!numero) throw new Error('O banco não deu o número da conferência.');
+      const obj = { id: numero, empresa: d.empresa, local: d.local, grupo: grupo, data: d.data,
+        responsavel: d.responsavel || '', criadaPor: usuario(), criadaEm: agora() };
+      linhas.push({ numero: numero, empresa_id: empresaId, local_id: localId, familia_id: familiaId,
+        data: d.data, responsavel: d.responsavel || '', situacao: 'aberta', criada_por: usuario(),
+        extra: obj, espelhada_em: agora() });
+      ids.push(numero);
+    }
+    if (!linhas.length) throw new Error('Nenhum grupo escolhido.');
+    await inserir('conferencias', linhas);
+    /* O saldo de agora fica congelado já na criação, como o Google fazia ao
+       enviar: é ele que a conferência usa até ser concluída. */
+    for (const l of linhas) { try { await guardarSaldo(l.extra, false); } catch (e) { /* o saldo entra na próxima */ } }
+    return { ok: true, conferencias: await todasConf(), ids: ids };
+  }
+
+  async function concluirConferencia(d) {
+    const linha = await umaConf(d.id), extra = Object.assign({}, objetoConf(linha));
+    const quando = agora();
+    extra.concluida = quando; extra.concluidaEm = quando; extra.concluidaPor = usuario();
+    extra.diferencas = Number(d.diferencas) || 0;
+    if (d.resultado) extra.resultado = d.resultado;
+    if (d.encerrada) { extra.encerrada = true; extra.motivoEncerramento = d.motivo || ''; }
+    if (d.observacao) extra.observacao = d.observacao;
+    const motivo = d.encerrada ? (d.motivo || 'Encerrada sem motivo informado') : null;
+    await mudar('conferencias', 'numero=eq.' + Number(d.id), {
+      situacao: d.encerrada ? 'encerrada' : 'concluida', fechada_em: quando, fechada_por: usuario(),
+      motivo: motivo, observacao: d.observacao || null, extra: extra, espelhada_em: quando
+    });
+    if (d.resultado && Array.isArray(d.resultado.itens)) {
+      try {
+        await inserir('resultados', [{ conferencia: Number(d.id), empresa_id: linha.empresa_id,
+          data: linha.data, itens: d.resultado.itens, gravado_em: quando }], 'conferencia');
+      } catch (e) { /* o resultado é cópia; a conferência já está concluída */ }
+    }
+    try { await guardarSaldo(extra, false); } catch (e) { /* o saldo guardado não segura a conclusão */ }
+    return { ok: true, conferencias: await todasConf() };
+  }
+
+  async function excluirConferencia(d) {
+    const linha = await umaConf(d.id);
+    /* contagens, motivos e saldo guardado saem junto (as chaves estrangeiras
+       são "on delete cascade"). O resultado não tem chave, então sai aqui. */
+    try { await apagar('resultados', 'conferencia=eq.' + Number(d.id)); } catch (e) { /* pode não haver */ }
+    await apagar('conferencias', 'id=eq.' + linha.id);
+    return { ok: true, conferencias: await todasConf() };
+  }
+
+  async function enviarConferencias(d) {
+    const ids = (d.ids || []).map(Number).filter(Boolean);
+    for (const n of ids) {
+      const linha = await umaConf(n), extra = Object.assign({}, objetoConf(linha), { enviada: true });
+      await mudar('conferencias', 'numero=eq.' + n, { extra: extra, espelhada_em: agora() });
+    }
+    return { ok: true, conferencias: await todasConf() };
+  }
+
+  async function atualizarSaldoConferencia(d) {
+    const conf = objetoConf(await umaConf(d.id));
+    if (conf.concluida) throw new Error('Conferência concluída não muda de saldo.');
+    if (!(await guardarSaldo(conf, true))) throw new Error('Não encontrei a empresa desta conferência na lista.');
+    return { ok: true };
+  }
+
+  /* ====================================================================
+     O DIA A DIA: contagem, recontagem, saldo e lista
+     ==================================================================== */
+  /* A contagem que o aparelho mandava ao Google. O backup do aparelho, que
+     viaja no mesmo pacote, continua sem vir para o banco (Etapa 8). */
+  async function arquivo(d) {
+    const arq = (d.arquivos || []).find(a => /_contagem\.json$/.test(a.nome));
+    if (!arq) return { ok: true };            /* pacote só com backup: nada a fazer */
+    let obj = null;
+    try { obj = JSON.parse(arq.conteudo); } catch (e) { throw new Error('A contagem não pôde ser lida.'); }
+    const r = await BA().gravarContagem(arq.nome, obj, loginDe(obj.usuario || usuario()));
+    if (!r || !r.gravada) throw new Error('A contagem não foi gravada no banco. ' + ((r && r.erros || []).join(' ') || ''));
+    return { ok: true };
+  }
+
+  /* A PONTE: enquanto um celular ainda mandar a contagem para o Google, o
+     computador esvazia aquela caixa sozinho — lê de lá e grava aqui. Não é
+     "dois registros": o banco continua sendo o único lugar que as telas
+     leem; a ponte só traz o que chegou do outro lado. Sai de cena quando
+     todos os aparelhos estiverem no banco. */
+  const ponteFeita = {};
+  async function ponte(d, google) {
+    if (!google) return;
+    const k = d.empresa + '|' + d.data + '|' + (d.soDia ? '1' : '0');
+    if (Date.now() - (ponteFeita[k] || 0) < 60000) return;
+    ponteFeita[k] = Date.now();
+    let r = null;
+    try { r = await google(); } catch (e) { return; }   /* Google fora do ar: o banco responde sozinho */
+    const vindos = ((r && r.arquivos) || []).map(t => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
+    for (const x of vindos) {
+      const nome = x.id ? x.id + '_contagem.json' : '';
+      if (!nome) continue;
+      try { await BA().gravarContagem(nome, x, loginDe(x.usuario)); } catch (e) { /* tenta de novo na próxima */ }
+    }
+  }
+  /* As contagens do dia, como o Google entregava: uma lista de textos. Sem
+     `soDia`, também os 7 dias seguintes, onde pode estar a recontagem
+     (mesma regra do Correcoes.gs). */
+  async function contagens(d, google) {
+    await ponte(d, google);
+    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+    if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
+    const ate = d.soDia ? d.data : dia(d.data, 7);
+    const linhas = await rest('/contagens_app?select=arquivo,conteudo&empresa_id=eq.' + empresaId +
+      '&data=gte.' + d.data + '&data=lte.' + ate + '&order=arquivo.asc&limit=2000');
+    return { ok: true, arquivos: (linhas || []).map(l => JSON.stringify(l.conteudo)) };
+  }
+
+  /* O pedido de recontagem, com a mesma regra do script do Google: pedir
+     acrescenta, `remover` tira só aqueles, e nenhum dos dois encerra todos
+     os pedidos da empresa. O objeto é guardado inteiro. */
+  async function recontagem(d) {
+    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+    if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
+    const achado = await rest('/recontagens?select=pedido&empresa_id=eq.' + empresaId + '&limit=1');
+    const antes = achado && achado[0] ? achado[0].pedido : null;
+    let pedido = null;
+    const copiar = serve => {
+      const p = { id: antes.id, data: antes.data, quando: antes.quando, itens: (antes.itens || []).filter(serve),
+        desde: {}, datas: {}, ids: antes.ids || {} };
+      if (!p.ids[antes.data]) p.ids[antes.data] = antes.id;
+      for (const k of p.itens) { p.desde[k] = (antes.desde || {})[k] || antes.quando; p.datas[k] = (antes.datas || {})[k] || antes.data; }
+      return p;
+    };
+    if (Array.isArray(d.remover) && d.remover.length) {
+      if (antes) pedido = copiar(k => d.remover.map(String).indexOf(k) < 0);
+      if (pedido && !pedido.itens.length) pedido = null;
+    } else if (d.itens && d.itens.length) {
+      const corte = dia(d.data, -10);
+      pedido = antes ? copiar(k => ((antes.datas || {})[k] || antes.data) >= corte)
+        : { itens: [], desde: {}, datas: {}, ids: {} };
+      pedido.ids[d.data] = pedido.ids[d.data] || (Date.now() + '-' + Math.random().toString(16).slice(2));
+      if (!antes || antes.data !== d.data) pedido.quando = String(d.quando);
+      pedido.id = pedido.ids[d.data]; pedido.data = d.data;
+      for (const k of d.itens.slice(0, 2000).map(String)) {
+        if (pedido.itens.indexOf(k) < 0) pedido.itens.push(k);
+        pedido.desde[k] = String(d.quando); pedido.datas[k] = d.data;
+      }
+    }
+    if (pedido) await inserir('recontagens', [{ empresa_id: empresaId, pedido: pedido, gravado_em: agora() }], 'empresa_id');
+    else await apagar('recontagens', 'empresa_id=eq.' + empresaId);
+    return { ok: true, pedido: pedido };
+  }
+
+  /* O saldo que o computador manda aos outros aparelhos. No Google ele ia
+     para o arquivo da lista; aqui vai para `saldos_sistema`, com a data de
+     hoje, e a lista pronta é recopiada pelo caminho de sempre. */
+  async function salvarSaldo(d) {
+    const m = await BA().carregar(), itens = d.itens || [];
+    const linhas = [], hojeStr = hoje();
+    let fora = 0;
+    for (const x of itens) {
+      const empresaId = m.empresas[C().nomeArq(x.e || '')];
+      if (!empresaId) { fora++; continue; }
+      const local = C().chaveLocal(String(x.cat || '').replace(/^(Hotel|A&B) - /, '') || 'Almoxarifado');
+      const item = BA().idDeItem(m, empresaId, local, x);
+      if (!item) { fora++; continue; }
+      if (!Number.isFinite(x.sys)) continue;     /* saldo apagado: fica como está */
+      linhas.push({ item_id: item, data: hojeStr, quantidade: x.sys, origem: 'app', importado_em: agora() });
+    }
+    if (linhas.length) await inserir('saldos_sistema', linhas, 'item_id,data');
+    try { await congelar(); } catch (e) { /* o congelamento tenta de novo na próxima */ }
+    return { ok: true, fora: fora };
+  }
+
+  /* Congela, uma vez por dia, o saldo das conferências abertas de dias
+     anteriores — o mesmo que congelarSaldos() faz no Google antes de trocar
+     o saldo. Sem isto, mudar o saldo mudaria o resultado de uma conferência
+     que já estava aberta. */
+  async function congelar() {
+    const marca = KEY + '-congelado-em';
+    if (localStorage.getItem(marca) === hoje()) return;
+    const todas = await todasConf();
+    for (const c of todas) if (!c.concluida && c.data < hoje()) { try { await guardarSaldo(c, false); } catch (e) { /* segue */ } }
+    try { localStorage.setItem(marca, hoje()); } catch (e) { /* sem espaço */ }
+  }
+
+  /* A lista de itens que os celulares recebem. Já existe no banco desde a
+     Etapa 6 (tabela `listas`, cópia pronta); aqui ela deixa de ser cópia e
+     passa a ser o original. */
+  async function salvarLista(d) {
+    if (!d.lista) throw new Error('Lista vazia.');
+    try { await congelar(); } catch (e) { /* segue */ }
+    const versao = String(Date.now());
+    const r = await BA().espelharListaPronta(d.lista, versao);
+    if (!r || r.erros && r.erros.length) throw new Error('A lista não foi gravada. ' + ((r && r.erros || []).join(' ')));
+    try { await BA().espelharLista(); } catch (e) { /* as tabelas de itens entram na próxima */ }
+    return { ok: true, versao: versao, assumida: true };
+  }
+
+  /* ====================================================================
+     AS REGRAS DE AGENDAMENTO
+     ==================================================================== */
+  async function salvarAgendamento(d) {
+    const a = d.agendamento || {}, m = await BA().carregar();
+    const empresaId = m.empresas[a.empresa];
+    if (!empresaId) throw new Error('A empresa desta regra não está no banco.');
+    const localId = m.locais[empresaId + '|' + C().chaveLocal(a.local || '')];
+    if (!localId) throw new Error('O setor desta regra não está no banco.');
+    let numero = Number(a.id) || 0;
+    if (!numero) {
+      const ultimas = await rest('/agendamentos?select=numero&order=numero.desc&limit=1');
+      numero = ((ultimas && ultimas[0] && Number(ultimas[0].numero)) || 0) + 1;
+    }
+    const obj = Object.assign({}, a, { id: numero, dono: a.dono || usuario() });
+    await inserir('agendamentos', [{ numero: numero, empresa_id: empresaId, local_id: localId,
+      responsavel: a.responsavel || '', grupos: a.grupos || [], dias: (a.dias || []).map(Number),
+      horario: a.horario || '06:00', ativo: a.ativo !== false, extra: obj, espelhada_em: agora() }], 'numero');
+    return { ok: true, agendamentos: await listaAgendamentos() };
+  }
+  async function excluirAgendamento(d) {
+    await apagar('agendamentos', 'numero=eq.' + Number(d.id));
+    return { ok: true, agendamentos: await listaAgendamentos() };
+  }
+  const listaAgendamentos = async () =>
+    ((await rest('/agendamentos?select=numero,extra&order=numero.asc&limit=500')) || [])
+      .map(l => l.extra).filter(Boolean);
+
+  /* ====================================================================
+     SUGESTÕES AO DEV E QUANTIDADES IDEAIS
+     ==================================================================== */
+  const sugestoes = async () => ({ ok: true, sugestoes:
+    ((await rest('/sugestoes?select=extra&order=numero.desc&limit=2000')) || []).map(l => l.extra).filter(Boolean) });
+
+  async function sugestao(d) {
+    const numero = Number(await numeroNovo('sugestao'));
+    const obj = { numero: numero, quando: new Date().toLocaleString('pt-BR'), usuario: usuario(),
+      aba: d.abaTexto || d.aba || '', texto: String(d.texto || '').slice(0, 2000), status: 'Recebida', retorno: '' };
+    await inserir('sugestoes', [{ numero: numero, quando: obj.quando, usuario: obj.usuario, aba: d.aba || '',
+      aba_texto: d.abaTexto || '', texto: obj.texto, status: 'Recebida', retorno: '', extra: obj }]);
+    return { ok: true, numero: numero };
+  }
+  async function statusSugestao(d) {
+    const achado = await rest('/sugestoes?select=extra&numero=eq.' + Number(d.numero) + '&limit=1');
+    if (!achado || !achado[0]) throw new Error('Sugestão não encontrada.');
+    const extra = Object.assign({}, achado[0].extra);
+    if (d.status !== undefined) extra.status = d.status;
+    if (d.retorno !== undefined) extra.retorno = d.retorno;
+    await mudar('sugestoes', 'numero=eq.' + Number(d.numero), {
+      status: extra.status || 'Recebida', retorno: extra.retorno || '', extra: extra });
+    return { ok: true };
+  }
+
+  /* Só leitura. A tabela é enchida pela cópia de quando o Google ainda
+     respondia (espelharIdeais, abaixo). */
+  async function ideais(d) {
+    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+    if (!empresaId) return { ok: true, ideais: {} };
+    const linhas = await rest('/ideais?select=chave,valores&empresa_id=eq.' + empresaId + '&limit=5000');
+    const saida = {};
+    for (const l of linhas || []) saida[l.chave] = l.valores;
+    return { ok: true, ideais: saida };
+  }
+  /* Chamada com a resposta do Google, enquanto ele ainda responde, para a
+     tabela nascer cheia. */
+  async function espelharIdeais(empresaChave, dados) {
+    if (!dados || !Object.keys(dados).length) return { gravadas: 0 };
+    const m = await BA().carregar(), empresaId = m.empresas[empresaChave];
+    if (!empresaId) return { gravadas: 0 };
+    const linhas = Object.keys(dados).map(k => ({ empresa_id: empresaId, chave: k, valores: dados[k], gravado_em: agora() }));
+    await inserir('ideais', linhas, 'empresa_id,chave');
+    return { gravadas: linhas.length };
+  }
+  /* O mesmo para as sugestões e para o pedido de recontagem que o Google
+     ainda tem: copiar uma vez, antes de virar a chavinha. */
+  async function espelharSugestoes(lista) {
+    const linhas = (lista || []).filter(s => s && s.numero).map(s => ({ numero: Number(s.numero),
+      quando: s.quando || '', usuario: s.usuario || '', aba: s.aba || '', aba_texto: s.abaTexto || '',
+      texto: s.texto || '', status: s.status || 'Recebida', retorno: s.retorno || '', extra: s }));
+    if (!linhas.length) return { gravadas: 0 };
+    await inserir('sugestoes', linhas, 'numero');
+    return { gravadas: linhas.length };
+  }
+  async function espelharRecontagem(empresaChave, pedido) {
+    const m = await BA().carregar(), empresaId = m.empresas[empresaChave];
+    if (!empresaId || !pedido) return { gravadas: 0 };
+    await inserir('recontagens', [{ empresa_id: empresaId, pedido: pedido, gravado_em: agora() }], 'empresa_id');
+    return { gravadas: 1 };
+  }
+
+  /* ==================================================================== */
+  const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
+    atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
+    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais };
+
+  /* `google` é a função que faria o pedido ao Google. Só a ponte das
+     contagens a usa; as outras ações não falam mais com ele. */
+  async function acao(nome, dados, google) {
+    if (!ACOES[nome]) throw new Error('A ação ' + nome + ' não é do banco.');
+    return ACOES[nome](dados || {}, google);
+  }
+
+  window.Virada = { cuidaDe, acao, GRUPOS, ligados,
+    espelharIdeais, espelharSugestoes, espelharRecontagem };
+})();
