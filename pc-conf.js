@@ -184,12 +184,15 @@
   const atraso = d => { const n = Math.round((Date.parse(A.hoje()) - Date.parse(d)) / 864e5); return n === 1 ? 'Aberta desde ontem' : 'Aberta há ' + n + ' dias'; };
   const doDia = () => daEmpresa().filter(c => c.data === dia || !c.concluida && c.data < dia && dia === A.hoje()).sort((a, b) => b.id - a.id);
 
-  async function enviar(botaoEnviar) {
-    const novas = doDia().filter(c => !c.concluida && !c.enviada);
+  /* Sem `uma`, vão todas as conferências novas do dia; com `uma`, só aquela (opção da linha).
+     O saldo e a lista de itens vão junto nos dois casos: eles valem para o aparelho inteiro. */
+  async function enviar(botaoEnviar, uma) {
+    const novas = uma ? [uma] : doDia().filter(c => !c.concluida && !c.enviada);
     if (!novas.length && !confirm('Não há conferência nova nesta lista. Enviar só o saldo aos aparelhos?')) return;
     const semSaldo = novas.filter(c => !temSaldo(c));
     if (semSaldo.length && !confirm(semSaldo.map(c => Q.idTxt(c.id)).join(', ') + (semSaldo.length === 1 ? ' está' : ' estão') + ' sem saldo informado. Enviar mesmo assim?')) return;
-    botaoEnviar.disabled = true; avisoInicio = '';
+    if (botaoEnviar) botaoEnviar.disabled = true;
+    avisoInicio = '';
     try {
       /* Antes de sincronizar, que também esvazia a fila: a mensagem precisa saber se o saldo foi. */
       /* Saldo recusado não segura a conferência: vai o aviso junto. */
@@ -270,6 +273,8 @@
         if (s.acao) cel.append(s.acao);
         const opcoesLinha = [];
         if (!c.concluida) {
+          /* Sugestão nº 23: mandar uma conferência sozinha, sem esperar as outras do dia ficarem prontas. */
+          if (!c.enviada && pode()) opcoesLinha.push(['Enviar esta para o celular', () => enviar(null, c)]);
           if (!s.r || !s.r.enviadas || Q.emRecontagem(s.r)) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
           /* Antes do envio o saldo tem botão na linha; depois, fica aqui para atualizar. */
           if (c.enviada && A.identificado() && A.pode('importar')) opcoesLinha.push(['Informar saldo', () => abrirSaldo(c)]);
@@ -541,11 +546,15 @@
   const LEMBRA = 'conferencia-estoque-v1-requisicao';
   const OCULTAR = 'conferencia-estoque-v1-req-ocultar-zeradas';
   const IGNORADOS = 'conferencia-estoque-v1-req-ignorados';
+  const COMPACTA = 'conferencia-estoque-v1-req-compacta';
   const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
   const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
   /* "Ocultar zeradas" vale para o computador (não por requisição); "ignorados" é por requisição e por item. */
   const ocultarZeradas = () => { try { return localStorage.getItem(OCULTAR) === '1'; } catch (e) { return false; } };
   const marcarOcultar = v => { try { localStorage.setItem(OCULTAR, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
+  /* Sugestão nº 16: linhas mais finas na Requisição, para caber mais item na tela. Vale para o computador, como "Ocultar zeradas". */
+  const reqCompacta = () => { try { return localStorage.getItem(COMPACTA) === '1'; } catch (e) { return false; } };
+  const marcarCompacta = v => { try { localStorage.setItem(COMPACTA, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
   const lerIgnorados = () => { try { return JSON.parse(localStorage.getItem(IGNORADOS)) || {}; } catch (e) { return {}; } };
   const ignoradosDe = r => (lerIgnorados()[r.id] || []);
   const ignorado = (r, k) => ignoradosDe(r).includes(k);
@@ -936,7 +945,10 @@
     const chk = el('label', 'ocultarZeradas'), cx = el('input'); cx.type = 'checkbox'; cx.checked = ocultarZeradas();
     cx.onchange = () => { marcarOcultar(cx.checked); P.pintar(); };
     chk.append(cx, document.createTextNode(' Ocultar zeradas'));
-    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, bSaldo); barra.append(esq, acoes);
+    const chkC = el('label', 'ocultarZeradas'), cxC = el('input'); cxC.type = 'checkbox'; cxC.checked = reqCompacta();
+    cxC.onchange = () => { marcarCompacta(cxC.checked); P.pintar(); };
+    chkC.append(cxC, document.createTextNode(' Modo compacto'));
+    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, chkC, bSaldo); barra.append(esq, acoes);
 
     const visiveis = itens.filter(l => !ocultarZeradas() || !saldo || ignorado(r, l.k) || pedirDe(l.k) !== 0);
     const caixa = el('div', 'caixa rolar');
@@ -949,6 +961,7 @@
       return tr;
     }));
     tabReqDia.classList.add('tabReqDia');
+    if (reqCompacta()) tabReqDia.classList.add('compacta');
     caixa.append(tabReqDia);
     if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
     else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));

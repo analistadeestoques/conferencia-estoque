@@ -45,7 +45,7 @@
     extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais'],
     conferencias: ['criarConferencia', 'concluirConferencia', 'excluirConferencia',
       'enviarConferencias', 'atualizarSaldoConferencia'],
-    dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista'],
+    dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
     agenda: ['salvarAgendamento', 'excluirAgendamento']
   };
   const grupoDa = acao => Object.keys(GRUPOS).find(g => GRUPOS[g].indexOf(acao) >= 0) || '';
@@ -332,9 +332,36 @@
     try { await congelar(); } catch (e) { /* segue */ }
     const versao = String(Date.now());
     const r = await BA().espelharListaPronta(d.lista, versao);
+    /* Quem mandou a lista passa a ser o dono dela: e por isso que o
+       computador do administrador nao fica lendo a propria lista. */
+    try { await mudar('listas', 'versao=eq.' + versao, { origem: d.aparelho || '' }); } catch (e) { /* sem dono, todos leem */ }
     if (!r || r.erros && r.erros.length) throw new Error('A lista não foi gravada. ' + ((r && r.erros || []).join(' ')));
     try { await BA().espelharLista(); } catch (e) { /* as tabelas de itens entram na próxima */ }
     return { ok: true, versao: versao, assumida: true };
+  }
+
+  /* O pedido que todo aparelho faz a cada 20 segundos: a lista de itens,
+     as conferencias abertas, os pedidos de recontagem e o carimbo do saldo.
+     E o coracao do que o celular recebe -- por isso, em qualquer duvida do
+     banco (`lerLista` devolve nada), a resposta volta a ser a do Google. */
+  async function lista(d, google) {
+    const r = await BA().lerLista(String(d.versao || ''));
+    if (!r) { if (google) return google(); throw new Error('O banco nao respondeu a lista.'); }
+    const saida = { ok: true, versao: r.versao, origem: r.origem || '', quando: r.quando || '' };
+    if (r.saldoEm) saida.saldoEm = r.saldoEm;
+    if (!r.mesma && r.lista) saida.lista = r.lista;
+    /* As conferencias que o sincronismo leva sao as que ainda estao abertas. */
+    try { saida.conferencias = (await todasConf()).filter(c => !c.concluida); } catch (e) { /* sem elas, a tela usa o que ja tem */ }
+    /* Os pedidos de recontagem, por empresa, como o Google entrega. */
+    try {
+      const m = await BA().carregar(), porId = {};
+      for (const chave of Object.keys(m.empresas)) porId[m.empresas[chave]] = chave;
+      const linhas = await rest('/recontagens?select=empresa_id,pedido&limit=50');
+      const pedidos = {};
+      for (const l of linhas || []) if (porId[l.empresa_id]) pedidos[porId[l.empresa_id]] = l.pedido;
+      saida.recontagens = pedidos;
+    } catch (e) { /* sem pedidos novos desta vez */ }
+    return saida;
   }
 
   /* ====================================================================
@@ -430,7 +457,7 @@
   /* ==================================================================== */
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
-    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais };
+    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista };
 
   /* `google` é a função que faria o pedido ao Google. Só a ponte das
      contagens a usa; as outras ações não falam mais com ele. */

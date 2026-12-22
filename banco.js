@@ -454,13 +454,16 @@
     if (!c || !c.lerLista || !SB.passe()) return null;
     const comecou = Date.now();
     let linhas;
-    try { linhas = await SB.rest('/listas?select=empresa_id,versao,itens,conteudo&limit=50'); }
+    try { linhas = await SB.rest('/listas?select=empresa_id,versao,itens,conteudo,saldo_em,origem,gravado_em&limit=50'); }
     catch (e) { return null; }
     if (!linhas || !linhas.length) return null;
     /* Versões diferentes entre empresas = cópia pela metade. Descarta. */
     const versao = String(linhas[0].versao || '');
     if (!versao || linhas.some(l => String(l.versao || '') !== versao)) return null;
-    if (versaoAtual && versao === versaoAtual) return { mesma: true, versao: versao };
+    if (versaoAtual && versao === versaoAtual) return { mesma: true, versao: versao,
+      saldoEm: (linhas.find(l => l.saldo_em) || {}).saldo_em || null,
+      origem: (linhas.find(l => l.origem) || {}).origem || '',
+      quando: linhas.map(l => l.gravado_em || '').sort().pop() || '' };
     const estado = estadoApp();
     const empresas = [];
     for (const l of linhas) {
@@ -478,7 +481,14 @@
     const nomes = new Set(empresas.map(e => C.norm(e.nome)));
     const doApp = C.listaItens(estado).empresas.filter(e => !nomes.has(C.norm(e.nome)));
     ultimaLista = { de: 'banco', ms: Date.now() - comecou, empresas: empresas.length, itens: empresas.reduce((a, e) => a + contaItens(e), 0) };
-    return { lista: { saldo: true, empresas: empresas.concat(doApp) }, versao: versao, ms: ultimaLista.ms, doBanco: empresas.length };
+    /* O carimbo do saldo importado do OMIE vinha na resposta do Google
+       (saldoEm). Com a importacao gravando no banco, ele vem daqui, e a
+       tela continua dizendo de quando e o saldo de cada grupo. */
+    const carimbo = (linhas.find(l => l.saldo_em) || {}).saldo_em || null;
+    const dono = (linhas.find(l => l.origem) || {}).origem || '';
+    const quando = linhas.map(l => l.gravado_em || '').sort().pop() || '';
+    return { lista: { saldo: true, empresas: empresas.concat(doApp) }, versao: versao, ms: ultimaLista.ms,
+      doBanco: empresas.length, saldoEm: carimbo, origem: dono, quando: quando };
   }
   let ultimaLista = null;
   const comoVeioLista = () => ultimaLista;

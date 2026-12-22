@@ -559,7 +559,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 153;
+  const VERSAO = 154;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1757,13 +1757,18 @@
      ler a lista do banco. Tudo volta atrás por uma chavinha em Configurações. */
   async function ligarBancoDoLink(supa, soBanco) {
     const c = SB.cfg() || {};
-    const jaEstá = supa && c.url === supa.url && c.chave === supa.chave && c.login && c.lerLista && (!supa.contagem || c.contagem);
+    const temAVirada = !supa || (supa.virada || []).every(g => (c.virada || []).indexOf(g) >= 0);
+    const jaEstá = supa && c.url === supa.url && c.chave === supa.chave && c.login && c.lerLista && (!supa.contagem || c.contagem) && temAVirada;
     if (!supa || jaEstá) { if (soBanco) alert('Este aparelho já está conectado.'); return; }
     if (lerFila().length) return alert('Há contagens pendentes. Envie-as antes de ligar este aparelho ao banco.');
     if (!confirm('Ligar este aparelho ao banco novo?\n\nA entrada passa a ser pelo banco, a lista de itens vem de lá (o app abre mais rápido) e a contagem finalizada passa a ser gravada também no banco, além do Google. ' +
       'Na PRIMEIRA entrada é preciso internet, e o administrador passa uma senha provisória.\n\nDá para desfazer em Configurações a qualquer momento.')) return;
     const antes = SB.cfg();
-    SB.gravarCfg(Object.assign({}, c, { url: supa.url, chave: supa.chave, login: true, lerLista: true, contagem: !!supa.contagem || !!c.contagem }));
+    /* A virada que o link traz entra junto: sem ela o aparelho continuaria
+       pedindo tudo ao Google, que ja nao e mais quem guarda. */
+    const viradaDoLink = [...new Set((supa.virada || []).concat(c.virada || []))];
+    SB.gravarCfg(Object.assign({}, c, { url: supa.url, chave: supa.chave, login: true, lerLista: true,
+      contagem: !!supa.contagem || !!c.contagem, virada: viradaDoLink }));
     try { await SB.testar(); }
     catch (e) {
       SB.gravarCfg(antes);

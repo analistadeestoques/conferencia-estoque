@@ -1045,6 +1045,9 @@
          link. Se o computador que gera o link ja grava as contagens no
          banco, o link leva isso junto. */
       if (supa.contagem) d.ct = 1;
+      /* Virada (22/12/2026): o celular nao tem tela de configuracao, entao os
+         grupos que ja gravam no banco viajam no link, como o ct acima. */
+      if (Array.isArray(supa.virada) && supa.virada.length) d.vr = supa.virada.join(',');
     }
     const t = btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return base + '#conectar=' + t;
@@ -1054,7 +1057,10 @@
       const d = JSON.parse(atob(String(hash).replace(/^#conectar=/, '').replace(/-/g, '+').replace(/_/g, '/')));
       if (!(typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u))) return null;
       const r = { url: d.u, chave: d.c };
-      if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) r.supa = { url: d.sb, chave: d.sc, contagem: !!d.ct };
+      if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) {
+        r.supa = { url: d.sb, chave: d.sc, contagem: !!d.ct,
+          virada: String(d.vr || '').split(',').filter(Boolean) };
+      }
       return r;
     } catch (e) { return null; }
   }

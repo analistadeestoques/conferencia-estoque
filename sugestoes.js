@@ -118,6 +118,57 @@
     }).catch(err => { msg.className = 'erroCad'; msg.textContent = err.message; });
   }
 
+  /* Equipe: a lista das sugestões que a própria pessoa já mandou, só para ler.
+     O status e o Retorno do DEV são escritos pelo administrador, na lista dele. */
+  function minhasSugestoes() {
+    const A = window.App;
+    const caixa = el('section', 'minhasSug');
+    const titulo = el('h2', 'guiaTitulo', 'Minhas sugestões');
+    const nota = el('p', 'nota', 'As que você já mandou, da mais nova para a mais antiga. O status e o retorno são escritos por quem desenvolve o app.');
+    const msg = el('p', 'nota', '');
+    msg.setAttribute('role', 'status');
+    const tabela = el('table', 'tabelaSug');
+    const cab = el('tr');
+    ['Nº', 'Quando', 'Aba', 'Sugestão', 'Status', 'Retorno do DEV'].forEach(t => cab.append(el('th', '', t)));
+    const cabeca = el('thead'); cabeca.append(cab);
+    const corpo = el('tbody');
+    tabela.append(cabeca, corpo);
+    tabela.hidden = true;
+    caixa.append(titulo, nota, msg, tabela);
+
+    const pintar = itens => {
+      corpo.replaceChildren(...itens.map(s => {
+        const linha = el('tr');
+        const pil = el('span', 'pilVer', s.status || 'Recebida');
+        pil.style.background = corStatus(s.status || 'Recebida');
+        const tdSt = el('td'); tdSt.append(pil);
+        const tdRet = el('td', 'retSug');
+        tdRet.append(el('span', s.retorno ? 'retTxt' : 'retTxt vazio', s.retorno || 'Sem retorno ainda'));
+        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando || ''),
+          el('td', '', s.aba || ''), el('td', 'textoSug', s.texto || ''), tdSt, tdRet);
+        return linha;
+      }));
+      tabela.hidden = !itens.length;
+    };
+
+    caixa.recarregar = async () => {
+      if (!A.servidor()) { msg.textContent = 'Conecte este computador ao Google em Configurações para ver as suas sugestões.'; tabela.hidden = true; return; }
+      msg.textContent = 'Carregando as suas sugestões…';
+      try {
+        const r = await A.chamar('sugestoes', { auth: A.auth() });
+        const minhas = (r.sugestoes || []).filter(s => s && s.usuario === A.usuario())
+          .sort((a, b) => (Number(b.numero) || 0) - (Number(a.numero) || 0));
+        pintar(minhas);
+        msg.textContent = minhas.length ? '' : 'Você ainda não mandou nenhuma sugestão.';
+      } catch (err) {
+        /* Servidor que só responde ao administrador não é erro de quem está usando: aviso discreto e sem tabela. */
+        tabela.hidden = true;
+        msg.textContent = 'Não foi possível mostrar as suas sugestões agora.';
+      }
+    };
+    return caixa;
+  }
+
   if (window.PC) window.PC.telas.sug = raiz => {
     const A = window.App, P = window.PC;
     const topo = el('div', 'topoPc');
@@ -163,12 +214,15 @@
         const r = await A.chamar('sugestao', { auth: A.auth(), aba: selAba.value, abaTexto: (ABAS.find(x => x[0] === selAba.value) || [])[1] || '', texto: valor });
         texto.value = '';
         msg.className = 'okSug'; msg.textContent = r && r.numero ? 'Sugestão nº ' + r.numero + ' enviada, com status “Recebida”. Obrigado!' : 'Sugestão enviada. Obrigado!';
+        lista.recarregar();
       } catch (err) {
         msg.className = 'erroCad'; msg.textContent = err.message;
       }
       enviar.disabled = false;
     };
 
-    raiz.replaceChildren(topo, intro, form);
+    const lista = minhasSugestoes();
+    raiz.replaceChildren(topo, intro, form, lista);
+    lista.recarregar();
   };
 })();
