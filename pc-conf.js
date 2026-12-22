@@ -950,13 +950,31 @@
     chkC.append(cxC, document.createTextNode(' Modo compacto'));
     const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, chkC, bSaldo); barra.append(esq, acoes);
 
+    /* Sugestão nº 14: o PDV é controlado em dose, mas a requisição no HITS é feita em garrafa.
+       Onde a requisição tem as colunas Garrafas × Doses por garrafa, o que falta em dose vira
+       garrafa inteira (sempre para cima: não dá para pedir meia garrafa). A dose fica embaixo,
+       em letra menor, para conferir. Item sem "doses por garrafa" continua mostrando a dose. */
+    const pgReq = porGarrafa(r);
+    const dosesPorGarrafa = k => {
+      if (!pgReq) return null;
+      const v = (r.valores[k] || {})[pgReq.d.id];
+      return typeof v === 'number' && v > 0 ? v : null;
+    };
+    const celulaPedido = (k, q) => {
+      const dpg = dosesPorGarrafa(k);
+      if (!dpg) return el('strong', 'pedirN', C.fmt(q));
+      const gf = Math.ceil(q / dpg), caixa = el('span', 'pedirGf');
+      caixa.append(el('strong', 'pedirN', C.fmt(gf) + (gf === 1 ? ' garrafa' : ' garrafas')),
+        el('small', 'nota', C.fmt(q) + (q === 1 ? ' dose' : ' doses')));
+      return caixa;
+    };
     const visiveis = itens.filter(l => !ocultarZeradas() || !saldo || ignorado(r, l.k) || pedirDe(l.k) !== 0);
     const caixa = el('div', 'caixa rolar');
     const tabReqDia = tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }, ''], visiveis.map(l => {
       const tr = el('tr', ignorado(r, l.k) ? 'ignorado' : ''), q = pedirDe(l.k), s = saldoDe(l.k);
       celula(tr, l.it.nome, 'semi'); celula(tr, traco(idealDe(r, l.k)), 'n total');
       celula(tr, !saldo ? '—' : s === null ? el('span', 'semSaldo', 'sem saldo') : C.fmt(s), 'n');
-      celula(tr, ignorado(r, l.k) ? el('span', 'semSaldo', 'Ignorado') : !saldo ? '—' : q === null ? '' : el(q > 0 ? 'strong' : 'span', q > 0 ? 'pedirN' : 'zero', C.fmt(q)), 'n pedir');
+      celula(tr, ignorado(r, l.k) ? el('span', 'semSaldo', 'Ignorado') : !saldo ? '—' : q === null ? '' : q > 0 ? celulaPedido(l.k, q) : el('span', 'zero', C.fmt(q)), 'n pedir');
       celula(tr, botao(ignorado(r, l.k) ? 'Reativar' : 'Ignorar', () => { marcarIgnorado(r, l.k, !ignorado(r, l.k)); P.pintar(); }, 'mini'));
       return tr;
     }));
