@@ -456,6 +456,97 @@
     return { gravadas: 1 };
   }
 
+  /* ====================================================================
+     A CONFIGURAÇÃO VEM DO BANCO (22/12/2026)
+     ====================================================================
+     O celular não tem tela de configuração: até aqui, mudar qualquer coisa
+     nele exigia o administrador gerar um link novo e a pessoa abrir. Agora
+     o aparelho pergunta ao banco, a cada minuto, o que ele deve usar.
+
+     O que NUNCA vem do banco: o endereço, a chave e a chavinha do login.
+     Se viessem, uma configuração errada deixaria o aparelho sem conseguir
+     nem ler a configuração para se consertar. */
+  const DO_BANCO = ['gravar', 'lerSaldo', 'lerLista', 'lerConf', 'contagem', 'virada'];
+  const igual = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+
+  /* Os ajustes que valem para este aparelho: a linha dele manda por cima da
+     linha geral ('*'). Devolve null quando não há nada para aplicar. */
+  async function ajustesDoBanco(aparelho) {
+    const alvos = '("' + String(aparelho || '').replace(/"/g, '') + '","*")';
+    let linhas;
+    try { linhas = await rest('/configuracao?select=aparelho,ajustes&aparelho=in.' + encodeURIComponent(alvos)); }
+    catch (e) { return null; }
+    if (!linhas || !linhas.length) return null;
+    const geral = (linhas.find(l => l.aparelho === '*') || {}).ajustes || {};
+    const meu = (linhas.find(l => l.aparelho !== '*') || {}).ajustes || {};
+    const saida = {};
+    for (const k of DO_BANCO) {
+      if (k in meu) saida[k] = meu[k];
+      else if (k in geral) saida[k] = geral[k];
+    }
+    return Object.keys(saida).length ? saida : null;
+  }
+
+  /* Aplica no aparelho. Só mexe no que o banco mandou e no que é permitido;
+     o resto fica como está. Devolve o que mudou, para o registro. */
+  async function aplicarConfig(aparelho) {
+    if (!window.Supa || !SB().passe()) return null;
+    const ajustes = await ajustesDoBanco(aparelho);
+    if (!ajustes) return null;
+    const c = SB().cfg() || {}, novo = Object.assign({}, c), mudou = [];
+    for (const k of DO_BANCO) {
+      if (!(k in ajustes)) continue;
+      const valor = k === 'virada' ? (Array.isArray(ajustes[k]) ? ajustes[k] : []) : !!ajustes[k];
+      if (!igual(c[k], valor)) { novo[k] = valor; mudou.push(k); }
+    }
+    if (!mudou.length) return { mudou: [] };
+    SB().gravarCfg(novo);
+    return { mudou: mudou, ajustes: ajustes };
+  }
+
+  /* O aparelho se anuncia: quem está usando, que versão e o que ele está
+     usando do banco. É o que deixa o computador enxergar os celulares. */
+  async function registrarAparelho(aparelho, versao) {
+    if (!window.Supa || !SB().passe()) return null;
+    const e = estadoApp(), c = SB().cfg() || {};
+    const login = loginDe(e.usuario || '');
+    if (!login) return null;
+    const ajustes = {};
+    for (const k of DO_BANCO) ajustes[k] = k === 'virada' ? (c[k] || []) : !!c[k];
+    const linha = { id: aparelho, usuario_login: login, versao: String(versao || ''),
+      apelido: (typeof document !== 'undefined' && document.body && document.body.hasAttribute('data-pc')) ? 'Computador' : 'Celular',
+      ajustes: ajustes, ultimo_acesso: agora() };
+    try { await inserir('aparelhos', [linha], 'id'); } catch (x) { return null; }
+    return linha;
+  }
+
+  /* Chamado pelo sincronismo. Não atrapalha nada: qualquer erro é silêncio,
+     e o aparelho continua com o que já tinha. */
+  let ultimaConfig = 0, ultimoRegistro = 0, ultimoEstado = null;
+  async function manterConfig(aparelho, versao) {
+    const t = Date.now();
+    if (t - ultimaConfig > 60000) {
+      ultimaConfig = t;
+      try { const r = await aplicarConfig(aparelho); if (r && r.mudou.length) ultimoEstado = r; } catch (e) { /* fica como está */ }
+    }
+    if (t - ultimoRegistro > 600000) {
+      ultimoRegistro = t;
+      try { await registrarAparelho(aparelho, versao); } catch (e) { /* tenta na próxima */ }
+    }
+    return ultimoEstado;
+  }
+
+  /* Para a tela do administrador. */
+  const listarAparelhos = () => rest('/aparelhos?select=id,usuario_login,apelido,versao,ajustes,ultimo_acesso&order=ultimo_acesso.desc&limit=50');
+  async function salvarConfig(ajustes, quem, aparelho) {
+    const limpo = {};
+    for (const k of DO_BANCO) if (k in (ajustes || {})) limpo[k] = ajustes[k];
+    await inserir('configuracao', [{ aparelho: aparelho || '*', ajustes: limpo,
+      atualizada_em: agora(), atualizada_por: quem || '' }], 'aparelho');
+    return limpo;
+  }
+  const lerConfigGravada = () => rest('/configuracao?select=aparelho,ajustes,atualizada_em,atualizada_por');
+
   /* ==================================================================== */
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
@@ -469,5 +560,6 @@
   }
 
   window.Virada = { cuidaDe, acao, GRUPOS, ligados,
-    espelharIdeais, espelharSugestoes, espelharRecontagem };
+    espelharIdeais, espelharSugestoes, espelharRecontagem,
+    manterConfig, aplicarConfig, registrarAparelho, listarAparelhos, salvarConfig, lerConfigGravada, DO_BANCO };
 })();

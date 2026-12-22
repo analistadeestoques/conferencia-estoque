@@ -310,8 +310,10 @@
       c.addEventListener('change', () => gravarPonto(k));
       const caixa = el('div', 'ponto-cx');
       rot.append(el('span', '', nome), c);
-      caixa.append(rot);
-      return { k, rot: caixa, c };
+      /* O que já foi lançado neste lugar fica FORA da caixa: dentro dela parecia valor digitado que não saía. */
+      const ja = el('small', 'conta'); ja.hidden = true;
+      caixa.append(rot, ja);
+      return { k, rot: caixa, c, ja };
     }) : null;
     if (campos) {
       /* Três campos no lugar do "quantidade +"; o ícone de ações vai para o lado do nome. */
@@ -405,10 +407,13 @@
     /* Total dentro de cada campo. */
     function pintarPontos() {
       const p = pontosDe(s, it) || [[], [], []];
-      campos.forEach(({ k, c }) => {
-        const l = p[k];
-        c.placeholder = l.length ? C.fmt(somaDe(l)) : '';
-        c.setAttribute('aria-label', PONTOS[k] + ' — ' + it.nome + (l.length ? ' — total ' + C.fmt(somaDe(l)) : ''));
+      campos.forEach(({ k, c, ja }) => {
+        const l = p[k], total = l.length ? C.fmt(somaDe(l)) : '';
+        /* A caixa fica sempre em branco depois do Enter, para a próxima quantidade. */
+        c.placeholder = '';
+        ja.hidden = !l.length;
+        ja.textContent = l.length ? 'já lançado: ' + total : '';
+        c.setAttribute('aria-label', PONTOS[k] + ' — ' + it.nome + (l.length ? ' — já lançado ' + total : ''));
       });
     }
 
@@ -559,7 +564,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 156;
+  const VERSAO = 159;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1594,9 +1599,19 @@
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
     })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ })
-      .then(espelharCadastro).then(conferenciasCompletas).finally(() => { sincLista = null; });
+      .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco)
+      .finally(() => { sincLista = null; });
     return sincLista;
   }
+  /* A configuração deste aparelho vem do banco (virada.js): assim o
+     administrador liga e desliga as partes de qualquer celular sem precisar
+     mandar um link novo. O aparelho também se anuncia, para aparecer na
+     lista de Configurações. Nunca atrapalha: erro aqui é silêncio. */
+  async function configDoBanco() {
+    if (!window.Virada || !window.Virada.manterConfig || !SB.passe()) return;
+    try { await window.Virada.manterConfig(idAparelho(), rotuloVersao(VERSAO)); } catch (e) { /* fica como está */ }
+  }
+
   /* Mantém o cadastro e o saldo do banco em dia, no computador do
      administrador, depois que a lista chega. Em segundo plano e sem
      reclamar: o Google continua sendo a verdade. No máximo de hora em hora,
@@ -1801,8 +1816,43 @@
       : c.login ? 'Este aparelho entra pelo Supabase.' : 'Conectado, com a chavinha desligada: a entrada é pelo Google.';
     if (c.url && c.gravar) $('sbEstado').textContent += ' As contagens recebidas também são copiadas para o banco.';
     $('sbSair').hidden = !c.url; $('sbMsg').textContent = '';
+    /* Só o administrador manda nos outros aparelhos. */
+    $('sbTodos').hidden = !(souAdmin() && c.url && SB.passe());
+    if (!$('sbTodos').hidden) mostrarAparelhos();
     $('dSb').showModal();
   }
+  /* A lista de aparelhos que se anunciaram, com o que cada um está usando. */
+  async function mostrarAparelhos() {
+    const alvo = $('sbAparelhosLista');
+    alvo.textContent = 'Carregando…';
+    let lista = null;
+    try { lista = await window.Virada.listarAparelhos(); } catch (e) { lista = null; }
+    if (!lista) return (alvo.textContent = 'Não consegui ler a lista de aparelhos agora.');
+    if (!lista.length) return (alvo.textContent = 'Nenhum aparelho se anunciou ainda.');
+    const quando = t => {
+      const min = Math.round((Date.now() - Date.parse(t)) / 60000);
+      return min < 2 ? 'agora' : min < 60 ? min + ' min' : min < 2880 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' dias';
+    };
+    alvo.replaceChildren(...lista.map(a => {
+      const grupos = ((a.ajustes || {}).virada || []).length;
+      const l = document.createElement('div');
+      l.style.cssText = 'display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bd);font-size:13px';
+      l.append(Object.assign(document.createElement('span'), { textContent: (a.apelido || 'Aparelho') + ' · ' + (a.usuario_login || '—') }),
+        Object.assign(document.createElement('span'), { textContent: (a.versao || '?') + ' · ' + (grupos ? 'banco' : 'Google') + ' · ' + quando(a.ultimo_acesso) }));
+      return l;
+    }));
+  }
+  $('sbAplicarTodos').onclick = async () => {
+    const c = SB.cfg() || {};
+    const ajustes = {};
+    for (const k of window.Virada.DO_BANCO) ajustes[k] = k === 'virada' ? (c[k] || []) : !!c[k];
+    if (!confirm('As chavinhas deste computador passam a valer para TODOS os aparelhos que entram no banco. Confirmar?')) return;
+    $('sbTodosMsg').textContent = 'Salvando…';
+    try {
+      await window.Virada.salvarConfig(ajustes, estado.usuario || '', '*');
+      $('sbTodosMsg').textContent = 'Pronto. Os aparelhos pegam esta configuração em até um minuto, sem link novo.';
+    } catch (e) { $('sbTodosMsg').textContent = 'Não consegui salvar: ' + e.message; }
+  };
   $('sbForm').onsubmit = async e => {
     e.preventDefault();
     const msg = t => { $('sbMsg').textContent = t; };

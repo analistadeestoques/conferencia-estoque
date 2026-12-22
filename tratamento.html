@@ -38,7 +38,9 @@ dialog textarea{width:100%;min-height:64px;border:1px solid var(--bd);border-rad
 tr.transf td{background:#fff7e0}
 /* Relatório para print: colunas no lugar da rolagem. */
 #dRel{max-height:98vh;padding:16px 20px}#relDif{margin:10px 0;column-gap:24px}#relDif h4{margin:8px 0 2px;break-after:avoid;color:#172d4d;font-size:1.05em}#relNotas p{margin:0 0 4px;font-size:13px}
-.relL{display:flex;justify-content:space-between;gap:10px;padding:.32em 0;border-bottom:1px solid var(--bd);break-inside:avoid}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
+.relL{display:flex;justify-content:space-between;gap:10px;padding:.32em 0;border-bottom:1px solid var(--bd);break-inside:avoid}
+.relL .relX{border:0;background:none;min-height:0;padding:0 2px 0 8px;font-size:13px;line-height:1;color:#98a2b0;cursor:pointer}.relL .relX:hover{color:#b00020}
+#relNotas button{border:0;background:none;padding:0;min-height:0;font-size:13px;color:#172d4d;font-weight:600;text-decoration:underline;cursor:pointer}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
 .tip{position:relative;display:inline-block;cursor:help}
 .tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:#fff;color:var(--tx);border:1px solid #c9d1da;border-radius:10px;box-shadow:0 8px 24px #17202b29;padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
 .tip:hover .bal,.tip:focus .bal,.tip:focus-within .bal{display:block}.bal.velho{background:#fff7e0;border-color:#e0c060;color:#6b4a00}.bal p{margin:2px 0}

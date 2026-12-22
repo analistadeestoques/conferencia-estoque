@@ -8,18 +8,44 @@
   const valor = i => (i.tipo === 'falta' ? 'Falta ' : 'Sobra ') + C.sinal(i.dif);
   const quantos = (d, tipo) => d.secoes.reduce((n, s) => n + s.itens.filter(i => i.tipo === tipo).length, 0);
   const cheias = d => d.secoes.filter(s => s.itens.length);
-  let aberto = null;
+  let aberto = null, visto = null;
+
+  /* Sugestão nº 19: itens que não interessam no relatório (água de coco, por exemplo) ficam de fora
+     do print. A marca é por nome, vale para todos os relatórios e mora só neste computador —
+     nada vai para o Google. O rodapé sempre diz quais estão ocultos, para ninguém se enganar. */
+  const OCULTOS = 'conferencia-estoque-v1-rel-ocultos';
+  const lerOcultos = () => { try { return JSON.parse(localStorage.getItem(OCULTOS)) || []; } catch (e) { return []; } };
+  const gravarOcultos = l => { try { localStorage.setItem(OCULTOS, JSON.stringify(l)); } catch (e) { /* sem memória: segue */ } };
+  const oculto = nome => lerOcultos().some(x => C.norm(x) === C.norm(nome));
+  const ocultar = nome => { if (!oculto(nome)) gravarOcultos(lerOcultos().concat(nome)); };
+  /* Os nomes ocultos que apareceriam neste relatório, para o rodapé e para o botão de voltar atrás. */
+  const ocultadosAqui = d => [...new Set(d.secoes.flatMap(s => s.itens.filter(i => oculto(i.nome)).map(i => i.nome)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const semOcultos = d => Object.assign({}, d, { secoes: d.secoes.map(s => Object.assign({}, s, { itens: s.itens.filter(i => !oculto(i.nome)) })) });
 
   function abrir(d) {
     aberto = d;
+    d = visto = semOcultos(d);
     $('relTit').textContent = d.titulo; $('relInfo').textContent = d.sub;
     $('relResumo').replaceChildren(...[['Faltas', 'falta', 'f'], ['Sobras', 'sobra', 's']].map(([t, k, cls]) => { const e = el('span', '', t + ' '); e.append(el('strong', cls, String(quantos(d, k)))); return e; }));
     const nos = cheias(d).flatMap(s => [...(s.titulo ? [el('h4', '', s.titulo)] : []), ...s.itens.map(i => {
       const l = el('div', 'relL'), q = el('b', '', valor(i));
-      q.style.color = CORES[i.tipo]; l.append(el('span', '', i.nome), q); return l;
+      q.style.color = CORES[i.tipo];
+      const x = el('button', 'relX', '✕');
+      x.type = 'button'; x.title = 'Não mostrar este item no relatório';
+      x.setAttribute('aria-label', 'Ocultar ' + i.nome + ' do relatório');
+      x.onclick = () => { ocultar(i.nome); abrir(aberto); };
+      l.append(el('span', '', i.nome), q, x); return l;
     })]);
     $('relDif').replaceChildren(...(nos.length ? nos : [el('b', '', 'Nenhum item com falta ou sobra.')]));
-    $('relNotas').replaceChildren(...(d.notas || []).map(t => el('p', 'nota', t)));
+    const escondidos = ocultadosAqui(aberto);
+    const rodape = (d.notas || []).map(t => el('p', 'nota', t));
+    if (escondidos.length) {
+      const p = el('p', 'nota', 'Fora do relatório: ' + escondidos.join(', ') + '. ');
+      const b = el('button', 'liga', 'Mostrar todos');
+      b.type = 'button'; b.onclick = () => { gravarOcultos([]); abrir(aberto); };
+      p.append(b); rodape.push(p);
+    }
+    $('relNotas').replaceChildren(...rodape);
     $('relMsg').textContent = '';
     if (!$('dRel').open) $('dRel').showModal();
     caber();
@@ -80,7 +106,7 @@
     return cv;
   }
   $('relImg').onclick = () => {
-    const d = aberto;
+    const d = visto;
     desenhar(d).toBlob(b => {
       if (!b) return ($('relMsg').textContent = 'Não foi possível gerar a imagem.');
       const a = el('a'); a.href = URL.createObjectURL(b); a.download = d.arquivo + '.png';
