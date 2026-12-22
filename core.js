@@ -369,7 +369,11 @@
     const custo = l.findIndex(c => /^\s*-?\s*R\$/.test(c));
     const local = custo > 1 ? (l[custo + 1] || '').trim() : '';
     let i = coluna;
-    if (!(i > 0)) i = custo > 1 ? custo - 1 : l.length - 1;
+    /* Sem coluna indicada, a quantidade é a última célula PREENCHIDA: relatórios como o do
+       Sismotel terminam a linha com ";", e a célula vazia depois dele passava por "sem quantidade". */
+    let ultima = l.length - 1;
+    while (ultima > 0 && !String(l[ultima] || '').trim()) ultima--;
+    if (!(i > 0)) i = custo > 1 ? custo - 1 : ultima;
     return { q: l.length > 1 && i < l.length ? numSistema(l[i]) : null, local };
   }
 
