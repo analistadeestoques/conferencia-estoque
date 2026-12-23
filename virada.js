@@ -135,23 +135,36 @@
     if (!empresaId) throw new Error('A empresa desta conferência não está no banco.');
     const localId = m.locais[empresaId + '|' + C().chaveLocal(d.local || '')];
     if (!localId) throw new Error('O setor ' + d.local + ' não está no banco.');
-    const todas = await todasConf(), linhas = [], ids = [];
+    /* PRIMEIRO confere tudo, DEPOIS tira os números. Número tirado é número
+       gasto (`16-numeros.sql`): antes, escolher dois grupos sendo um já
+       aberto no dia queimava o número do primeiro e deixava buraco na
+       contagem — foi o que aconteceu com a #1012, em 23/12/2026.
+       A procura por repetida pergunta só pelo setor e pelo dia, em vez de
+       ler as 181 conferências inteiras. */
+    const escolhidos = [];
     for (const g of d.grupos || []) {
       const grupo = C().nomeArq(g), familiaId = m.familias[empresaId + '|' + grupo];
       if (!familiaId) throw new Error('O grupo ' + g + ' não está no banco.');
-      const repetida = todas.find(c => c.empresa === d.empresa && c.local === d.local &&
-        c.grupo === grupo && c.data === d.data && !c.concluida);
-      if (repetida) throw new Error('Já existe a conferência ' + Q().idTxt(repetida.id) + ' para este setor, grupo e dia.');
+      escolhidos.push({ grupo: grupo, familiaId: familiaId });
+    }
+    if (!escolhidos.length) throw new Error('Nenhum grupo escolhido.');
+    const abertasAqui = (await rest('/conferencias?select=numero,familia_id&empresa_id=eq.' + empresaId +
+      '&local_id=eq.' + localId + '&data=eq.' + d.data + '&situacao=eq.aberta&limit=200')) || [];
+    for (const x of escolhidos) {
+      const repetida = abertasAqui.find(c => String(c.familia_id) === String(x.familiaId));
+      if (repetida) throw new Error('Já existe a conferência ' + Q().idTxt(repetida.numero) + ' para este setor, grupo e dia.');
+    }
+    const linhas = [], ids = [];
+    for (const x of escolhidos) {
       const numero = Number(await numeroNovo('conferencia'));
       if (!numero) throw new Error('O banco não deu o número da conferência.');
-      const obj = { id: numero, empresa: d.empresa, local: d.local, grupo: grupo, data: d.data,
+      const obj = { id: numero, empresa: d.empresa, local: d.local, grupo: x.grupo, data: d.data,
         responsavel: d.responsavel || '', criadaPor: usuario(), criadaEm: agora() };
-      linhas.push({ numero: numero, empresa_id: empresaId, local_id: localId, familia_id: familiaId,
+      linhas.push({ numero: numero, empresa_id: empresaId, local_id: localId, familia_id: x.familiaId,
         data: d.data, responsavel: d.responsavel || '', situacao: 'aberta', criada_por: usuario(),
         extra: obj, espelhada_em: agora() });
       ids.push(numero);
     }
-    if (!linhas.length) throw new Error('Nenhum grupo escolhido.');
     await inserir('conferencias', linhas);
     /* NÃO congela o saldo aqui, de propósito. O Google só congela quando a
        conferência é concluída, ou na primeira troca de saldo de um dia
@@ -248,7 +261,12 @@
      `soDia`, também os 7 dias seguintes, onde pode estar a recontagem
      (mesma regra do Correcoes.gs). */
   async function contagens(d, google) {
-    await ponte(d, google);
+    /* A ponte NÃO segura mais a resposta (23/12/2026). Ela roda por trás: o
+       que um celular ainda tiver mandado ao Google chega ao banco e aparece
+       na atualização seguinte, 20 segundos depois. Antes, cada busca da tela
+       esperava até 30 segundos pelo Google mesmo não havendo nada lá — era
+       parte da demora de que o usuário reclamou. */
+    try { Promise.resolve(ponte(d, google)).catch(() => {}); } catch (e) { /* nunca atrapalha */ }
     const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
     if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
     const ate = d.soDia ? d.data : dia(d.data, 7);

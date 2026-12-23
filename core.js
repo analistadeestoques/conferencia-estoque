@@ -979,8 +979,16 @@
   }
 
   /* O que o administrador libera para cada usuário (contar e enviar saldo são de todos; o administrador tem tudo). */
-  const PERMISSOES = [['importar', 'Importar saldo'], ['conferir', 'Conferir contagens'],
-    ['recontagem', 'Pedir recontagem'], ['tratamento', 'Tratamento'], ['inventario', 'Nova conferência e zerar saldos'], ['restaurar', 'Restaurar backup']];
+  /* [chave, nome, o que libera]. "inventario" nunca controlou criar conferência — isso é de
+     "conferir" —, só o bloco Zerar das Configurações; o nome antigo mentia e obrigava a dar o
+     poder de apagar para quem só precisava criar conferência. Nome corrigido em 23/12/2026. */
+  const PERMISSOES = [
+    ['importar', 'Importar saldo', 'Colar o saldo do sistema no app'],
+    ['conferir', 'Conferir contagens', 'Abrir a Conferência e criar conferência nova'],
+    ['recontagem', 'Pedir recontagem', 'Mandar o item de volta para o celular'],
+    ['tratamento', 'Tratamento', 'Ajustar diferenças e concluir'],
+    ['inventario', 'Zerar saldos e grupos', 'Apaga contagens e saldo — cuidado'],
+    ['restaurar', 'Restaurar backup', 'Substitui os dados do computador']];
   /* Quem ainda não teve as marcas definidas continua com isto. */
   const PADRAO = ['importar', 'conferir', 'recontagem'];
   function permitido(estado, usuario, p) {

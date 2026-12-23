@@ -13,6 +13,15 @@
   /* ---------- dados do Google ---------- */
   const dados = { conferencias: null, contagens: {}, saldos: {}, erro: '', quando: 0, quem: '' };
   let buscando = null;
+  /* A VIRADA (22/12/2026): o que o banco já faz não se pergunta mais ao
+     Google. A planilha dele parou naquele dia, então a resposta dela é
+     "não tem nada" — e essa resposta vazia apagava a tela. */
+  const noBanco = acao => { try { return !!(window.Virada && window.Virada.cuidaDe(acao)); } catch (e) { return false; } };
+  /* Quem mexe na lista avisa aqui. Uma busca que começou ANTES da mexida não
+     pode sobrescrever o resultado dela (a tela Conferência já faz assim, com
+     o contador `vez`): era o que fazia a conferência recém-criada sumir. */
+  let mexida = 0;
+  const guardarLista = l => { dados.conferencias = l; mexida++; };
   const recusa = e => /desconhecido/i.test(e.message) ? 'O script do Google ainda não está atualizado.' : e.message;
   const lerContagens = r => r.arquivos.map(t => { try { return JSON.parse(t); } catch (x) { return null; } }).filter(Boolean);
   /* Hoje vale por 20 s; dia que já passou, 5 min (ainda pode chegar contagem atrasada de aparelho sem internet). */
@@ -39,14 +48,26 @@
      do dia NASCE lá — o relógio das 6h roda dentro do Postgres. Por isso o
      banco vem primeiro e o Google só entra quando o banco não responde:
      `doGoogle` é a resposta que já veio junto no pedido da memória, e ela não
-     tem as conferências de hoje. */
+     tem as conferências de hoje.
+     23/12/2026: sendo o banco o ORIGINAL, o Google deixa de ser plano B.
+     Cair para a planilha parada é pior do que não ler: a tela ficava calma e
+     errada, mostrando conferências que não existem mais e escondendo as de
+     hoje. Agora, em vez disso, a busca falha, a tela diz por quê e MANTÉM o
+     que já estava nela. */
   async function listaConferencias(auth, doGoogle) {
+    const original = noBanco('criarConferencia');
     if (window.Banco) {
-      try { const r = await window.Banco.lerConferencias(); if (r) return { conferencias: r, doBanco: true }; } catch (e) { /* vale o Google */ }
+      try { const r = await window.Banco.lerConferencias(); if (r) return { conferencias: r, doBanco: true }; }
+      catch (e) { if (original) throw e; /* senão, vale o Google */ }
     }
+    if (original) throw new Error('Não consegui ler as conferências do banco agora. A tela continua mostrando o que já tinha; toque em atualizar (↻) daqui a pouco.');
     return doGoogle || A.chamar('conferencias', { auth });
   }
-  const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  /* A cópia só existe enquanto o Google é o dono. Depois da virada o banco é
+     o original: escrever a lista de volta nele seria a cópia por cima do
+     original — e basta uma conferência não encaixar para `espelharConferencias`
+     apagar a marca de TODAS e a tela ficar vazia. */
+  const copiarConf = l => { try { if (window.Banco && l && !noBanco('criarConferencia')) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarReq = l => { try { if (window.Banco && l) window.Banco.espelharRequisicoes(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
@@ -64,27 +85,61 @@
     for (const [k, x] of Object.entries(v.contagens)) dados.contagens[k] = { quando: x.quando, l: x.l, velha: true };
   }
   const contagensGuardadas = conf => Q.dias(conf.data, A.hoje()).flatMap(d => (dados.contagens[conf.empresa + '|' + d] || { l: [] }).l);
+  /* O saldo congelado de cada conferência. Quem grava agora é o banco
+     (virada.js, `guardarSaldo` e `congelar`), então é lá que se pergunta
+     primeiro — como a tela Conferência já fazia. O Google continua valendo
+     para as conferências abertas ANTES da virada, cujo saldo foi congelado
+     lá e nunca veio para cá. */
+  async function saldosGuardados(empresa, datas, auth) {
+    const junta = {}, faltam = [];
+    for (const d of datas) {
+      let r = null;
+      if (window.Banco) { try { r = await window.Banco.lerGuardados(empresa, d); } catch (e) { r = null; } }
+      if (r) Object.assign(junta, r); else faltam.push(d);
+    }
+    if (faltam.length) {
+      try { Object.assign(junta, (await A.chamar('saldosGuardados', { auth, empresa, datas: faltam })).saldos || {}); }
+      catch (e) { /* script antigo ou sem resposta: vale o que veio do banco */ }
+    }
+    return Object.keys(junta).length ? junta : dados.saldos;
+  }
   function carregar(forcar) {
     if (buscando || !A.servidor() || !A.identificado()) return buscando;
     const quem = A.usuario() + '|' + nomeArq();
     if (!forcar && dados.quem === quem && Date.now() - dados.quando < 20000) return null;
     if (dados.quem !== quem) lembrar();
     dados.quem = quem; dados.quando = Date.now();
+    const v = mexida;
     buscando = (async () => {
       try {
         const empresa = nomeArq(), auth = A.auth(), paraContar = c => c.empresa === empresa && c.enviada && !c.concluida;
-        /* Um pedido só traz o que o Google já tem pronto, pelas conferências vistas por último. */
         const dias = [...new Set((dados.conferencias || []).filter(paraContar).flatMap(c => Q.dias(c.data, A.hoje())))]
           .filter(d => vencida(empresa + '|' + d, d, forcar));
-        const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d, soDia: true }))]);
-        dias.forEach((d, i) => { if (prontos[i + 1]) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(prontos[i + 1]) }; });
-        const r = await listaConferencias(auth, prontos[0]);
+        /* O pedido "memória" junta várias perguntas numa viagem só — e essa
+           viagem é AO GOOGLE (`memoria` não está nos grupos da virada). Então
+           só entram nele as perguntas que ainda são do Google. Isto é o que
+           estava quebrado: desde a virada nenhuma contagem vai para o Drive,
+           o Google respondia "nenhuma contagem hoje", a tela guardava essa
+           lista vazia por 20 segundos e NUNCA chegava a perguntar ao banco —
+           a conferência contada ficava em "No celular" para sempre. */
+        const temConf = !noBanco('criarConferencia'), temCont = !noBanco('contagens');
+        const pedidos = [];
+        if (temConf) pedidos.push({ acao: 'conferencias', auth });
+        if (temCont) for (const d of dias) pedidos.push({ acao: 'contagens', auth, empresa, data: d, soDia: true });
+        const prontos = pedidos.length ? await Q.daMemoria(A.chamar, pedidos) : [];
+        if (temCont) dias.forEach((d, i) => {
+          const p = prontos[i + (temConf ? 1 : 0)];
+          if (p) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(p) };
+        });
+        const r = await listaConferencias(auth, temConf ? prontos[0] : null);
+        if (v !== mexida) return;   /* criaram, enviaram ou excluíram enquanto isto vinha */
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
-        /* Conferência de outro dia: vale o saldo guardado dela. Script antigo não conhece: segue com o atual. */
+        /* Conferência de outro dia: vale o saldo guardado dela. */
         const velhos = [...new Set(r.conferencias.filter(paraContar).map(c => c.data).filter(d => d < A.hoje()))];
-        if (velhos.length) dados.saldos = await A.chamar('saldosGuardados', { auth, empresa, datas: velhos }).then(x => x.saldos || {}, () => dados.saldos);
+        if (velhos.length) dados.saldos = await saldosGuardados(empresa, velhos, auth);
+        if (v !== mexida) return;
         dados.antigo = false;
         const v = Q.lerVisto(A.usuario());
         v.conferencias = r.conferencias; Object.assign(v.contagens, dados.contagens);
@@ -167,8 +222,8 @@
       const quando = A.hoje() + ' ' + new Date().toTimeString().slice(0, 5);
       ok.disabled = true; msgEl.textContent = 'Encerrando…';
       try {
-        dados.conferencias = (await A.chamar('concluirConferencia', { auth: A.auth(), id: c.id, diferencas: 0, encerrada: true, motivo, observacao,
-          resultado: { data: c.data, itens: [], encerramento: { motivo, observacao, por: A.usuario(), quando } } })).conferencias;
+        guardarLista((await A.chamar('concluirConferencia', { auth: A.auth(), id: c.id, diferencas: 0, encerrada: true, motivo, observacao,
+          resultado: { data: c.data, itens: [], encerramento: { motivo, observacao, por: A.usuario(), quando } } })).conferencias);
         copiarConf(dados.conferencias);
         avisoInicio = 'Conferência ' + Q.idTxt(c.id) + ' encerrada. Motivo: ' + motivo + '.';
         fechar(); P.pintar();
@@ -207,7 +262,7 @@
       await A.sincronizar();
       if (A.podeEnviar() && A.infoLista().origem !== false) saldoFoi = (await A.enviarLista(A.infoLista().origem === true)).assumida || saldoFoi;
       if (!saldoFoi) saldoFoi = await mandar();
-      if (novas.length) dados.conferencias = (await A.chamar('enviarConferencias', { auth: A.auth(), ids: novas.map(c => c.id) })).conferencias;
+      if (novas.length) guardarLista((await A.chamar('enviarConferencias', { auth: A.auth(), ids: novas.map(c => c.id) })).conferencias);
       avisoInicio = (novas.length ? novas.length + (novas.length === 1 ? ' conferência enviada.' : ' conferências enviadas.') : '') +
         (erroSaldo ? ' O saldo NÃO foi: ' + erroSaldo : saldoFoi ? ' Saldo enviado.' : ' O saldo deste computador não mudou os aparelhos.');
     } catch (e) { avisoInicio = 'Não foi possível enviar. ' + recusa(e); }
@@ -259,7 +314,7 @@
       if (bAptos) acoes.append(bAptos);
     }
     carregar();
-    if (dados.erro) raiz.append(el('p', 'nota', dados.erro));
+    if (dados.erro) { const p = el('p', 'nota', dados.erro); p.setAttribute('role', 'alert'); raiz.append(p); }
     else if (dados.antigo) raiz.append(el('p', 'nota', 'Mostrando o último resultado. Atualizando…'));
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
     const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
@@ -317,7 +372,7 @@
   }
   async function excluir(c) {
     if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
-    try { dados.conferencias = (await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias; copiarConf(dados.conferencias); }
+    try { guardarLista((await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias); copiarConf(dados.conferencias); }
     catch (e) { avisoInicio = recusa(e); }
     P.pintar();
   }
@@ -350,7 +405,15 @@
   function nova() {
     opcoes('nEmp', A.empresas().map(x => [x.id, x.nome]), A.emp().id);
     locaisDaNova(A.loc());
-    opcoes('nResp', [['', 'Quem contar'], ...(A.estado().usuarios || []).map(n => [n, n])], '');
+    /* Pedido do usuário: quem não é o administrador cria a conferência no próprio nome, sem
+       escolher outra pessoa. O administrador continua com a lista inteira e o "Quem contar".
+       Sem administrador definido no aparelho, ninguém fica preso: vale a lista inteira. */
+    const souEu = !!A.estado().admin && !A.souAdmin() && A.usuario();
+    if (souEu) opcoes('nResp', [[souEu, souEu]], souEu);
+    else opcoes('nResp', [['', 'Quem contar'], ...(A.estado().usuarios || []).map(n => [n, n])], '');
+    $('nResp').disabled = !!souEu;
+    $('nRespOpc').hidden = !!souEu;
+    $('nRespEu').hidden = !souEu;
     $('nData').value = dia || A.hoje(); $('nMsg').textContent = ''; $('nOk').disabled = false;
     $('dNova').showModal();
   }
@@ -364,7 +427,7 @@
     $('nOk').disabled = true; $('nMsg').textContent = 'Criando…';
     try {
       const r = await A.chamar('criarConferencia', { auth: A.auth(), empresa: C.nomeArq(e.nome), local, grupos, data: $('nData').value, responsavel: $('nResp').value });
-      dados.conferencias = r.conferencias; copiarConf(r.conferencias); dia = $('nData').value; avisoInicio = '';
+      guardarLista(r.conferencias); copiarConf(r.conferencias); dia = $('nData').value; avisoInicio = '';
       $('dNova').close();
       if (e.id !== A.emp().id) A.irPara(e.id, local);
       P.pintar();

@@ -595,6 +595,11 @@
       const x = porId.get(Number(a.id));
       if (!x || !!x.concluida !== !!a.concluida) return null;
     }
+    /* Lista VAZIA é dúvida, não resposta (23/12/2026). `espelharConferencias`
+       apaga `espelhada_em` de todas as linhas quando uma só não encaixa, e aí
+       esta consulta devolveria zero — a tela mostraria "nenhuma conferência
+       nesta data" com o banco cheio. Nada a devolver = devolve nada. */
+    if (!r.length) return null;
     ultimaConf = { de: 'banco', ms: Date.now() - comecou, conferencias: r.length };
     return r;
   }

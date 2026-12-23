@@ -74,13 +74,20 @@
      "Ler as conferências do banco". Em qualquer dúvida o banco.js devolve
      nada e a tela pede ao Google, como sempre. Gravar (criar, concluir,
      excluir) continua indo so ao Google, que é quem dá o número. */
+  /* 23/12/2026: sendo o banco o original, o Google deixa de ser plano B —
+     a planilha dele parou em 22/12, e cair para ela faz a conferência de
+     hoje sumir da lista e dá "não está no banco" ao concluir. */
+  const noBanco = acao => { try { return !!(window.Virada && window.Virada.cuidaDe(acao)); } catch (e) { return false; } };
   async function listaConferencias(prazo) {
+    const original = noBanco('criarConferencia');
     if (window.Banco) {
-      try { const r = await window.Banco.lerConferencias(); if (r) return r; } catch (e) { /* vale o Google */ }
+      try { const r = await window.Banco.lerConferencias(); if (r) return r; } catch (e) { if (original) throw e; /* senão, vale o Google */ }
     }
+    if (original) throw new Error('Não consegui ler as conferências do banco agora.');
     return (await chamar('conferencias', {}, prazo)).conferencias;
   }
-  const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  /* Depois da virada o banco é o original: não se escreve a cópia por cima dele. */
+  const copiarConf = l => { try { if (window.Banco && l && !noBanco('criarConferencia')) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   /* Etapa 9: as marcacoes e os resultados guardados tambem podem vir do
      banco. Gravar continua sendo no Google -- e a planilha de faltas
      tambem, que esta etapa nao toca. */
@@ -1233,10 +1240,19 @@
       }
     }
     try {
-      /* Um pedido só traz o que o Google já tem pronto; o resto é buscado como antes. */
+      /* Um pedido só traz o que o Google já tem pronto; o resto é buscado como antes.
+         O pedido junto é AO GOOGLE (`memoria` não está nos grupos da virada),
+         então só entra nele o que ainda é do Google. Era aqui o defeito de
+         23/12: a planilha respondia "nenhuma contagem" para o dia de hoje e a
+         tela acreditava, dizendo que a contagem não tinha chegado — quando ela
+         estava no banco o tempo todo. */
       const pedidos = [...dias.map(d => Object.assign({ acao: 'contagens', auth, empresa: emp, data: d }, conf ? { soDia: true } : {})),
         { acao: 'lista', auth, versao: ler(KEY + '-lista', {}).versao || '' }, { acao: 'marcacoes', auth, empresa: emp, data }];
-      const prontos = await Q.daMemoria((acao, d) => chamar(acao, d, 10000), pedidos);
+      const aoGoogle = pedidos.map(p => !noBanco(p.acao));
+      const vindos = aoGoogle.some(Boolean)
+        ? await Q.daMemoria((acao, d) => chamar(acao, d, 10000), pedidos.filter((p, i) => aoGoogle[i])) : [];
+      let n = 0;
+      const prontos = aoGoogle.map(vale => vale ? vindos[n++] : null);
       if (v !== vez) return;
       const consultar = (i, pedir2) => prontos[i] ? Promise.resolve(prontos[i]) : pedir2();
       /* As consultas saem juntas: cada ida ao Google demora, e em fila os tempos se somavam. */
