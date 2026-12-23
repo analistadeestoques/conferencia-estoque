@@ -46,7 +46,8 @@
     conferencias: ['criarConferencia', 'concluirConferencia', 'excluirConferencia',
       'enviarConferencias', 'atualizarSaldoConferencia'],
     dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
-    agenda: ['salvarAgendamento', 'excluirAgendamento']
+    agenda: ['salvarAgendamento', 'excluirAgendamento'],
+    tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao']
   };
   const grupoDa = acao => Object.keys(GRUPOS).find(g => GRUPOS[g].indexOf(acao) >= 0) || '';
   const ligados = () => { const c = SB().cfg(); return (c && Array.isArray(c.virada) && c.virada) || []; };
@@ -409,6 +410,31 @@
   }
 
   /* ====================================================================
+     AS MARCAÇÕES DA TELA DE CONFERÊNCIA
+     ==================================================================== */
+  /* Empresa que o banco não conhece é erro, nunca mapa vazio: mapa vazio
+     apagaria da tela as marcações do dia. */
+  async function marcacoes(d) {
+    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+    if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
+    const linhas = await rest('/marcacoes?select=chave,conteudo&empresa_id=eq.' + empresaId +
+      '&data=eq.' + d.data + '&limit=5000');
+    const marcas = {};
+    for (const l of linhas || []) marcas[l.chave] = l.conteudo;
+    return { ok: true, marcas: marcas };
+  }
+  /* Devolve o mapa relido do banco, nunca montado na memória: assim aparece
+     também o que foi marcado em outro computador. */
+  async function marcar(d) {
+    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+    if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
+    await inserir('marcacoes', [{ empresa_id: empresaId, data: d.data, chave: d.item,
+      conteudo: Object.assign({}, d.campos, { ajPor: usuario(), ajQuando: d.quando || agora() }),
+      gravado_em: agora() }], 'empresa_id,data,chave');
+    return marcacoes(d);
+  }
+
+  /* ====================================================================
      AS REGRAS DE AGENDAMENTO
      ==================================================================== */
   async function salvarAgendamento(d) {
@@ -595,7 +621,8 @@
   /* ==================================================================== */
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
-    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista };
+    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista,
+    marcacoes, marcar };
 
   /* `google` é a função que faria o pedido ao Google. Só a ponte das
      contagens a usa; as outras ações não falam mais com ele. */
