@@ -414,11 +414,15 @@
      ==================================================================== */
   /* Empresa que o banco não conhece é erro, nunca mapa vazio: mapa vazio
      apagaria da tela as marcações do dia. */
-  async function marcacoes(d) {
-    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
+  const empresaDasMarcas = async d => {
+    const empresaId = (await BA().carregar()).empresas[d.empresa];
     if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
-    const linhas = await rest('/marcacoes?select=chave,conteudo&empresa_id=eq.' + empresaId +
-      '&data=eq.' + d.data + '&limit=5000');
+    return empresaId;
+  };
+  const lerMarcas = (empresaId, data, filtro) => rest('/marcacoes?select=chave,conteudo&empresa_id=eq.' +
+    empresaId + '&data=eq.' + data + filtro);
+  async function marcacoes(d) {
+    const linhas = await lerMarcas(await empresaDasMarcas(d), d.data, '&limit=5000');
     const marcas = {};
     for (const l of linhas || []) marcas[l.chave] = l.conteudo;
     return { ok: true, marcas: marcas };
@@ -428,18 +432,23 @@
      num grupo não pode apagar nem recarimbar os outros. */
   const CARIMBOS = { obs: ['obsPor'], corrigido: ['corPor', 'corQuando'], resolvido: ['resQuando'],
     motivos: ['motPor', 'motQuando'], ajustado: ['ajPor', 'ajQuando'] };
-  /* Lê o item no banco, junta o que mudou e grava. Devolve o mapa do dia
+  /* Lê o item no banco (só ele: a tela marca item por item), junta o que
+     mudou e grava. Devolve o mapa do dia
      relido, nunca montado na memória: assim aparece também o que foi marcado
      em outro computador. */
   async function marcar(d) {
-    const antes = (await marcacoes(d)).marcas[d.item];    /* empresa desconhecida para aqui */
-    const empresaId = (await BA().carregar()).empresas[d.empresa];
+    const empresaId = await empresaDasMarcas(d);
+    /* a chave tem `&` e `|`: sem codificar, o endereço quebra */
+    const linha = await lerMarcas(empresaId, d.data, '&chave=eq.' + encodeURIComponent(d.item));
+    const antes = linha && linha[0] && linha[0].conteudo;
     const campos = d.campos || {}, conteudo = Object.assign({}, antes, campos);
     const quando = d.quando || agora();
     for (const campo of Object.keys(CARIMBOS)) {
       if (!(campo in campos)) continue;
       for (const k of CARIMBOS[campo]) conteudo[k] = /Por$/.test(k) ? usuario() : quando;
     }
+    /* O motivo de uma correção anterior não pode ficar ao lado da nova. */
+    if ('corrigido' in campos) delete conteudo.corMotivo;
     /* `corrigido: null` é "voltar à contagem original": some a correção toda. */
     if (campos.corrigido === null) for (const k of ['corrigido'].concat(CARIMBOS.corrigido)) delete conteudo[k];
     await inserir('marcacoes', [{ empresa_id: empresaId, data: d.data, chave: d.item,
