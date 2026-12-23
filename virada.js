@@ -442,6 +442,7 @@
     const linha = await lerMarcas(empresaId, d.data, '&chave=eq.' + encodeURIComponent(d.item));
     const antes = linha && linha[0] && linha[0].conteudo;
     const campos = d.campos || {}, conteudo = Object.assign({}, antes, campos);
+    /* Atenção: `agora()` daqui é ISO, e o vale() do comparar.js compara o formato da tela (dia e hora). Hoje quem chama sempre manda `quando`. */
     const quando = d.quando || agora();
     for (const campo of Object.keys(CARIMBOS)) {
       if (!(campo in campos)) continue;
