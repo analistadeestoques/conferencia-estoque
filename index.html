@@ -413,9 +413,13 @@ button.passo{width:48px;min-height:44px;font-size:22px}
 #oMsg,#rMsg{font-weight:600;color:#a34700}
 #lado{display:none}
 /* Computador (tela larga com mouse): menu ao lado no lugar do botão Menu. */
+/* 64px embaixo: o navegador desenha a faixa com o endereco da pagina no canto de baixo
+   esquerdo da janela, por cima do que estiver ali. Como o pe do menu (nome, Sair e
+   versao) mora nesse canto, a linha da versao sumia e voltava e o pe parecia piscar.
+   Nenhuma pagina apaga essa faixa: o jeito e nao deixar conteudo embaixo dela. */
 @media (pointer:fine){
 body{padding-left:200px}
-#lado{display:flex;flex-direction:column;gap:4px;position:fixed;left:0;top:0;bottom:0;width:200px;z-index:6;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;overflow-y:auto}
+#lado{display:flex;flex-direction:column;gap:4px;position:fixed;left:0;top:0;bottom:0;width:200px;z-index:6;background:#fff;border-right:1px solid var(--bd);padding:20px 12px 64px;overflow-y:auto}
 #lado b{padding:0 12px 16px;font-size:15px}
 #lado button{border:0;border-radius:8px;text-align:left;font-weight:400;padding:12px}
 #lado button.grupo{margin-top:18px}
@@ -642,7 +646,7 @@ body[data-contando] #lista .it .menuit{top:calc(50% + 24px);right:10px;max-width
 body[data-contando] #lista .it{margin:0;border-radius:0;border-width:0 1px 1px 6px}body[data-contando] #lista .it:first-child{border-top-width:1px;border-radius:12px 12px 0 0}body[data-contando] #lista .it:last-child{border-radius:0 0 12px 12px}
 /* Janela estreita no computador: menu mais fino e nada cortado. */
 @media (max-width:999px) and (pointer:fine){
-body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
+body{padding-left:160px}#lado{width:160px;padding:16px 8px 64px}footer{left:160px}
 #pc{padding:16px 14px 90px}#pc .caixa{overflow-x:auto}#pc .faixa{flex-wrap:wrap}
 #pc .colunas{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
 #pc .passos{flex-wrap:wrap;gap:0 16px}#pc .linhaCad{flex-wrap:wrap}
