@@ -10,7 +10,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
 a{color:#172d4d;text-decoration:none}
-#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px 64px;display:flex;flex-direction:column;gap:4px}
 #lado b{padding:0 12px 16px}#lado button[data-para]{width:100%;border:0;background:none;padding:12px;border-radius:8px;text-align:left;font-weight:400;color:var(--tx)}#lado button.grupo{margin:18px 0 14px}#lado button[aria-current]{background:#efe6d4;font-weight:600}
 #quem{padding:12px 12px 0;color:var(--mut);font-size:15px;font-weight:700}
 main{flex:999 1 640px;min-width:0;padding:24px 32px}
@@ -72,6 +72,10 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 .comHist #msg,.comHist #corpo,.comHist #encerrarSem{display:none!important}
 #hist .soCel{display:none}
 @media(max-width:760px){#hist th:nth-child(2),#hist td:nth-child(2){display:none}#hist .soCel{display:block}#hist .mini{padding:2px 8px}#hist th,#hist td{padding:8px 4px}#hist table{font-size:13px}#hist .pil{padding:3px 6px;font-size:12px}}
+/* 64px embaixo: o navegador desenha a faixa com o endereco da pagina no canto de baixo
+   esquerdo da janela, por cima do que estiver ali. Como o pe do menu (nome, Sair e
+   versao) mora nesse canto, a linha da versao sumia e voltava e o pe parecia piscar.
+   Nenhuma pagina apaga essa faixa: o jeito e nao deixar conteudo embaixo dela. */
 /* Barra lateral igual à das outras telas. */
 #lado{background:linear-gradient(180deg,#172d4d,#0a1424);border:0;color:#fff}
 #lado button[data-para]{color:#fff}#lado button[aria-current]{background:#b58a45;color:#10203a}
@@ -92,7 +96,7 @@ main{padding:24px 32px}
 }
 /* Janela estreita no computador: menu mais fino (o mesmo limite de 999px do Início). */
 @media (max-width:999px) and (pointer:fine){
-body{padding-left:160px}#lado{width:160px;padding:16px 8px}
+body{padding-left:160px}#lado{width:160px;padding:16px 8px 64px}
 }
 /* Janela estreita no computador: filtros quebram linha e a tabela encolhe. */
 @media (max-width:1099px) and (pointer:fine){
