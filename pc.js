@@ -250,7 +250,13 @@
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
     const comAptos = ehMotel(e) && A.podeVerResultado() && !A.soRecebe();
     /* Computador que só recebe a lista: cadastro feito aqui se perderia na próxima lista recebida. */
-    const avisoRecebe = A.soRecebe() && A.souAdmin() ? [el('p', 'avisoCad', 'Neste computador os cadastros são só para consulta. Empresas, setores, grupos e itens se alteram no computador que envia a lista. Para usar este no lugar dele: Configurações › Enviar lista de itens.')] : [];
+    /* Dois casos diferentes: a lista é de outro computador (aqui só se consulta) ou ninguém está
+       marcado como dono dela (dá para editar, mas é preciso enviar para os outros receberem). */
+    const avisoRecebe = A.souAdmin() && A.soRecebe()
+      ? [el('p', 'avisoCad', 'Neste computador os cadastros são só para consulta. Empresas, setores, grupos e itens se alteram no computador que envia a lista. Para usar este no lugar dele: Configurações › Enviar lista de itens.')]
+      : A.souAdmin() && A.semDonoDaLista()
+        ? [el('p', 'avisoCad', 'Nenhum computador está marcado como o que envia a lista de itens. Você pode editar aqui, mas o que mudar só chega aos celulares e aos outros computadores depois de Configurações › Enviar lista de itens.')]
+        : [];
     if (passoCad === 4 && !comAptos) passoCad = 3;
     /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
     const comReq = A.identificado() && A.pode('conferir');

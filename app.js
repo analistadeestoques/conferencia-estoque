@@ -564,7 +564,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 163;
+  const VERSAO = 164;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1057,8 +1057,12 @@
   /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
   const soConfere = () => !!servidor() && infoLista().origem === false && matchMedia('(pointer: coarse)').matches;
 
-  /* A lista vem de outro computador: empresas, setores, grupos e itens mudados aqui se perderiam. */
-  const soRecebe = () => !!servidor() && infoLista().origem === false;
+  /* A lista vem de outro computador: empresas, setores, grupos e itens mudados aqui se perderiam.
+     Quando NINGUÉM está marcado como dono da lista (semDono), não há lista de outra máquina para
+     apagar nada, e travar o administrador só atrapalha: ele edita e depois envia. Achado em
+     23/12/2026, com a lista já morando no banco e a coluna do dono vazia. */
+  const semDonoDaLista = () => !!infoLista().semDono;
+  const soRecebe = () => !!servidor() && infoLista().origem === false && !(semDonoDaLista() && podeEnviar());
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
@@ -1529,7 +1533,7 @@
   async function liberarApartamentos(nomeArq, liberar) {
     const m = estado.motel && estado.motel[nomeArq];
     if (!m) throw new Error('Esta empresa não tem apartamentos cadastrados (Cadastros › Apartamentos).');
-    if (!podeEnviar() || infoLista().origem === false) throw new Error('Só o computador que envia a lista de itens pode liberar os apartamentos.');
+    if (!podeEnviar() || soRecebe()) throw new Error('Só o computador que envia a lista de itens pode liberar os apartamentos.');
     const antes = m.liberado || '';
     m.liberado = liberar ? hoje() : '';
     salvar();
@@ -1540,7 +1544,7 @@
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
     const r = await chamar('salvarLista', { auth: auth_(), aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
     if (r.assumida) localStorage.removeItem(KSALDO);
-    gravarInfo(r.assumida ? { origem: true, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
+    gravarInfo(r.assumida ? { origem: true, semDono: false, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
     avisos();
     return r;
   }
@@ -1567,7 +1571,7 @@
       }
       if (!r.versao) return;
       if (r.origem === idAparelho()) {
-        gravarInfo({ quando: r.quando || '', origem: true, recontagens: r.recontagens || {} });
+        gravarInfo({ quando: r.quando || '', origem: true, semDono: false, recontagens: r.recontagens || {} });
         avisos();
         /* Saldo que outra pessoa enviou entra aqui também, antes de o computador reenviar a lista. */
         if (r.saldo && r.saldo.itens.length && !digitando()) {
@@ -1582,7 +1586,8 @@
         } else await copiarLista(r.versao || '');
         return;
       }
-      gravarInfo({ origem: false });
+      /* Servidor sem dono nenhum ('' ou ausente) é diferente de "o dono é outro aparelho". */
+      gravarInfo({ origem: false, semDono: !r.origem });
       /* Número digitado e ainda não gravado: tenta depois. O horário do saldo só muda quando ele é aplicado. */
       if (digitando()) return;
       gravarInfo({ quando: r.quando || '' });
@@ -1907,7 +1912,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe,
+    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, semDonoDaLista,
     saldoInfo: () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } },
     empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
 
