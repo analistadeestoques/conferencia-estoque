@@ -752,8 +752,10 @@
 
   /* ---------- marcacoes e resultados (Etapa 9) ----------
      As duas ultimas coisas que a tela de Tratamento pedia so ao Google.
-     Guardadas como vem; gravar continua sendo no Google, e a planilha de
-     faltas tambem. */
+     Guardadas como vem. Desde 23/12/2026 (Etapa 9), com a chavinha
+     `tratamento` ligada, gravar e no banco (virada.js); desligada, continua
+     no Google e isto aqui e so a copia. A planilha de faltas continua sendo
+     do Google. */
   async function espelharMarcacoes(empresaChave, data, marcas) {
     const r = { gravadas: 0, erros: [] };
     const c = SB.cfg();
