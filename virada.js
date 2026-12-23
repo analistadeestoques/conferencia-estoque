@@ -423,14 +423,27 @@
     for (const l of linhas || []) marcas[l.chave] = l.conteudo;
     return { ok: true, marcas: marcas };
   }
-  /* Devolve o mapa relido do banco, nunca montado na memória: assim aparece
-     também o que foi marcado em outro computador. */
+  /* A tela manda só o campo que mudou, e cada grupo tem o seu carimbo: é
+     por ele que o comparar.js (aplicarMarcas) decide se a marca vale. Mexer
+     num grupo não pode apagar nem recarimbar os outros. */
+  const CARIMBOS = { obs: ['obsPor'], corrigido: ['corPor', 'corQuando'], resolvido: ['resQuando'],
+    motivos: ['motPor', 'motQuando'], ajustado: ['ajPor', 'ajQuando'] };
+  /* Lê o item no banco, junta o que mudou e grava. Devolve o mapa do dia
+     relido, nunca montado na memória: assim aparece também o que foi marcado
+     em outro computador. */
   async function marcar(d) {
-    const m = await BA().carregar(), empresaId = m.empresas[d.empresa];
-    if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
+    const antes = (await marcacoes(d)).marcas[d.item];    /* empresa desconhecida para aqui */
+    const empresaId = (await BA().carregar()).empresas[d.empresa];
+    const campos = d.campos || {}, conteudo = Object.assign({}, antes, campos);
+    const quando = d.quando || agora();
+    for (const campo of Object.keys(CARIMBOS)) {
+      if (!(campo in campos)) continue;
+      for (const k of CARIMBOS[campo]) conteudo[k] = /Por$/.test(k) ? usuario() : quando;
+    }
+    /* `corrigido: null` é "voltar à contagem original": some a correção toda. */
+    if (campos.corrigido === null) for (const k of ['corrigido'].concat(CARIMBOS.corrigido)) delete conteudo[k];
     await inserir('marcacoes', [{ empresa_id: empresaId, data: d.data, chave: d.item,
-      conteudo: Object.assign({}, d.campos, { ajPor: usuario(), ajQuando: d.quando || agora() }),
-      gravado_em: agora() }], 'empresa_id,data,chave');
+      conteudo: conteudo, gravado_em: agora() }], 'empresa_id,data,chave');
     return marcacoes(d);
   }
 
