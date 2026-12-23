@@ -660,6 +660,13 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
 <script src="modo.js"></script>
 </head>
 <body>
+<script>
+/* Marca "computador" antes da primeira pintura. Sem isto, quem abre ou volta para o Início
+   vê num piscar a tela do celular (topo laranja e lista de itens), que só some quando o
+   pc.js roda e chama pintar(). Daí em diante quem manda continua sendo o pintar().
+   O matchMedia aqui já é o do modo.js, que trata o tablet. */
+if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') document.body.setAttribute('data-pc', '');
+</script>
 <nav id="lado" aria-label="Principal">
   <b>Conferência de Estoque</b>
   <!-- Na ordem do dia: o que se usa todo dia, depois cadastro e ajustes, e a ajuda por último.

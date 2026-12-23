@@ -11,8 +11,8 @@
 body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
 a{color:#172d4d;text-decoration:none}
 #lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
-#lado b{padding:0 12px 16px}#lado a{padding:12px;border-radius:8px;color:var(--tx)}#lado a.grupo{margin-top:18px}#lado a[aria-current]{background:#efe6d4;font-weight:600}
-#quem{padding:16px 12px 0;color:var(--mut);font-size:13px}
+#lado b{padding:0 12px 16px}#lado a{padding:12px;border-radius:8px;color:var(--tx)}#lado a.grupo{margin:18px 0 14px}#lado a[aria-current]{background:#efe6d4;font-weight:600}
+#quem{padding:12px 12px 0;color:var(--mut);font-size:13px}
 main{flex:999 1 640px;min-width:0;padding:24px 32px}
 .miolo{width:100%;display:flex;flex-direction:column;gap:12px}
 input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 14px;min-height:44px}
@@ -79,9 +79,21 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 #lado a{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
 #quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
 #sair{display:block;background:none;border:0;color:#d6deea;padding:4px 12px;font-weight:600;text-decoration:underline}#ver{display:block;padding:0 12px;font-size:13px;opacity:.75}
-/* Janela estreita no computador: menu fica ao lado, filtros quebram linha e a tabela encolhe. */
+/* Computador: o menu fica preso na lateral, igual ao do Início. Antes ele ficava dentro da
+   página e rolava junto com a tabela — numa conferência comprida os botões de baixo subiam
+   e sumiam, e o nome e a versão iam parar lá no fim da página. */
+@media (pointer:fine){
+body{display:block;padding-left:200px}
+#lado{position:fixed;left:0;top:0;bottom:0;width:200px;z-index:6;overflow-y:auto}
+main{padding:24px 32px}
+}
+/* Janela estreita no computador: menu mais fino (o mesmo limite de 999px do Início). */
+@media (max-width:999px) and (pointer:fine){
+body{padding-left:160px}#lado{width:160px;padding:16px 8px}
+}
+/* Janela estreita no computador: filtros quebram linha e a tabela encolhe. */
 @media (max-width:1099px) and (pointer:fine){
-body{flex-wrap:nowrap}#lado{flex:0 0 160px;padding:16px 8px}main{flex:1 1 0;padding:16px 14px}
+main{padding:16px 14px}
 .uma{flex-wrap:wrap}.uma select,.uma input[type=date]{flex:1 1 150px}
 #tPend th,#tAj th{white-space:normal}#tPend th,#tPend td,#tAj th,#tAj td{padding:8px 4px}#tPend table,#tAj table{font-size:13px}
 #tSet th,#tSet td{padding:8px 3px}#tSet th{white-space:normal}#tSet table{font-size:12px}
