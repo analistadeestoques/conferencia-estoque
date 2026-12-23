@@ -503,8 +503,9 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .dotSug{width:10px;height:10px;border-radius:50%}
 #pc .minhasSug{margin-top:26px}
 /* Sugestões ao DEV: uma ficha por sugestão. O retorno do DEV ocupa a largura inteira, em vez da
-   coluna estreita da tabela antiga, e vem encurtado em três linhas com "ver tudo". */
-#pc .listaSug{max-width:1120px}
+   coluna estreita da tabela antiga, e vem encurtado em três linhas com "ver tudo".
+   A lista não tem limite de largura: ocupa toda a tela, seja ela qual for. */
+#pc .listaSug{max-width:none}
 #pc .fichaSug{background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px}
 #pc .cabSug{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 #pc .numSug{font-weight:700;font-size:17px}
@@ -514,10 +515,10 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .pilSug option{background:#fff;color:var(--tx)}
 #pc .pilVer{color:#fff;font-weight:600;font-size:13px;border-radius:999px;padding:6px 12px;white-space:nowrap;margin-left:auto}
 #pc .avisoSug{flex-basis:100%;text-align:right;color:var(--mut);font-size:12px}
-#pc .textoSug{white-space:pre-wrap;font-size:15px;line-height:1.45;margin:0 0 10px;max-width:92ch}
+#pc .textoSug{white-space:pre-wrap;font-size:15px;line-height:1.45;margin:0 0 10px}
 #pc .retSug{background:var(--bg);border-radius:10px;padding:10px 12px}
 #pc .retCab{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);margin-bottom:4px}
-#pc .retTxt{white-space:pre-wrap;font-size:14px;line-height:1.45;max-width:92ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#pc .retTxt{white-space:pre-wrap;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #pc .retTxt.aberto{display:block}
 #pc .retTxt.semRet{color:var(--mut);font-style:italic}
 #pc .maisSug{border:0;background:none;padding:4px 0 0;min-height:0;font-size:13px;color:var(--ac);text-decoration:underline;cursor:pointer}
