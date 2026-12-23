@@ -78,7 +78,10 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 /* Mesmas medidas do menu do Início. */
 #lado a{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
 #quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
-#sair{display:block;background:none;border:0;color:#d6deea;padding:4px 12px;font-weight:600;text-decoration:underline}#ver{display:block;padding:0 12px;font-size:13px;opacity:.75}
+/* 46px é a altura de botão do index.html (input,select,textarea,button{min-height:46px}).
+   Aqui o padrão da página é 44px, e como o pé do menu é ancorado embaixo, esses 2px a
+   menos no Sair empurravam o nome 2px para baixo: ao trocar de tela o nome caminhava. */
+#sair{display:block;background:none;border:0;color:#d6deea;padding:4px 12px;min-height:46px;font-weight:600;text-decoration:underline}#ver{display:block;padding:0 12px;font-size:13px;opacity:.75}
 /* Computador: o menu fica preso na lateral, igual ao do Início. Antes ele ficava dentro da
    página e rolava junto com a tabela — numa conferência comprida os botões de baixo subiam
    e sumiam, e o nome e a versão iam parar lá no fim da página. */
