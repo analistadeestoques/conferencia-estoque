@@ -1289,9 +1289,11 @@
       const pSaldos = (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
         .then(x => x || pedirSaldosAoGoogle());
       pSaldos.catch(() => {});
+      /* Lido antes da chamada: se o passe cair no meio dela, o erro continua sendo do banco. */
+      const marcasDoBanco = noBanco('marcacoes');
       const pMarcas = consultar(dias.length + 1, () => marcacoesDe(emp, data).then(marcas => ({ marcas: marcas })))
         /* Marcações do banco não podem sumir da tela: o erro sobe até o fim de `buscar`. */
-        .catch(e => { if (noBanco('marcacoes')) throw e; return null; });
+        .catch(e => { if (marcasDoBanco) throw e; return null; });
       pMarcas.catch(() => {}); /* o erro é tratado no await abaixo */
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
