@@ -564,7 +564,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 162;
+  const VERSAO = 163;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -2350,6 +2350,18 @@
     return { ok: true };
   };
   const limpo = t => String(t || '').replace(/\s+/g, ' ').trim();
+  /* A trava do renomear tem de olhar onde o dado MORA. Depois da virada
+     (22/12/2026) a conferência e a regra de agendamento nascem no banco, e a
+     planilha do Google parou naquele dia: perguntar só a ela deixaria
+     renomear um grupo com conferência aberta de hoje, e a conferência
+     ficaria apontando para um nome que não existe mais. Banco primeiro,
+     Google quando o banco não responde. */
+  async function ondeMora(ler, acao, auth) {
+    if (window.Banco && window.Banco[ler]) {
+      try { const l = await window.Banco[ler](); if (l) return l; } catch (e) { /* vale o Google */ }
+    }
+    return (await chamar(acao, { auth }))[acao] || [];
+  }
   /* Conferências, agendamentos, requisições e a importação do OMIE acham a empresa e o grupo pelo nome.
      Devolve o motivo para não renomear, ou '' quando ninguém usa. */
   async function usoDoNome(e, grupo) {
@@ -2358,11 +2370,12 @@
     const imp = infoLista().importado;
     if (imp && C.norm(imp.empresa) === C.norm(e.nome) && (!g || imp.grupos.some(x => C.nomeArq(x[1]) === g))) onde.push('a importação do saldo do OMIE');
     try {
-      const [c, a, r] = await Promise.all([chamar('conferencias', { auth }), chamar('agendamentos', { auth }), chamar('requisicoes', { auth })]);
-      const abertas = c.conferencias.filter(x => usa(x) && (!g || !x.concluida));
+      const [c, a, r] = await Promise.all([ondeMora('lerConferencias', 'conferencias', auth),
+        ondeMora('lerAgendamentos', 'agendamentos', auth), ondeMora('lerRequisicoes', 'requisicoes', auth)]);
+      const abertas = c.filter(x => usa(x) && (!g || !x.concluida));
       if (abertas.length) onde.push(g ? 'conferência aberta (' + abertas.map(x => Q.idTxt(x.id)).join(', ') + ')' : 'conferências já registradas');
-      if (a.agendamentos.some(usa)) onde.push('regra em Agendamentos');
-      if (r.requisicoes.some(usa)) onde.push('Requisição');
+      if (a.some(usa)) onde.push('regra em Agendamentos');
+      if (r.some(usa)) onde.push('Requisição');
     } catch (x) { return 'Não deu para verificar se o nome está em uso. ' + x.message; }
     return onde.length ? 'Não dá para renomear: o nome é usado em ' + onde.join(', ') + '. Com outro nome, ' + (onde.length === 1 ? 'isso deixaria' : 'eles deixariam') + ' de funcionar.' : '';
   }
