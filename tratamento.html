@@ -11,7 +11,7 @@
 body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
 a{color:#172d4d;text-decoration:none}
 #lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
-#lado b{padding:0 12px 16px}#lado a{padding:12px;border-radius:8px;color:var(--tx)}#lado a.grupo{margin:18px 0 14px}#lado a[aria-current]{background:#efe6d4;font-weight:600}
+#lado b{padding:0 12px 16px}#lado button[data-para]{width:100%;border:0;background:none;padding:12px;border-radius:8px;text-align:left;font-weight:400;color:var(--tx)}#lado button.grupo{margin:18px 0 14px}#lado button[aria-current]{background:#efe6d4;font-weight:600}
 #quem{padding:12px 12px 0;color:var(--mut);font-size:15px;font-weight:700}
 main{flex:999 1 640px;min-width:0;padding:24px 32px}
 .miolo{width:100%;display:flex;flex-direction:column;gap:12px}
@@ -74,9 +74,9 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
 @media(max-width:760px){#hist th:nth-child(2),#hist td:nth-child(2){display:none}#hist .soCel{display:block}#hist .mini{padding:2px 8px}#hist th,#hist td{padding:8px 4px}#hist table{font-size:13px}#hist .pil{padding:3px 6px;font-size:12px}}
 /* Barra lateral igual à das outras telas. */
 #lado{background:linear-gradient(180deg,#172d4d,#0a1424);border:0;color:#fff}
-#lado a{color:#fff}#lado a[aria-current]{background:#b58a45;color:#10203a}
+#lado button[data-para]{color:#fff}#lado button[aria-current]{background:#b58a45;color:#10203a}
 /* Mesmas medidas do menu do Início. */
-#lado a{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
+#lado button[data-para]{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
 #quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
 /* 46px é a altura de botão do index.html (input,select,textarea,button{min-height:46px}).
    Aqui o padrão da página é 44px, e como o pé do menu é ancorado embaixo, esses 2px a
@@ -110,14 +110,22 @@ main{padding:16px 14px}
   <!-- Mesma ordem e mesmos blocos do menu do index.html: o menu não pode mudar de ordem
        quando se abre a Conferência ou o Comparar setores. A classe "grupo" só abre um
        espaço maior antes do item, para separar os três blocos. -->
-  <a href="./">Início</a>
-  <a href="tratamento.html" id="navConf" aria-current="page">Conferência</a>
-  <a href="tratamento.html?setores=1" id="navSet">Comparar setores</a>
-  <a href="./#requisicao">Requisição</a>
-  <a href="./#cadastros" class="grupo">Cadastros</a>
-  <a href="./#config">Configurações</a>
-  <a href="./#ajuda" class="grupo">Ajuda</a>
-  <a href="./?de=conf#sugestoes" id="navSug">Sugestões ao DEV</a>
+  <!-- Botões, e não links, pelo mesmo motivo do index.html: com link, o navegador mostra o
+       endereço numa faixa no canto de baixo da janela — bem em cima da linha da versão, que
+       fica no pé do menu. A cada passada do mouse a linha sumia e voltava, e parecia que o
+       pé do menu piscava. O destino fica no data-para (data-ir ja e usado pelos passos da Conferencia). -->
+  <button type="button" data-para="./">Início</button>
+  <button type="button" data-para="tratamento.html" id="navConf" aria-current="page">Conferência</button>
+  <button type="button" data-para="tratamento.html?setores=1" id="navSet">Comparar setores</button>
+  <button type="button" data-para="./#requisicao">Requisição</button>
+  <button type="button" data-para="./#cadastros" class="grupo">Cadastros</button>
+  <button type="button" data-para="./#config">Configurações</button>
+  <button type="button" data-para="./#ajuda" class="grupo">Ajuda</button>
+  <button type="button" data-para="./?de=conf#sugestoes" id="navSug">Sugestões ao DEV</button>
+  <script>
+  /* Antes da primeira pintura, para o clique já valer enquanto o resto do app carrega. */
+  for (const b of document.querySelectorAll('#lado button[data-para]')) b.onclick = () => { location.href = b.dataset.para; };
+  </script>
   <div id="rodape"><span id="quem" style="display:block;padding-bottom:0"></span>
     <button type="button" id="sair" hidden>Sair</button><small id="ver"></small></div>
 </nav>

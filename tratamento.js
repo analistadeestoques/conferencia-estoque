@@ -1393,7 +1393,7 @@
     $('titulo').textContent = 'Comparar setores'; document.title = 'Comparar setores — Conferência de Estoque';
     for (const id of ['sA', 'sB', 'sTroca']) $(id).hidden = false;
     $('relDia').hidden = true;
-    $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page'); $('navSug').href = './?de=comp#sugestoes';
+    $('navConf').removeAttribute('aria-current'); $('navSet').setAttribute('aria-current', 'page'); $('navSug').dataset.para = './?de=comp#sugestoes';
   }
   mostrarAba();
   (async () => {
