@@ -109,7 +109,7 @@
     if (!forcar && dados.quem === quem && Date.now() - dados.quando < 20000) return null;
     if (dados.quem !== quem) lembrar();
     dados.quem = quem; dados.quando = Date.now();
-    const v = mexida;
+    const vezLista = mexida;
     buscando = (async () => {
       try {
         const empresa = nomeArq(), auth = A.auth(), paraContar = c => c.empresa === empresa && c.enviada && !c.concluida;
@@ -132,14 +132,14 @@
           if (p) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(p) };
         });
         const r = await listaConferencias(auth, temConf ? prontos[0] : null);
-        if (v !== mexida) return;   /* criaram, enviaram ou excluíram enquanto isto vinha */
+        if (vezLista !== mexida) return;   /* criaram, enviaram ou excluíram enquanto isto vinha */
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
         /* Conferência de outro dia: vale o saldo guardado dela. */
         const velhos = [...new Set(r.conferencias.filter(paraContar).map(c => c.data).filter(d => d < A.hoje()))];
         if (velhos.length) dados.saldos = await saldosGuardados(empresa, velhos, auth);
-        if (v !== mexida) return;
+        if (vezLista !== mexida) return;
         dados.antigo = false;
         const v = Q.lerVisto(A.usuario());
         v.conferencias = r.conferencias; Object.assign(v.contagens, dados.contagens);
