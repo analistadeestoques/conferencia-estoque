@@ -34,12 +34,17 @@
   /* Etapa 7: a lista de conferências pode vir do banco, com a chavinha
      "Ler as conferências do banco". Em qualquer dúvida o banco.js devolve
      nada e a tela pede ao Google. Criar, concluir e excluir continuam indo
-     só ao Google, que é quem dá o número; o banco recebe a cópia depois. */
-  async function listaConferencias(auth) {
+     só ao Google, que é quem dá o número; o banco recebe a cópia depois.
+     Depois da virada (22/12/2026) quem dá o número é o banco, e a conferência
+     do dia NASCE lá — o relógio das 6h roda dentro do Postgres. Por isso o
+     banco vem primeiro e o Google só entra quando o banco não responde:
+     `doGoogle` é a resposta que já veio junto no pedido da memória, e ela não
+     tem as conferências de hoje. */
+  async function listaConferencias(auth, doGoogle) {
     if (window.Banco) {
       try { const r = await window.Banco.lerConferencias(); if (r) return { conferencias: r, doBanco: true }; } catch (e) { /* vale o Google */ }
     }
-    return A.chamar('conferencias', { auth });
+    return doGoogle || A.chamar('conferencias', { auth });
   }
   const copiarConf = l => { try { if (window.Banco && l) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
@@ -73,7 +78,7 @@
           .filter(d => vencida(empresa + '|' + d, d, forcar));
         const prontos = await Q.daMemoria(A.chamar, [{ acao: 'conferencias', auth }, ...dias.map(d => ({ acao: 'contagens', auth, empresa, data: d, soDia: true }))]);
         dias.forEach((d, i) => { if (prontos[i + 1]) dados.contagens[empresa + '|' + d] = { quando: Date.now(), l: lerContagens(prontos[i + 1]) }; });
-        const r = prontos[0] || await listaConferencias(auth);
+        const r = await listaConferencias(auth, prontos[0]);
         dados.conferencias = r.conferencias; dados.erro = '';
         P.depois(); /* a lista aparece já; as contagens completam a situação em seguida */
         await Promise.all(r.conferencias.filter(paraContar).map(c => contagensDe(c, forcar)));
@@ -546,15 +551,11 @@
   const LEMBRA = 'conferencia-estoque-v1-requisicao';
   const OCULTAR = 'conferencia-estoque-v1-req-ocultar-zeradas';
   const IGNORADOS = 'conferencia-estoque-v1-req-ignorados';
-  const COMPACTA = 'conferencia-estoque-v1-req-compacta';
   const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
   const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
   /* "Ocultar zeradas" vale para o computador (não por requisição); "ignorados" é por requisição e por item. */
   const ocultarZeradas = () => { try { return localStorage.getItem(OCULTAR) === '1'; } catch (e) { return false; } };
   const marcarOcultar = v => { try { localStorage.setItem(OCULTAR, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
-  /* Sugestão nº 16: linhas mais finas na Requisição, para caber mais item na tela. Vale para o computador, como "Ocultar zeradas". */
-  const reqCompacta = () => { try { return localStorage.getItem(COMPACTA) === '1'; } catch (e) { return false; } };
-  const marcarCompacta = v => { try { localStorage.setItem(COMPACTA, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
   const lerIgnorados = () => { try { return JSON.parse(localStorage.getItem(IGNORADOS)) || {}; } catch (e) { return {}; } };
   const ignoradosDe = r => (lerIgnorados()[r.id] || []);
   const ignorado = (r, k) => ignoradosDe(r).includes(k);
@@ -945,10 +946,7 @@
     const chk = el('label', 'ocultarZeradas'), cx = el('input'); cx.type = 'checkbox'; cx.checked = ocultarZeradas();
     cx.onchange = () => { marcarOcultar(cx.checked); P.pintar(); };
     chk.append(cx, document.createTextNode(' Ocultar zeradas'));
-    const chkC = el('label', 'ocultarZeradas'), cxC = el('input'); cxC.type = 'checkbox'; cxC.checked = reqCompacta();
-    cxC.onchange = () => { marcarCompacta(cxC.checked); P.pintar(); };
-    chkC.append(cxC, document.createTextNode(' Modo compacto'));
-    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, chkC, bSaldo); barra.append(esq, acoes);
+    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, bSaldo); barra.append(esq, acoes);
 
     /* Sugestão nº 14: o PDV é controlado em dose, mas a requisição no HITS é feita em garrafa.
        Onde a requisição tem as colunas Garrafas × Doses por garrafa, o que falta em dose vira
@@ -978,8 +976,9 @@
       celula(tr, botao(ignorado(r, l.k) ? 'Reativar' : 'Ignorar', () => { marcarIgnorado(r, l.k, !ignorado(r, l.k)); P.pintar(); }, 'mini'));
       return tr;
     }));
-    tabReqDia.classList.add('tabReqDia');
-    if (reqCompacta()) tabReqDia.classList.add('compacta');
+    /* Sugestão nº 16: as linhas da Requisição são sempre finas, para caber mais item na tela.
+       Era uma caixinha "Modo compacto", tirada em 23/12/2026: ninguém usava o modo largo. */
+    tabReqDia.classList.add('tabReqDia', 'compacta');
     caixa.append(tabReqDia);
     if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
     else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));

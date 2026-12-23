@@ -508,6 +508,10 @@
   const KCONF = KEY + '-conf-espelho';
   const infoDoAparelho = () => { try { return JSON.parse(localStorage.getItem(KLISTA)) || {}; } catch (e) { return {}; } };
   const marcaConf = () => { try { return JSON.parse(localStorage.getItem(KCONF)) || null; } catch (e) { return null; } };
+  /* O banco é o ORIGINAL das conferências quando a virada desse grupo está
+     ligada neste aparelho: criar, concluir e excluir já acontecem lá, e a
+     lista do Google parou no dia da virada. */
+  const ehOriginal = () => { try { return !!(window.Virada && window.Virada.cuidaDe('criarConferencia')); } catch (e) { return false; } };
   const quandoValido = x => { const t = Date.parse(x); return isFinite(t) ? new Date(t).toISOString() : null; };
 
   function linhaConferencia(m, c, agora) {
@@ -565,14 +569,18 @@
     const c = SB.cfg();
     if (!c || !c.lerConf || !SB.passe()) return null;
     /* Só vale se a lista INTEIRA já foi copiada alguma vez por este
-       computador: copiar só as abertas deixaria o histórico de fora. */
+       computador: copiar só as abertas deixaria o histórico de fora.
+       Depois da virada (22/12/2026) o banco deixou de ser cópia: a
+       conferência nasce nele, e é a lista do Google que está incompleta.
+       Aí não há marca de cópia a esperar. */
+    const original = ehOriginal();
     const marca = marcaConf();
-    if (!marca || !marca.total || Date.now() - marca.quando > 86400000) return null;
+    if (!original && (!marca || !marca.total || Date.now() - marca.quando > 86400000)) return null;
     const comecou = Date.now();
     let linhas;
     try { linhas = await SB.rest('/conferencias?select=numero,extra&extra=not.is.null&espelhada_em=not.is.null&order=numero.desc&limit=5000'); }
     catch (e) { return null; }
-    if (!linhas || linhas.length < marca.total) return null;
+    if (!linhas || (!original && linhas.length < marca.total)) return null;
     const r = [];
     for (const l of linhas) {
       const x = l.extra;

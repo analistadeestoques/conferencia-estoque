@@ -564,7 +564,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 161;
+  const VERSAO = 162;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1648,6 +1648,11 @@
   let confEm = 0;
   async function conferenciasCompletas() {
     if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
+    /* Depois da virada (22/12/2026) a conferência nasce, é concluída e é
+       excluída no banco, e a planilha do Google parou naquele dia. Copiar a
+       lista dela por cima desfaria no banco o que foi feito aqui: uma
+       conferência concluída hoje voltaria a ficar aberta. */
+    try { if (window.Virada && window.Virada.cuidaDe('criarConferencia')) return; } catch (e) { /* segue copiando */ }
     if (Date.now() - confEm < 600000) return;
     confEm = Date.now();
     try {

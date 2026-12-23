@@ -393,6 +393,7 @@ body{padding-left:200px}
 #lado{display:flex;flex-direction:column;gap:4px;position:fixed;left:0;top:0;bottom:0;width:200px;z-index:6;background:#fff;border-right:1px solid var(--bd);padding:20px 12px;overflow-y:auto}
 #lado b{padding:0 12px 16px;font-size:15px}
 #lado button{border:0;border-radius:8px;text-align:left;font-weight:400;padding:12px}
+#lado button.grupo{margin-top:18px}
 #lado button[aria-current]{background:#efe6d4;font-weight:600}
 footer{left:200px}
 #lado .quemPc{margin-top:auto;padding:12px 12px 0;font-size:13px;color:var(--mut)}
@@ -462,24 +463,33 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .chipSug{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:999px;padding:6px 14px;min-height:40px;background:var(--card)}
 #pc .chipSug.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);font-weight:600}
 #pc .dotSug{width:10px;height:10px;border-radius:50%}
-#pc .tabelaSug{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--bd)}
-#pc .tabelaSug th,#pc .tabelaSug td{border-bottom:1px solid var(--bd);padding:10px;text-align:left;vertical-align:top;font-size:14px}
-#pc .tabelaSug th{background:#eef1f5;color:var(--mut);font-size:13px}
-#pc .tabelaSug .numSug{font-weight:700;font-size:16px;white-space:nowrap}
-#pc .tabelaSug .textoSug{white-space:pre-wrap;min-width:220px}
-#pc .tabelaSug .pilSug{width:auto;max-width:170px;color:#fff;font-weight:600;font-size:13px;border:0;border-radius:999px;padding:6px 10px;min-height:0}
-#pc .tabelaSug .pilSug option{background:#fff;color:var(--tx)}
 #pc .minhasSug{margin-top:26px}
+/* Sugestões ao DEV: uma ficha por sugestão. O retorno do DEV ocupa a largura inteira, em vez da
+   coluna estreita da tabela antiga, e vem encurtado em três linhas com "ver tudo". */
+#pc .listaSug{max-width:1120px}
+#pc .fichaSug{background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+#pc .cabSug{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+#pc .numSug{font-weight:700;font-size:17px}
+#pc .abaSug{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+#pc .metaSug{color:var(--mut);font-size:13px;flex:1;min-width:160px}
+#pc .pilSug{width:auto;color:#fff;font-weight:600;font-size:13px;border:0;border-radius:999px;padding:7px 12px;min-height:0;margin-left:auto}
+#pc .pilSug option{background:#fff;color:var(--tx)}
+#pc .pilVer{color:#fff;font-weight:600;font-size:13px;border-radius:999px;padding:6px 12px;white-space:nowrap;margin-left:auto}
+#pc .avisoSug{flex-basis:100%;text-align:right;color:var(--mut);font-size:12px}
+#pc .textoSug{white-space:pre-wrap;font-size:15px;line-height:1.45;margin:0 0 10px;max-width:92ch}
+#pc .retSug{background:var(--bg);border-radius:10px;padding:10px 12px}
+#pc .retCab{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);margin-bottom:4px}
+#pc .retTxt{white-space:pre-wrap;font-size:14px;line-height:1.45;max-width:92ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#pc .retTxt.aberto{display:block}
+#pc .retTxt.semRet{color:var(--mut);font-style:italic}
+#pc .maisSug{border:0;background:none;padding:4px 0 0;min-height:0;font-size:13px;color:var(--ac);text-decoration:underline;cursor:pointer}
+#pc .retSug textarea{width:100%;min-height:96px;font-size:14px;padding:8px 10px;border-radius:8px;resize:vertical}
+#pc .lapisSug{border:0;background:none;min-height:0;padding:0 4px;font-size:17px;color:var(--ac);cursor:pointer}
+#pc .retBts{display:flex;align-items:center;gap:6px;margin-top:6px}#pc .retBts button{min-height:0;padding:6px 14px;font-size:13px;border-radius:8px}
+#pc .retBts .avisoSug{flex-basis:auto;text-align:left}
 #pc .sugForm input[type=file]{font-size:14px;padding:6px 0}
 #pc .fotoSug{margin-top:4px;font-size:13px}
 dialog.dFoto{max-width:min(92vw,900px);padding:10px}dialog.dFoto img{display:block;max-width:100%;max-height:78vh;border-radius:8px}dialog.dFoto button{margin-top:10px}
-#pc .tabelaSug .pilVer{display:inline-block;color:#fff;font-weight:600;font-size:13px;border-radius:999px;padding:6px 10px;white-space:nowrap}
-#pc .tabelaSug .avisoSug{display:block;color:var(--mut);font-size:12px;margin-top:4px}
-#pc .tabelaSug .retSug textarea{width:100%;min-width:180px;min-height:0;font-size:13px;padding:6px 8px;border-radius:8px;resize:vertical}
-#pc .tabelaSug .retSug{min-width:200px;max-width:280px}
-#pc .tabelaSug .retTxt{display:inline;white-space:pre-wrap;font-size:13px;color:var(--tx)}#pc .tabelaSug .retTxt.vazio{color:var(--mut);font-style:italic}
-#pc .tabelaSug .lapisSug{border:0;background:none;min-height:0;padding:0 4px;margin-left:4px;font-size:18px;color:var(--ac);cursor:pointer;vertical-align:middle}
-#pc .tabelaSug .retBts{display:flex;gap:6px;margin-top:6px}#pc .tabelaSug .retBts button{min-height:0;padding:5px 12px;font-size:13px;border-radius:8px}
 #pc{font-size:15px}#pc button,#pc select,#pc input{font-size:15px}
 #pc .topoPc.linha{align-items:flex-end;gap:8px;margin-bottom:16px}
 #pc .topoPc.linha>*{flex:0 0 auto}
@@ -613,13 +623,15 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px}footer{left:160px}
 <body>
 <nav id="lado" aria-label="Principal">
   <b>Conferência de Estoque</b>
+  <!-- Na ordem do dia: o que se usa todo dia, depois cadastro e ajustes, e a ajuda por último.
+       A classe "grupo" só abre um espaço maior antes do item, para separar os três blocos. -->
   <button type="button" data-secao="inicio" aria-current="page">Início</button>
   <button type="button" data-secao="conf">Conferência</button>
-  <button type="button" data-secao="req">Requisição</button>
   <button type="button" data-secao="comp">Comparar setores</button>
-  <button type="button" data-secao="cad">Cadastros</button>
+  <button type="button" data-secao="req">Requisição</button>
+  <button type="button" data-secao="cad" class="grupo">Cadastros</button>
   <button type="button" data-secao="config">Configurações</button>
-  <button type="button" data-secao="ajuda">Ajuda</button>
+  <button type="button" data-secao="ajuda" class="grupo">Ajuda</button>
   <button type="button" data-secao="sug">Sugestões ao DEV</button>
   <div class="quemPc"><b id="pcQuem" style="display:block;padding:0"></b><button type="button" id="pcTrocar" class="liga" style="display:block;padding:4px 0;font-weight:600;text-decoration:underline">Sair</button><small class="versao" style="display:block;text-align:left;margin:0;padding:0;color:#d6deea;opacity:.75;font-size:13px"></small></div>
 </nav>

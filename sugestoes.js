@@ -73,19 +73,85 @@
     return b;
   }
 
+  /* ---- Uma ficha por sugestão ----
+     Antes era uma tabela. O "Retorno do DEV", que costuma ser longo, ficava espremido numa coluna
+     estreita: cada linha virava uma torre de texto com meia tela vazia ao lado. Agora cada sugestão
+     é uma ficha de largura inteira — cabeçalho, o texto, e o retorno num bloco abaixo, encurtado em
+     três linhas com "ver tudo". A barra colorida da esquerda mostra o status de longe. */
+  function blocoRetorno(s, editavel, salvar, aviso) {
+    const caixa = el('div', 'retSug');
+    const cab = el('div', 'retCab', 'Retorno do DEV');
+    const lapis = el('button', 'lapisSug', '✎');
+    lapis.type = 'button'; lapis.title = 'Editar retorno';
+    lapis.setAttribute('aria-label', 'Editar retorno do DEV da sugestão nº ' + s.numero);
+    if (editavel) cab.append(lapis);
+    const fechado = () => {
+      lapis.hidden = false;
+      const txt = el('div', s.retorno ? 'retTxt' : 'retTxt semRet', s.retorno || (editavel ? 'Sem retorno' : 'Sem retorno ainda'));
+      const mais = el('button', 'maisSug', 'ver tudo');
+      mais.type = 'button';
+      mais.onclick = () => { mais.textContent = txt.classList.toggle('aberto') ? 'ver menos' : 'ver tudo'; };
+      caixa.replaceChildren(cab, txt, mais);
+      /* O "ver tudo" só faz sentido quando o texto não coube nas três linhas. */
+      requestAnimationFrame(() => { if (txt.scrollHeight <= txt.clientHeight + 2) mais.remove(); });
+    };
+    const aberto = () => {
+      lapis.hidden = true;
+      const ret = el('textarea');
+      ret.rows = 4; ret.maxLength = 2000; ret.value = s.retorno || '';
+      ret.setAttribute('aria-label', 'Retorno do DEV da sugestão nº ' + s.numero);
+      const ok = el('button', 'btn p', 'Salvar'), nao = el('button', 'btn', 'Cancelar');
+      ok.type = nao.type = 'button';
+      nao.onclick = fechado;
+      ok.onclick = async () => { ok.disabled = nao.disabled = true; await salvar({ retorno: ret.value.trim() }, aviso); fechado(); };
+      const bts = el('div', 'retBts'); bts.append(ok, nao, aviso);
+      caixa.replaceChildren(cab, ret, bts);
+      ret.focus();
+    };
+    lapis.onclick = aberto;
+    fechado();
+    return caixa;
+  }
+
+  /* Monta a ficha inteira. admin: muda o status na própria ficha e escreve o retorno. */
+  function ficha(s, admin, salvar) {
+    const art = el('article', 'fichaSug');
+    const st = s.status || 'Recebida';
+    art.style.borderLeftColor = corStatus(st);
+    const aviso = el('small', 'avisoSug', '');
+    const cab = el('div', 'cabSug');
+    cab.append(el('span', 'numSug', s.numero ? '#' + s.numero : '—'));
+    if (s.aba) cab.append(el('span', 'abaSug', s.aba));
+    cab.append(el('span', 'metaSug', [admin ? s.usuario : '', s.quando].filter(Boolean).join(' · ')));
+    if (admin && s.numero) {
+      const sel = el('select', 'pilSug');
+      sel.setAttribute('aria-label', 'Status da sugestão nº ' + s.numero);
+      sel.replaceChildren(...STATUS.map(([t]) => { const o = el('option', '', t); o.value = t; return o; }));
+      sel.value = st;
+      sel.style.background = corStatus(sel.value);
+      sel.onchange = () => { sel.style.background = corStatus(sel.value); art.style.borderLeftColor = corStatus(sel.value); salvar({ status: sel.value }, aviso); };
+      cab.append(sel, aviso);
+    } else {
+      const pil = el('span', 'pilVer', st);
+      pil.style.background = corStatus(st);
+      cab.append(pil);
+    }
+    const texto = el('p', 'textoSug', s.texto || '');
+    art.append(cab, texto);
+    if (s.foto && window.Supa && window.Supa.linkFoto) art.append(verFoto(s.foto));
+    if (s.numero || !admin) art.append(blocoRetorno(s, admin && !!s.numero, salvar, aviso));
+    return art;
+  }
+
   /* Administrador (quem desenvolve): vê as sugestões numeradas, muda o status e escreve o retorno. */
   function listaAdmin(raiz, topo) {
     const A = window.App;
-    const nota = el('p', 'nota', 'Mude o status de uma sugestão na própria linha. A numeração segue a ordem de chegada e nunca muda.');
+    const nota = el('p', 'nota', 'Mude o status de uma sugestão na própria ficha. A numeração segue a ordem de chegada e nunca muda.');
     const msg = el('p', 'nota', '');
     msg.setAttribute('role', 'status');
     const resumo = el('div', 'resumoSug');
-    const tabela = el('table', 'tabelaSug');
-    const cab = el('tr');
-    ['Nº', 'Quando', 'Usuário', 'Aba', 'Sugestão', 'Status', 'Retorno do DEV'].forEach(t => cab.append(el('th', '', t)));
-    tabela.append(el('thead'), el('tbody'));
-    tabela.querySelector('thead').append(cab);
-    raiz.replaceChildren(topo, nota, resumo, msg, tabela);
+    const lista = el('div', 'listaSug');
+    raiz.replaceChildren(topo, nota, resumo, msg, lista);
 
     if (!A.servidor()) { msg.className = 'erroCad'; msg.textContent = 'Conecte este computador ao Google em Configurações para ver as sugestões.'; return; }
     msg.textContent = 'Carregando sugestões…';
@@ -108,51 +174,8 @@
         ...STATUS.map(([st, cor]) => chip(st, st, cor, itens.filter(s => (s.status || 'Recebida') === st).length)));
     }
     function pintarLinhas() {
-      const corpo = tabela.querySelector('tbody');
       const vis = itens.filter(s => !filtroStatus || (s.status || 'Recebida') === filtroStatus);
-      corpo.replaceChildren(...vis.map(s => {
-        const linha = el('tr');
-        const aviso = el('small', 'avisoSug', '');
-        const tdSt = el('td');
-        if (s.numero) {
-          const sel = el('select', 'pilSug');
-          sel.setAttribute('aria-label', 'Status da sugestão nº ' + s.numero);
-          sel.replaceChildren(...STATUS.map(([st]) => { const o = el('option', '', st); o.value = st; return o; }));
-          sel.value = s.status || 'Recebida';
-          sel.style.background = corStatus(sel.value);
-          sel.onchange = () => { sel.style.background = corStatus(sel.value); salvar(s, { status: sel.value }, aviso); };
-          tdSt.append(sel, aviso);
-        } else tdSt.textContent = '—';
-        /* Retorno do DEV fechado (só leitura); o lápis abre para editar, com Salvar e Cancelar. */
-        const tdRet = el('td', 'retSug');
-        if (s.numero) {
-          const fechado = () => {
-            const txt = el('span', s.retorno ? 'retTxt' : 'retTxt vazio', s.retorno || 'Sem retorno');
-            const lapis = el('button', 'lapisSug', '✎');
-            lapis.type = 'button'; lapis.title = 'Editar retorno';
-            lapis.setAttribute('aria-label', 'Editar retorno do DEV da sugestão nº ' + s.numero);
-            lapis.onclick = aberto;
-            tdRet.replaceChildren(txt, lapis);
-          };
-          const aberto = () => {
-            const ret = el('textarea');
-            ret.rows = 3; ret.maxLength = 2000; ret.value = s.retorno || '';
-            ret.setAttribute('aria-label', 'Retorno do DEV da sugestão nº ' + s.numero);
-            const ok = el('button', 'btn p', 'Salvar'), nao = el('button', 'btn', 'Cancelar');
-            ok.type = nao.type = 'button';
-            nao.onclick = fechado;
-            ok.onclick = async () => { ok.disabled = nao.disabled = true; await salvar(s, { retorno: ret.value.trim() }, aviso); fechado(); };
-            const bts = el('div', 'retBts'); bts.append(ok, nao);
-            tdRet.replaceChildren(ret, bts);
-            ret.focus();
-          };
-          fechado();
-        }
-        const tdTexto = el('td', 'textoSug', s.texto);
-        if (s.foto && window.Supa && window.Supa.linkFoto) tdTexto.append(el('br'), verFoto(s.foto));
-        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando), el('td', '', s.usuario), el('td', '', s.aba), tdTexto, tdSt, tdRet);
-        return linha;
-      }));
+      lista.replaceChildren(...vis.map(s => ficha(s, true, (dados, aviso) => salvar(s, dados, aviso))));
       msg.textContent = itens.length ? (vis.length ? '' : 'Nenhuma sugestão com esse status.') : 'Nenhuma sugestão recebida ainda.';
     }
     A.chamar('sugestoes', { auth: A.auth() }).then(r => {
@@ -171,34 +194,14 @@
     const nota = el('p', 'nota', 'As que você já mandou, da mais nova para a mais antiga. O status e o retorno são escritos por quem desenvolve o app.');
     const msg = el('p', 'nota', '');
     msg.setAttribute('role', 'status');
-    const tabela = el('table', 'tabelaSug');
-    const cab = el('tr');
-    ['Nº', 'Quando', 'Aba', 'Sugestão', 'Status', 'Retorno do DEV'].forEach(t => cab.append(el('th', '', t)));
-    const cabeca = el('thead'); cabeca.append(cab);
-    const corpo = el('tbody');
-    tabela.append(cabeca, corpo);
-    tabela.hidden = true;
-    caixa.append(titulo, nota, msg, tabela);
+    const lista = el('div', 'listaSug');
+    caixa.append(titulo, nota, msg, lista);
 
-    const pintar = itens => {
-      corpo.replaceChildren(...itens.map(s => {
-        const linha = el('tr');
-        const pil = el('span', 'pilVer', s.status || 'Recebida');
-        pil.style.background = corStatus(s.status || 'Recebida');
-        const tdSt = el('td'); tdSt.append(pil);
-        const tdRet = el('td', 'retSug');
-        tdRet.append(el('span', s.retorno ? 'retTxt' : 'retTxt vazio', s.retorno || 'Sem retorno ainda'));
-        const tdTexto = el('td', 'textoSug', s.texto || '');
-        if (s.foto && window.Supa && window.Supa.linkFoto) tdTexto.append(el('br'), verFoto(s.foto));
-        linha.append(el('td', 'numSug', s.numero ? '#' + s.numero : '—'), el('td', '', s.quando || ''),
-          el('td', '', s.aba || ''), tdTexto, tdSt, tdRet);
-        return linha;
-      }));
-      tabela.hidden = !itens.length;
-    };
+    /* Mesmas fichas da lista do administrador, só para ler: sem trocar status e sem o lápis. */
+    const pintar = itens => lista.replaceChildren(...itens.map(s => ficha(s, false)));
 
     caixa.recarregar = async () => {
-      if (!A.servidor()) { msg.textContent = 'Conecte este computador ao Google em Configurações para ver as suas sugestões.'; tabela.hidden = true; return; }
+      if (!A.servidor()) { msg.textContent = 'Conecte este computador ao Google em Configurações para ver as suas sugestões.'; lista.replaceChildren(); return; }
       msg.textContent = 'Carregando as suas sugestões…';
       try {
         const r = await A.chamar('sugestoes', { auth: A.auth() });
@@ -208,7 +211,7 @@
         msg.textContent = minhas.length ? '' : 'Você ainda não mandou nenhuma sugestão.';
       } catch (err) {
         /* Servidor que só responde ao administrador não é erro de quem está usando: aviso discreto e sem tabela. */
-        tabela.hidden = true;
+        lista.replaceChildren();
         msg.textContent = 'Não foi possível mostrar as suas sugestões agora.';
       }
     };
