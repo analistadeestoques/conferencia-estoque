@@ -476,6 +476,19 @@ body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 #pc .linhaCfg{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #e6eaef}
 #pc .linhaCfg:last-child{border-bottom:0}
 #pc .linhaCfg div{flex:1;min-width:0}#pc .linhaCfg small{display:block;color:var(--mut)}
+/* Configurações: cartão do aparelho, o estado de cada linha e o bloco de apagar recolhido. */
+#pc .cartaoApar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin:0 0 18px}
+#pc .cartaoApar b{font-size:16px}
+#pc .pilCfg{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;color:var(--mut)}
+#pc .botao.peq{min-height:34px;padding:4px 12px;font-size:13px}
+#pc .linhaCfg .estCfg{font-weight:600;color:#0b6a50;margin-top:3px}
+#pc .linhaCfg .estCfg.at{color:#8a5200}
+#pc .linhaCfg .estCfg.mut{color:var(--mut);font-weight:400}
+#pc details.perigoCfg summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:600;padding:4px 0}
+#pc details.perigoCfg summary::-webkit-details-marker{display:none}
+#pc details.perigoCfg summary .x{color:var(--falta)}
+#pc details.perigoCfg summary .mais{margin-left:auto;font-size:13px;color:var(--ac);text-decoration:underline}
+#pc details.perigoCfg[open] summary{border-bottom:1px solid #e6eaef;padding-bottom:10px}
 #pc .nota{color:var(--mut);font-size:14px}
 #pc .sugForm{max-width:620px}
 #pc .sugForm .campoCad{display:flex;flex-direction:column;gap:4px;margin:0 0 16px;font-size:14px}

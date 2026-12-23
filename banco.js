@@ -577,15 +577,36 @@
     const marca = marcaConf();
     if (!original && (!marca || !marca.total || Date.now() - marca.quando > 86400000)) return null;
     const comecou = Date.now();
-    let linhas;
-    try { linhas = await SB.rest('/conferencias?select=numero,extra&extra=not.is.null&espelhada_em=not.is.null&order=numero.desc&limit=5000'); }
+    /* Esta leitura se repete a cada 20 ou 30 segundos enquanto a Início
+       estiver aberta, e trazia as 178 conferências inteiras toda vez
+       (75.860 bytes, medidos em 23/12/2026). Agora vem primeiro só o número
+       e a hora da última gravação de cada uma (11.499 bytes); as inteiras só
+       são buscadas quando alguma coisa mudou. `espelhada_em` muda em toda
+       gravação (criar, concluir, encerrar, enviar) e a linha some ao
+       excluir, então essa assinatura pega qualquer mudança. */
+    let leves;
+    try { leves = await SB.rest('/conferencias?select=numero,espelhada_em&extra=not.is.null&espelhada_em=not.is.null&order=numero.desc&limit=5000'); }
     catch (e) { return null; }
-    if (!linhas || (!original && linhas.length < marca.total)) return null;
-    const r = [];
-    for (const l of linhas) {
-      const x = l.extra;
-      if (!x || typeof x !== 'object' || Number(x.id) !== Number(l.numero)) return null;
-      r.push(x);
+    if (!leves || (!original && leves.length < marca.total)) return null;
+    const assinatura = leves.map(l => l.numero + ':' + l.espelhada_em).join('|');
+    let r, releu = true;
+    if (guardadaConf && guardadaConf.assinatura === assinatura) {
+      /* Reler o texto guardado dá objetos novos a cada chamada, como antes:
+         ninguém recebe o mesmo objeto para mexer sem querer. */
+      try { r = JSON.parse(guardadaConf.texto); releu = false; } catch (e) { r = null; releu = true; }
+    }
+    if (!r) {
+      let linhas;
+      try { linhas = await SB.rest('/conferencias?select=numero,extra&extra=not.is.null&espelhada_em=not.is.null&order=numero.desc&limit=5000'); }
+      catch (e) { return null; }
+      if (!linhas) return null;
+      r = [];
+      for (const l of linhas) {
+        const x = l.extra;
+        if (!x || typeof x !== 'object' || Number(x.id) !== Number(l.numero)) return null;
+        r.push(x);
+      }
+      if (r.length) { try { guardadaConf = { assinatura: assinatura, texto: JSON.stringify(r) }; } catch (e) { guardadaConf = null; } }
     }
     /* TRAVA: as conferências abertas que o último sincronismo trouxe (no
        máximo 20 segundos atrás) têm de estar todas aqui, e no mesmo estado.
@@ -600,12 +621,12 @@
        esta consulta devolveria zero — a tela mostraria "nenhuma conferência
        nesta data" com o banco cheio. Nada a devolver = devolve nada. */
     if (!r.length) return null;
-    ultimaConf = { de: 'banco', ms: Date.now() - comecou, conferencias: r.length };
+    ultimaConf = { de: 'banco', ms: Date.now() - comecou, conferencias: r.length, releu: releu };
     return r;
   }
-  let ultimaConf = null;
+  let ultimaConf = null, guardadaConf = null;
   const comoVeioConf = () => ultimaConf;
-  const esquecerConf = () => { try { localStorage.removeItem(KCONF); } catch (e) { /* nada a fazer */ } };
+  const esquecerConf = () => { guardadaConf = null; try { localStorage.removeItem(KCONF); } catch (e) { /* nada a fazer */ } };
 
   /* ---------- as regras de agendamento (Etapa 7, parte 2) ----------
      Mesma receita das conferências: o computador copia a lista que o Google
@@ -927,5 +948,5 @@
     espelharMarcacoes, lerMarcacoes, espelharResultados, lerResultados,
     espelharRequisicoes, lerRequisicoes,
     contagensDoDia, comoVaiAProva,
-    comparar, carregar, ultimas, esquecer: () => { mapas = null; } };
+    comparar, carregar, ultimas, esquecer: () => { mapas = null; guardadaConf = null; } };
 })();

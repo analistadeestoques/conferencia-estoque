@@ -564,10 +564,16 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 166;
+  const VERSAO = 167;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
+  /* Apelido deste computador e data do último backup baixado nele: servem só para a tela de
+     Configurações se explicar ("quem é este aparelho" e "faz quanto tempo que você não salva"). */
+  const APELIDO = KEY + '-apelido', BACKUPEM = KEY + '-backup-em';
+  const apelido = () => { try { return localStorage.getItem(APELIDO) || ''; } catch (e) { return ''; } };
+  const renomearAparelho = n => { try { localStorage.setItem(APELIDO, String(n || '').slice(0, 40)); } catch (e) { /* sem memória: segue */ } };
+  const backupEm = () => { try { return localStorage.getItem(BACKUPEM) || ''; } catch (e) { return ''; } };
   const identificado = () => { try { return sessionStorage.getItem(SESSAO) === hoje() && !!estado.usuario; } catch (e) { return false; } };
   function cabecalho() {
     setor().data = hoje();
@@ -1112,47 +1118,85 @@
   let editando = '';
   function editar(nome) {
     editando = nome;
-    $('aTitulo').textContent = nome ? 'Alterando: ' + nome + ' (deixe a senha vazia para manter a atual)' : 'Novo usuário';
+    $('aTitulo').textContent = nome ? 'Alterando ' + nome : 'Novo usuário';
+    $('aPinRot').firstChild.textContent = nome ? 'Senha provisória (deixe vazia para manter a atual)' : 'Senha provisória';
     $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; $('aMsg').textContent = '';
     const marcas = (estado.permissoes || {})[nome] || C.PADRAO;
     $('aPerm').hidden = !!nome && nome === estado.admin;
-    $('aPerm').replaceChildren(el('legend', '', 'O que pode acessar (contar é de todos)'), ...C.PERMISSOES.map(([id, rotulo]) => {
-      const lab = el('label'), cx = el('input'); cx.type = 'checkbox'; cx.value = id; cx.checked = marcas.includes(id);
-      lab.append(cx, rotulo); return lab;
+    const caixasPerm = el('div', 'caixasU');
+    caixasPerm.append(...C.PERMISSOES.map(([id, rotulo, explica]) => {
+      const lab = el('label'), cx = el('input'), txt = el('span', '', rotulo);
+      cx.type = 'checkbox'; cx.value = id; cx.checked = marcas.includes(id);
+      if (explica) txt.append(el('small', '', explica));
+      lab.append(cx, txt); return lab;
     }));
+    $('aPerm').replaceChildren(el('legend', '', 'O que pode fazer, além de contar'), caixasPerm);
     marcasIniciais = marcadas().join();
     const ve = (estado.visiveis || {})[nome];
     $('aEmp').hidden = $('aPerm').hidden;
-    $('aEmp').replaceChildren(el('legend', '', 'Empresas que pode ver'), ...estado.empresas.map(e => {
+    /* "Todas as empresas" marca e desmarca o resto, como o "Todos" dos grupos da Nova conferência. */
+    const todas = el('label', 'todasU'), cxT = el('input'); cxT.type = 'checkbox';
+    todas.append(cxT, el('span', '', 'Todas as empresas'));
+    const caixasEmp = el('div', 'caixasU');
+    caixasEmp.append(...estado.empresas.map(e => {
       const lab = el('label'), cx = el('input'); cx.type = 'checkbox'; cx.value = e.nome;
       cx.checked = !ve || !ve.length || ve.some(v => C.norm(v) === C.norm(e.nome));
-      lab.append(cx, e.nome); return lab;
+      cx.onchange = () => { cxT.checked = todasMarcadas(); };
+      lab.append(cx, el('span', '', e.nome)); return lab;
     }));
+    const todasMarcadas = () => [...caixasEmp.querySelectorAll('input')].every(c => c.checked);
+    cxT.checked = todasMarcadas();
+    cxT.onchange = () => caixasEmp.querySelectorAll('input').forEach(c => { c.checked = cxT.checked; });
+    $('aEmp').replaceChildren(el('legend', '', 'Empresas que pode ver'), todas, caixasEmp);
     empresasIniciais = empresasMarcadas().join();
   }
   let marcasIniciais = '', empresasIniciais = '';
   const empresasMarcadas = () => [...$('aEmp').querySelectorAll('input:checked')].map(c => c.value);
   const marcadas = () => [...$('aPerm').querySelectorAll('input:checked')].map(c => c.value);
-  const resumoMarcas = n => {
-    const m = (estado.permissoes || {})[n];
-    const ve = (estado.visiveis || {})[n];
-    return (m ? ['Conta', ...C.PERMISSOES.filter(([id]) => m.includes(id)).map(p => p[1])].join(', ') : 'permissões padrão') +
-      (ve && ve.length ? ' · vê só ' + ve.join(', ') : '');
+  /* As marcas de cada pessoa viram etiquetas: dá para comparar duas pessoas de relance, o que
+     o parágrafo corrido de antes não deixava. */
+  const etiquetas = n => {
+    const adm = n === estado.admin, caixa = el('div', 'tagsU');
+    const m = (estado.permissoes || {})[n] || C.PADRAO, ve = (estado.visiveis || {})[n];
+    if (adm) caixa.append(el('span', 'tagU', 'Administrador · acessa tudo'));
+    else for (const [id, rotulo] of C.PERMISSOES) if (m.includes(id)) caixa.append(el('span', 'tagU', rotulo));
+    if (adm || !ve || !ve.length || ve.length === (estado.empresas || []).length) caixa.append(el('span', 'tagU emp', 'todas as empresas'));
+    else for (const e of ve) caixa.append(el('span', 'tagU emp', e));
+    const senha = !temPin(n) ? 'ainda sem senha' : (estado.definida || {})[n] ? '' : 'vai criar a senha no próximo acesso';
+    if (senha) caixa.append(el('span', 'tagU av', senha));
+    return caixa;
   };
-  const abrirForm = nome => { editar(nome); $('aForm').hidden = false; $('aForm').scrollIntoView({ block: 'nearest' }); (nome ? $('aPin') : $('aNome')).focus(); };
-  const fecharForm = () => { editar(''); $('aForm').hidden = true; };
+  /* O formulário é um só e passeia pelo DOM: vai para dentro da linha de quem está sendo
+     alterado. Por isso guardamos a referência — enquanto ele está dentro da lista, refazer a
+     lista o tiraria do documento e o getElementById devolveria nulo. */
+  let formU = null;
+  const guardaForm = () => {
+    formU = formU || $('aForm');
+    /* Se por algum motivo ele ficou fora do documento, volta para o lugar dele antes de ser usado. */
+    if (formU && !formU.isConnected) $('aMsg').after(formU);
+    return formU;
+  };
+  const abrirForm = nome => {
+    guardaForm(); editar(nome); formU.hidden = false; listaUsuarios();
+    formU.scrollIntoView({ block: 'nearest' }); (nome ? $('aPin') : $('aNome')).focus();
+  };
+  const fecharForm = () => { guardaForm(); editar(''); formU.hidden = true; $('aMsg').after(formU); listaUsuarios(); };
   function listaUsuarios() {
+    guardaForm();
     const ordem = (estado.usuarios || []).slice().sort((x, y) => (y === estado.admin) - (x === estado.admin) || x.localeCompare(y, 'pt-BR'));
+    /* Tira o formulário da lista antes de refazê-la; ele volta para a linha certa logo abaixo. */
+    $('aMsg').after(formU);
     $('aLista').replaceChildren(...ordem.map(n => {
-      const adm = n === estado.admin, d = el('div', adm ? 'usu adm' : 'usu'), ed = el('button', '', 'Alterar');
-      ed.type = 'button'; ed.onclick = () => abrirForm(n);
-      const quem = el('span', '', n);
-      quem.append(el('small', '', 'Login: ' + logins()[n]));
-      quem.append(el('small', '', (adm ? 'Administrador · acessa tudo' : 'Usuário · ' + resumoMarcas(n)) +
-        (!temPin(n) ? ' · ainda sem senha' : (estado.definida || {})[n] ? '' : ' · vai criar a senha no próximo acesso')));
-      d.append(quem, ed);
+      const aberta = !formU.hidden && editando === n;
+      const d = el('div', 'fichaU' + (aberta ? ' aberta' : '')), linha = el('div', 'linhaU');
+      const ed = el('button', 'peqU', aberta ? 'Cancelar' : 'Alterar');
+      ed.type = 'button'; ed.onclick = () => aberta ? fecharForm() : abrirForm(n);
+      const quem = el('span', 'quemU');
+      quem.append(el('b', '', n), el('small', '', logins()[n]), etiquetas(n));
+      linha.append(quem, ed);
+      d.append(linha);
       if (n !== estado.admin) {
-        const x = el('button', 'x', 'Excluir'); x.type = 'button';
+        const x = el('button', 'x peqU', 'Excluir'); x.type = 'button';
         x.onclick = async () => {
           if (!confirm('Excluir o usuário “' + n + '”? As contagens já feitas continuam com o nome dele.')) return;
           if (servidor()) {
@@ -1161,10 +1205,11 @@
           }
           estado.usuarios = estado.usuarios.filter(u => u !== n);
           for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes', 'visiveis']) delete (estado[k] || {})[n];
-          salvar(); listaUsuarios(); fecharForm();
+          salvar(); fecharForm();
         };
-        d.append(x);
+        linha.append(x);
       }
+      if (aberta) d.append(formU);
       return d;
     }));
   }
@@ -1238,6 +1283,24 @@
   sugerir('aNome', 'aLogin');
   $('aNovo').onclick = () => abrirForm('');
   $('aCancelar').onclick = fecharForm;
+  /* Senha provisória: o administrador não precisa inventar uma, nem copiar à mão para mandar
+     à pessoa. Palavras simples de digitar num celular, com quatro números no fim. */
+  const PALAVRAS = ['abacaxi', 'jacare', 'girassol', 'manga', 'sereia', 'tucano', 'veleiro', 'coqueiro', 'pitanga', 'caju', 'tucunare', 'caravela'];
+  $('aGerar').onclick = () => {
+    const p1 = PALAVRAS[Math.floor(Math.random() * PALAVRAS.length)];
+    $('aPin').value = p1 + '-' + String(Math.floor(1000 + Math.random() * 9000));
+    $('aMsg').textContent = 'Senha provisória criada. Ela só vale depois de Salvar.';
+    $('aPin').focus(); $('aPin').select();
+  };
+  $('aCopiar').onclick = async () => {
+    const senha = $('aPin').value.trim(), login = C.normLogin($('aLogin').value);
+    if (!login) { $('aMsg').textContent = 'Preencha o login antes de copiar.'; return; }
+    const texto = 'Conferência de Estoque\n' + location.origin + location.pathname +
+      '\n\nLogin: ' + login + (senha ? '\nSenha provisória: ' + senha : '') +
+      (senha ? '\n\nNo primeiro acesso o app pede para você criar a sua senha.' : '');
+    try { await navigator.clipboard.writeText(texto); $('aMsg').textContent = 'Copiado. É só colar no WhatsApp.'; }
+    catch (e) { $('aMsg').textContent = 'Não consegui copiar. Clique dentro da janela e tente de novo.'; }
+  };
   $('aCodigo').onclick = () => { if (souAdmin() && confirm('Gerar um novo código? O anterior deixa de valer.')) novoCodigo(); };
   $('uCancelar').onclick = () => $('dUser').close();
   $('dUser').addEventListener('cancel', e => { if (!identificado()) e.preventDefault(); });
@@ -1914,7 +1977,8 @@
     },
     podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, semDonoDaLista,
     saldoInfo: () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } },
-    empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo };
+    empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo,
+    apelido, renomearAparelho, backupEm, temAdmin: () => !!estado.admin, quantosUsuarios: () => (estado.usuarios || []).length };
 
   /* Menu */
   const fechar = () => $('dMenu').close();
@@ -2216,7 +2280,11 @@
   $('mZerar').onclick = () => abrirTela('zerar');
   $('lNovo').onclick = () => { if (TELAS[tela].criar()) { gravar(); mostrarLista(); } };
   $('lVoltar').onclick = () => { $('dLista').close(); $('bMenu').onclick(); };
-  $('mBk').onclick = () => baixar('backup_conferencia_' + hoje() + '.json', C.backup(estado), 'application/json');
+  $('mBk').onclick = () => {
+    baixar('backup_conferencia_' + hoje() + '.json', C.backup(estado), 'application/json');
+    try { localStorage.setItem(BACKUPEM, hoje()); } catch (e) { /* sem memória: segue */ }
+    if (window.PC && window.PC.desk()) window.PC.pintar();
+  };
   $('mRs').onclick = () => { $('mFile').value = ''; $('mFile').click(); };
   $('mFile').onchange = async () => {
     const f = $('mFile').files[0];

@@ -98,8 +98,32 @@
     if (l.observacao) c.observacao = l.observacao;
     return c;
   }
-  const todasConf = async () =>
-    ((await rest('/conferencias?select=' + CAMPOS + '&order=numero.desc&limit=5000')) || []).map(objetoConf);
+  /* A lista inteira. As colunas e os três `join` do CAMPOS só servem para
+     remontar linha SEM `extra`, e hoje não há nenhuma: por isso vêm só
+     `numero,extra`, e as colunas são buscadas depois, apenas para as linhas
+     que precisarem. Medido em 23/12/2026: 132.653 bytes com os join, 75.860
+     sem eles. */
+  async function todasConf() {
+    const linhas = (await rest('/conferencias?select=numero,extra&order=numero.desc&limit=5000')) || [];
+    const bom = l => l.extra && typeof l.extra === 'object';
+    const faltam = linhas.filter(l => !bom(l)).map(l => Number(l.numero)).filter(Boolean);
+    if (!faltam.length) return linhas.filter(bom).map(l => l.extra);
+    const cru = (await rest('/conferencias?select=' + CAMPOS + '&numero=in.(' + faltam.join(',') + ')&limit=5000')) || [];
+    const porNumero = new Map(cru.map(l => [Number(l.numero), objetoConf(l)]));
+    return linhas.map(l => bom(l) ? l.extra : porNumero.get(Number(l.numero))).filter(Boolean);
+  }
+
+  /* Só as que estão abertas. É o que o sincronismo leva aos aparelhos, de 20
+     em 20 segundos: eram as 178 conferências inteiras (132.653 bytes), e são
+     4 (2.232 bytes).
+     A coluna `situacao` e o `concluida` de dentro do `extra` são sempre
+     gravados juntos, mas a lista de quem conta NÃO pode depender disso — uma
+     conferência sumida da tela de quem conta é o pior erro possível. Por isso
+     a consulta traz também qualquer linha cujo `extra` não diga que foi
+     concluída, e o filtro final continua sendo o mesmo de antes. */
+  const abertasConf = async () =>
+    ((await rest('/conferencias?select=' + CAMPOS + '&or=(situacao.eq.aberta,extra->>concluida.is.null)&order=numero.desc&limit=1000')) || [])
+      .map(objetoConf).filter(c => !c.concluida);
 
   const umaConf = async numero => {
     const r = await rest('/conferencias?select=id,empresa_id,data,' + CAMPOS + '&numero=eq.' + Number(numero) + '&limit=1');
@@ -339,8 +363,8 @@
   async function congelar() {
     const marca = KEY + '-congelado-em';
     if (localStorage.getItem(marca) === hoje()) return;
-    const todas = await todasConf();
-    for (const c of todas) if (!c.concluida && c.data < hoje()) { try { await guardarSaldo(c, false); } catch (e) { /* segue */ } }
+    /* Só as abertas interessam aqui, e elas já vêm filtradas. */
+    for (const c of await abertasConf()) if (c.data < hoje()) { try { await guardarSaldo(c, false); } catch (e) { /* segue */ } }
     try { localStorage.setItem(marca, hoje()); } catch (e) { /* sem espaço */ }
   }
 
@@ -371,7 +395,7 @@
     if (r.saldoEm) saida.saldoEm = r.saldoEm;
     if (!r.mesma && r.lista) saida.lista = r.lista;
     /* As conferencias que o sincronismo leva sao as que ainda estao abertas. */
-    try { saida.conferencias = (await todasConf()).filter(c => !c.concluida); } catch (e) { /* sem elas, a tela usa o que ja tem */ }
+    try { saida.conferencias = await abertasConf(); } catch (e) { /* sem elas, a tela usa o que ja tem */ }
     /* Os pedidos de recontagem, por empresa, como o Google entrega. */
     try {
       const m = await BA().carregar(), porId = {};

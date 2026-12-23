@@ -399,22 +399,86 @@
   }
 
   /* ---------- Configurações ---------- */
+  /* Cada linha diz também o ESTADO da coisa, não só o que ela faz: foi não saber que ninguém era
+     o dono da lista que travou os Cadastros em 23/12/2026 sem ninguém entender por quê. */
+  function dataBRcurta(iso) {
+    if (!iso) return '';
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00:00' : iso);
+    return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+  function faz(iso) {
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + 'T12:00:00' : iso);
+    if (isNaN(d)) return '';
+    const dias = Math.floor((Date.now() - d.getTime()) / 86400000);
+    return dias <= 0 ? 'hoje' : dias === 1 ? 'ontem' : 'há ' + dias + ' dias';
+  }
+  function estadoDaLinha(id) {
+    const A2 = A;
+    if (id === 'mUsuarios') return [(A2.quantosUsuarios() || 0) + (A2.quantosUsuarios() === 1 ? ' pessoa' : ' pessoas') +
+      (A2.souAdmin() ? ' · você é o administrador' : A2.temAdmin() ? '' : ' · nenhum administrador definido'), 'mut'];
+    if (id === 'mLista') {
+      const i = A2.infoLista(), q = i.quando ? new Date(i.quando) : null;
+      const quando = q && !isNaN(q) ? ' · ' + (faz(i.quando) === 'hoje' ? 'hoje às ' + q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : faz(i.quando)) : '';
+      if (i.origem === true) return ['Este computador é o dono da lista' + quando, ''];
+      if (A2.semDonoDaLista()) return ['Nenhum computador está marcado como dono da lista', 'at'];
+      return ['A lista vem de outro computador' + quando, 'at'];
+    }
+    if (id === 'mServ') return A.servidor() ? ['Conectado', ''] : ['Não conectado — as contagens não saem daqui', 'at'];
+    if (id === 'mSupa') {
+      const S = window.Supa || {};
+      if (S.ligado && S.ligado()) return ['Este computador entra pelo Supabase', ''];
+      if (S.configurado && S.configurado()) return ['Conectado, com a chavinha desligada', 'at'];
+      return ['', ''];
+    }
+    if (id === 'mBk') {
+      const em = A.backupEm();
+      return em ? ['Último baixado em ' + dataBRcurta(em) + ' · ' + faz(em), faz(em) === 'hoje' ? '' : 'at']
+        : ['Nenhum backup baixado neste computador', 'at'];
+    }
+    if (id === 'mNov') {
+      const n = (window.NOVIDADES || [])[0];
+      return n ? ['Versão ' + String(n[0]).split('').join('.') + ', de ' + n[1], 'mut'] : ['', ''];
+    }
+    return ['', ''];
+  }
+  function linhaCfg(id, nome, texto, acao) {
+    const lin = el('div', 'linhaCfg'), t = el('div');
+    t.append(el('strong', '', nome), el('small', '', texto));
+    const [est, cls] = estadoDaLinha(id);
+    if (est) t.append(el('small', 'estCfg' + (cls ? ' ' + cls : ''), est));
+    const b = botao(acao, () => $(id).click(), 'botao');
+    b.setAttribute('aria-label', acao + ': ' + nome);
+    lin.append(t, b);
+    return lin;
+  }
   function configuracoes(raiz) {
     const topo = el('div', 'topoPc'); topo.append(el('h1', '', 'Configurações'));
+    /* Cartão do aparelho: quem é este computador, com apelido que o usuário escolhe. Fica só
+       aqui dentro — os outros aparelhos não veem este nome. */
+    const cartao = el('div', 'cartaoApar');
+    cartao.append(el('b', '', A.apelido() || 'Este computador'));
+    cartao.append(botao(A.apelido() ? 'Renomear' : 'Dar um nome', () => {
+      const n = prompt('Como você chama este computador? (só aparece aqui)', A.apelido() || '');
+      if (n === null) return;
+      A.renomearAparelho(n.trim()); pintar();
+    }, 'botao peq'));
+    if ($('mAdmTxt').textContent) cartao.append(el('span', 'pilCfg', $('mAdmTxt').textContent));
+    cartao.append(el('span', 'pilCfg', document.querySelector('.versao').textContent));
     const colunas = el('div', 'colunas');
-    const bloco = (titulo, linhas) => {
+    const bloco = (titulo, linhas, perigo) => {
       const vis = linhas.filter(([id]) => !$(id).hidden && !($(id).closest('section') || {}).hidden);
       if (!vis.length) return '';
-      const s = el('section', 'bloco'), c = el('div', 'caixa');
-      s.append(el('h2', '', titulo), c);
-      for (const [id, nome, texto, acao] of vis) {
-        const lin = el('div', 'linhaCfg'), t = el('div');
-        t.append(el('strong', '', nome), el('small', '', texto));
-        const b = botao(acao, () => $(id).click(), 'botao');
-        b.setAttribute('aria-label', acao + ': ' + nome);
-        lin.append(t, b); c.append(lin);
-      }
-      return s;
+      const s2 = el('section', 'bloco');
+      s2.append(el('h2', '', titulo));
+      const dentro = vis.map(([id, nome, texto, acao]) => linhaCfg(id, nome, texto, acao));
+      if (!perigo) { const c = el('div', 'caixa'); c.append(...dentro); s2.append(c); return s2; }
+      /* Apagar contagens e saldos fica recolhido: não precisa estar à mão o dia inteiro. */
+      const det = el('details', 'caixa perigoCfg'), res = el('summary');
+      res.append(el('span', 'x', '⚠'), el('span', '', 'Apagar contagens e saldos'), el('span', 'mais', 'Mostrar'));
+      det.append(res, ...dentro);
+      det.ontoggle = () => { res.querySelector('.mais').textContent = det.open ? 'Esconder' : 'Mostrar'; };
+      s2.append(det);
+      return s2;
     };
     const a = el('div'), b = el('div');
     a.append(bloco('PESSOAS E APARELHOS', [
@@ -422,18 +486,17 @@
       ['mUsuarios', 'Usuários', 'Quem tem acesso, permissões e senha', 'Abrir'],
       ['mLink', 'Ligar um celular ou tablet', 'Envia o link de conexão', 'Enviar'],
       ['mLista', 'Enviar lista de itens', 'Os aparelhos recebem itens e saldo', 'Enviar'],
-      ['mServ', 'Conexão com o Google', A.servidor() ? 'Este computador está conectado' : 'Servidor central das contagens', 'Abrir'],
-      ['mSupa', 'Conexão com o Supabase', (window.Supa || {}).ligado && window.Supa.ligado() ? 'Este computador entra pelo Supabase'
-        : (window.Supa || {}).configurado && window.Supa.configurado() ? 'Conectado, com a chavinha desligada' : 'Banco novo: endereço, chave e a chavinha do login', 'Abrir']]),
-    bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]));
+      ['mServ', 'Conexão com o Google', 'Servidor central das contagens', 'Abrir'],
+      ['mSupa', 'Conexão com o Supabase', 'Banco novo: endereço, chave e a chavinha do login', 'Abrir']]));
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],
       ['mRs', 'Restaurar backup', 'Substitui os dados deste computador', 'Restaurar']]),
-    bloco('ZERAR (CUIDADO)', [
+    bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]),
+    bloco('ZERAR DADOS', [
       ['mNova', 'Zerar um grupo', 'Apaga contagens, saldo e observações do grupo', 'Zerar'],
-      ['mZerar', 'Zerar saldos da empresa', 'Baixa um backup antes', 'Zerar']]));
+      ['mZerar', 'Zerar saldos da empresa', 'Baixa um backup antes', 'Zerar']], true));
     colunas.append(a, b);
-    raiz.replaceChildren(topo, colunas, el('p', 'nota', [$('mAdmTxt').textContent, document.querySelector('.versao').textContent].filter(Boolean).join(' · ')));
+    raiz.replaceChildren(topo, cartao, colunas);
   }
 
   telas.cad = cadastros; telas.config = configuracoes;
