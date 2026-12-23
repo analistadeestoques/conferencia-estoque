@@ -412,9 +412,9 @@
   /* ====================================================================
      AS MARCAÇÕES DA TELA DE CONFERÊNCIA
      ==================================================================== */
-  /* Empresa que o banco não conhece é erro, nunca mapa vazio: mapa vazio
-     apagaria da tela as marcações do dia. */
-  const empresaDasMarcas = async d => {
+  /* Empresa que o banco não conhece é erro, nunca resposta vazia: um mapa
+     vazio apagaria da tela as marcações do dia. */
+  const empresaDoPedido = async d => {
     const empresaId = (await BA().carregar()).empresas[d.empresa];
     if (!empresaId) throw new Error('A empresa ' + d.empresa + ' não está no banco.');
     return empresaId;
@@ -422,7 +422,7 @@
   const lerMarcas = (empresaId, data, filtro) => rest('/marcacoes?select=chave,conteudo&empresa_id=eq.' +
     empresaId + '&data=eq.' + data + filtro);
   async function marcacoes(d) {
-    const linhas = await lerMarcas(await empresaDasMarcas(d), d.data, '&limit=5000');
+    const linhas = await lerMarcas(await empresaDoPedido(d), d.data, '&limit=5000');
     const marcas = {};
     for (const l of linhas || []) marcas[l.chave] = l.conteudo;
     return { ok: true, marcas: marcas };
@@ -437,7 +437,7 @@
      relido, nunca montado na memória: assim aparece também o que foi marcado
      em outro computador. */
   async function marcar(d) {
-    const empresaId = await empresaDasMarcas(d);
+    const empresaId = await empresaDoPedido(d);
     /* a chave tem `&` e `|`: sem codificar, o endereço quebra */
     const linha = await lerMarcas(empresaId, d.data, '&chave=eq.' + encodeURIComponent(d.item));
     const antes = linha && linha[0] && linha[0].conteudo;
@@ -454,6 +454,30 @@
     await inserir('marcacoes', [{ empresa_id: empresaId, data: d.data, chave: d.item,
       conteudo: conteudo, gravado_em: agora() }], 'empresa_id,data,chave');
     return marcacoes(d);
+  }
+
+  /* ====================================================================
+     OS RESULTADOS GUARDADOS
+     ==================================================================== */
+  /* São duas tabelas: `resultados`, das conferências com número, e
+     `resultados_dia`, do caminho Sem ID (por data), que vem com
+     `conferencia: null`. */
+  async function comparacoes(d) {
+    const filtro = '&empresa_id=eq.' + await empresaDoPedido(d) +
+      '&data=gte.' + d.ano + '-01-01&data=lte.' + d.ano + '-12-31&limit=5000';
+    const comNumero = (await rest('/resultados?select=conferencia,data,itens' + filtro)) || [];
+    const semNumero = (await rest('/resultados_dia?select=data,itens' + filtro)) || [];
+    return { ok: true, resultados: comNumero.map(l => ({ conferencia: Number(l.conferencia), data: l.data, itens: l.itens }))
+      .concat(semNumero.map(l => ({ conferencia: null, data: l.data, itens: l.itens }))) };
+  }
+  /* A tela só chama este quando NÃO há número de conferência (com número, o
+     caminho é concluirConferencia). Um resultado por empresa e dia: guardar o
+     mesmo dia de novo substitui. */
+  async function salvarComparacao(d) {
+    const r = d.resultado;
+    await inserir('resultados_dia', [{ empresa_id: await empresaDoPedido(d), data: r.data,
+      itens: r.itens, gravado_em: agora() }], 'empresa_id,data');
+    return { ok: true };
   }
 
   /* ====================================================================
@@ -644,7 +668,7 @@
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
     salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista,
-    marcacoes, marcar };
+    marcacoes, marcar, comparacoes, salvarComparacao };
 
   /* `google` é a função que faria o pedido ao Google. Só a ponte das
      contagens a usa; as outras ações não falam mais com ele. */
