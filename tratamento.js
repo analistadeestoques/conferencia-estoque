@@ -89,9 +89,10 @@
   /* Depois da virada o banco é o original: não se escreve a cópia por cima dele. */
   const copiarConf = l => { try { if (window.Banco && l && !noBanco('criarConferencia')) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   /* Etapa 9: as marcacoes e os resultados guardados tambem podem vir do
-     banco. Gravar continua sendo no Google -- e a planilha de faltas
-     tambem, que esta etapa nao toca. */
+     banco. Com a chavinha `tratamento` ligada, ele e o unico lugar (ler e
+     gravar); a planilha de faltas continua sendo do Google. */
   async function marcacoesDe(emp, data) {
+    if (noBanco('marcacoes')) return (await chamar('marcacoes', { empresa: emp, data })).marcas || {};
     if (window.Banco) {
       try { const r = await window.Banco.lerMarcacoes(emp, data); if (r) return r; } catch (e) { /* vale o Google */ }
     }
@@ -100,6 +101,7 @@
     return r.marcas || {};
   }
   async function resultadosDe(emp, ano, prazo) {
+    if (noBanco('comparacoes')) return (await chamar('comparacoes', { empresa: emp, ano: ano }, prazo)).resultados || [];
     if (window.Banco) {
       try { const r = await window.Banco.lerResultados(emp, ano); if (r) return r; } catch (e) { /* vale o Google */ }
     }
@@ -1287,7 +1289,10 @@
       const pSaldos = (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
         .then(x => x || pedirSaldosAoGoogle());
       pSaldos.catch(() => {});
-      const pMarcas = consultar(dias.length + 1, () => marcacoesDe(emp, data).then(marcas => ({ marcas: marcas }))).catch(() => null);
+      const pMarcas = consultar(dias.length + 1, () => marcacoesDe(emp, data).then(marcas => ({ marcas: marcas })))
+        /* Marcações do banco não podem sumir da tela: o erro sobe até o fim de `buscar`. */
+        .catch(e => { if (noBanco('marcacoes')) throw e; return null; });
+      pMarcas.catch(() => {}); /* o erro é tratado no await abaixo */
       pLista.catch(() => {}); /* o erro é tratado no await abaixo */
       const contagens = await pContagens;
       if (v !== vez) return;
