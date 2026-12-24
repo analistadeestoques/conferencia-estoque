@@ -1945,9 +1945,13 @@
   /* A lista de aparelhos que se anunciaram, com o que cada um está usando. */
   async function mostrarAparelhos() {
     const alvo = $('sbAparelhosLista');
-    /* Barrinha com brilho passando, em vez do texto parado. */
-    alvo.replaceChildren(Object.assign(el('span', 'carregando'), { title: 'Carregando' }));
-    alvo.setAttribute('aria-label', 'Carregando');
+    /* Barrinha com brilho passando, em vez do texto parado. O nome acessível vai na
+       própria barrinha, não no alvo: o alvo é reaproveitado para a lista pronta, e um
+       aria-label nele faria o leitor de tela chamar a lista inteira de "Carregando". */
+    const carregando = el('span', 'carregando');
+    carregando.setAttribute('role', 'status');
+    carregando.setAttribute('aria-label', 'Carregando');
+    alvo.replaceChildren(carregando);
     let lista = null;
     try { lista = await window.Virada.listarAparelhos(); } catch (e) { lista = null; }
     if (!lista) return (alvo.textContent = 'Não consegui ler a lista de aparelhos agora.');
