@@ -212,7 +212,7 @@
     obs.placeholder = 'Observação (opcional)'; obs.setAttribute('aria-label', 'Observação'); obs.style.cssText = 'width:100%;min-height:64px;margin:8px 0';
     const radios = MOTIVOS_ENC.map(t => {
       const l = el('label', ''), r = document.createElement('input'); r.type = 'radio'; r.name = 'encMot'; r.value = t;
-      l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid #dfe4ea;border-radius:10px;margin:0 0 8px;cursor:pointer';
+      l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd-2);border-radius:10px;margin:0 0 8px;cursor:pointer';
       l.append(r, el('span', '', t)); return l;
     });
     const ok = botao('Encerrar conferência', async () => {

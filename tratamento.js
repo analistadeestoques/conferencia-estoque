@@ -490,12 +490,12 @@
       : 'Este computador não está logado no Supabase. Ligue também a chavinha do login e entre de novo.'));
     const veio = window.Banco.comoVeio && window.Banco.comoVeio();
     if (veio) corpo.append(el('p', 'nota', 'Último saldo guardado desta tela veio ' + (veio.de === 'banco' ? 'do banco' : 'do Google') + ', em ' + (veio.ms / 1000).toFixed(1) + 's.'));
-    corpo.append(lin('Itens iguais nos dois lados', r.iguais, tudoIgual ? '#0a7a4a' : ''));
-    if (r.diferentes.length) corpo.append(lin('Quantidade diferente', r.diferentes.length, '#b00020'));
-    if (r.soNoGoogle.length) corpo.append(lin('Só na planilha', r.soNoGoogle.length, '#b00020'));
-    if (r.soNoBanco.length) corpo.append(lin('Só no banco', r.soNoBanco.length, '#b00020'));
+    corpo.append(lin('Itens iguais nos dois lados', r.iguais, tudoIgual ? 'var(--tx-ok)' : ''));
+    if (r.diferentes.length) corpo.append(lin('Quantidade diferente', r.diferentes.length, 'var(--erro)'));
+    if (r.soNoGoogle.length) corpo.append(lin('Só na planilha', r.soNoGoogle.length, 'var(--erro)'));
+    if (r.soNoBanco.length) corpo.append(lin('Só no banco', r.soNoBanco.length, 'var(--erro)'));
     if (r.semId || g.semId) corpo.append(lin('Contagens sem ID (fora da comparação)', Math.max(r.semId, g.semId)));
-    if (g.semItem.length) corpo.append(lin('Itens que não existem no banco', g.semItem.length, '#8a6d00'));
+    if (g.semItem.length) corpo.append(lin('Itens que não existem no banco', g.semItem.length, 'var(--tx-sobra)'));
     for (const d of r.diferentes.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': planilha ' + d.planilha + ' · banco ' + d.banco));
     for (const d of r.soNoGoogle.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': ' + d.motivo));
     for (const n of g.semItem.slice(0, 20)) corpo.append(el('p', 'nota', 'sem par no banco: ' + n));
@@ -658,7 +658,7 @@
     $(id).replaceChildren(el('b', '', dif.length ? 'Itens com falta ou sobra' : 'Nenhum item com falta ou sobra.'), ...dif.map(i => {
       const d = el('div', 'linha entre'), q = el('b', '', (i.tipo === 'falta' ? 'Falta ' : 'Sobra ') + C.sinal(i.dif));
       d.style.cssText = 'padding:6px 0;border-bottom:1px solid var(--bd);flex-wrap:nowrap';
-      q.style.cssText = 'white-space:nowrap;color:' + (i.tipo === 'falta' ? '#b00020' : '#1b6e3a');
+      q.style.cssText = 'white-space:nowrap;color:' + (i.tipo === 'falta' ? 'var(--erro)' : 'var(--tx-ok)');
       d.append(el('span', '', i.nome + nota(i)), q);
       return d;
     }));
@@ -838,7 +838,7 @@
     trilho.append(...nomes.map((n, i) => {
       const e = el('div'), faixa = el('div'), nome = el('div', '', (i < atual ? '✔ ' : '') + n);
       e.style.flex = '1';
-      faixa.style.cssText = 'height:6px;border-radius:3px;background:' + (i < atual ? '#1b6e3a' : i === atual ? (aviso ? '#b7791f' : '#172c4c') : '#d9dce1');
+      faixa.style.cssText = 'height:6px;border-radius:3px;background:' + (i < atual ? 'var(--tx-ok)' : i === atual ? (aviso ? 'var(--tx-sobra)' : 'var(--ac)') : 'var(--bd)');
       nome.style.cssText = 'font-size:12px;margin-top:4px;font-weight:' + (i === atual ? 700 : 400) + ';opacity:' + (i <= atual ? 1 : .5);
       e.append(faixa, nome); return e;
     }));
@@ -988,7 +988,7 @@
     $('mLote').replaceChildren(...blocosMotel().map(b => {
       const cx = el('div'), tit = el('div');
       cx.style.cssText = 'border:1px solid var(--bd);border-radius:10px;margin-bottom:10px;overflow:hidden';
-      tit.style.cssText = 'padding:8px 12px;background:#f4f1ea;font-weight:700;display:flex;gap:8px;align-items:center';
+      tit.style.cssText = 'padding:8px 12px;background:var(--bg);font-weight:700;display:flex;gap:8px;align-items:center';
       const quantos = el('small', 'nota', qtd(linhasMotel(b).length, 'produto para a planilha', 'produtos para a planilha'));
       quantos.style.marginLeft = 'auto';
       tit.append(el('span', '', NOME_BLOCO[b]), quantos);
