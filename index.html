@@ -155,9 +155,9 @@ header select{flex:1;min-width:150px;width:0}
 
 body.fora>:not(dialog,script){visibility:hidden}
 /* Celular sem nada para contar: robôs jogando xadrez */
-body.semContagem :is(#prog,#bLupa,#bTec,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
+body.semContagem :is(#progLinha,#bLupa,#bTec,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
 /* Antes de aceitar: robôs; as contagens ficam na caixa do topo */
-body.aAceitar :is(#prog,#bLupa,#bTec,#q,#bPronto,#faixa,#bImpConf,.linhaStat){display:none!important}
+body.aAceitar :is(#progLinha,#bLupa,#bTec,#q,#bPronto,#faixa,#bImpConf,.linhaStat){display:none!important}
 .ocioso{text-align:center;padding:12px 0}
 .ocioso svg{display:block;width:100%;max-width:460px;margin:0 auto}
 .ocioso h3{margin:16px 0 6px;font-size:20px}.ocioso p{margin:0;opacity:.7}
@@ -212,7 +212,7 @@ footer:not(:has(button:not([hidden]))){display:none}
 #desfazer[hidden]{display:none}
 .mot{display:flex;gap:8px;margin-bottom:8px}.mot button{flex:1;text-align:left}.mot input{width:6.5em}
 #motResto{font-weight:700}#motResto.erro{color:var(--tx-falta)}
-.soCel,#onde,#bLupa,#bTec,#pLocal,#prog,#faixa,#chipsConf,#bRecont,#bPronto{display:none}
+.soCel,#onde,#bLupa,#bTec,#pLocal,#progLinha,#faixa,#chipsConf,#bRecont,#bPronto{display:none}
 button.rec{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px}
 button.rec span{min-width:0}button.rec b,button.rec strong,button.rec small{display:block;overflow-wrap:anywhere}button.rec b{color:var(--ac-tx)}button.rec small{font-weight:400;color:var(--mut)}
 button.rec em{flex:none;font-style:normal;font-size:13px;font-weight:700;color:var(--ac-tx);background:var(--destaque);border-radius:99px;padding:4px 10px}
@@ -285,12 +285,14 @@ header #pLocal #menuF #abas{display:none}
 #pLocal button{font-size:14px;min-height:44px;padding:4px 6px;overflow-wrap:anywhere}
 #pLocal button[aria-pressed=true]{background:var(--ac);border-color:var(--ac-bd);color:#fff}
 header.escolhendo{max-height:100vh;max-height:100dvh;overflow-y:auto}
-#prog{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;color:#fff;min-height:32px;padding:0;font-size:13px;font-weight:400;white-space:nowrap}
+/* O número de itens que faltam é um botão: leva ao próximo sem contagem. */
+#progLinha{display:flex;align-items:center;gap:4px}#bFalta{flex:none;width:44px;min-width:44px;min-height:44px;padding:0;margin:-6px -4px -6px 0;border:0;background:none;box-shadow:none}#bFalta b{display:inline-block;min-width:28px;height:28px;border-radius:14px;background:var(--realce);color:#1a0d00;font-size:14px;line-height:28px;padding:0 6px}
+#prog{display:flex;flex:1;min-width:0;align-items:center;gap:8px;background:none;border:0;color:#fff;min-height:32px;padding:0;font-size:13px;font-weight:400;white-space:nowrap}
 .trilho{display:block;flex:1;min-width:30px;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}.trilho>span{display:block;height:100%;background:#ffffff;width:0;transition:width .55s cubic-bezier(.22,.8,.3,1)}
 #progSaldo:not(:empty){border-left:1px solid rgba(255,255,255,.5);padding-left:8px}
 #progSaldo.velho,#fxVelho{background:var(--aviso);color:var(--aviso-tx);border:0;border-radius:8px;padding:2px 8px;font-weight:700;font-style:normal}
 .linhaStat{margin:0}
-header.recolhido{padding:0}header.recolhido>*:not(#faixa):not(#chipsConf):not(#prog):not(.linhaQ){display:none!important}
+header.recolhido{padding:0}header.recolhido>*:not(#faixa):not(#chipsConf):not(#progLinha):not(.linhaQ){display:none!important}
 header.recolhido #faixa{display:block;width:100%;background:none;border:0;border-radius:0;padding:0;color:#fff;text-align:left}
 /* Com filtros (#0001, #0002…): ao rolar, some só o que fica acima deles; filtros e andamento ficam. */
 header.recolhido:has(#chipsConf:not([hidden])){padding:8px 10px 0}
@@ -444,7 +446,7 @@ button.opc.nov{border:1px solid var(--bd);border-radius:14px}
 #dMotel .topo h3{color:#fff}
 #dMotel .topo button{flex:none;background:transparent;border:0;color:#fff;font-weight:700;min-height:44px}
 /* Apartamentos abertos: o topo do app continua; saem dele só os controles da lista de itens. */
-body.comAptos #bLupa,body.comAptos #bRecont,body.comAptos #bPronto,body.comAptos header .funil,body.comAptos #q,body.comAptos #chipsConf,body.comAptos #painelF,body.comAptos #prog,body.comAptos header .linhaStat{display:none!important}
+body.comAptos #bLupa,body.comAptos #bRecont,body.comAptos #bPronto,body.comAptos header .funil,body.comAptos #q,body.comAptos #chipsConf,body.comAptos #painelF,body.comAptos #progLinha,body.comAptos header .linhaStat{display:none!important}
 body.comAptos #dMotel{padding-top:10px}
 body.comAptos #dMotel .topo{position:static;background:transparent;color:var(--tx);margin:0 0 4px;padding:0}
 body.comAptos #dMotel .topo h3,body.comAptos #dMotel .topo button{color:var(--tx)}
@@ -863,7 +865,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
     </select>
   </div>
   <div id="pLocal" hidden></div>
-  <button type="button" id="prog" aria-label="Ocultar o topo"><span class="trilho"><span id="progBarra"></span></span><span id="progN"></span><span aria-hidden="true">▴</span></button>
+  <div id="progLinha"><button type="button" id="prog" aria-label="Ocultar o topo"><span class="trilho"><span id="progBarra"></span></span><span id="progN"></span><span aria-hidden="true">▴</span></button><button type="button" id="bFalta" hidden><b></b></button></div>
   <div class="row linhaStat">
     <span id="stat"></span>
     <span class="quem" id="listaInfo"></span>

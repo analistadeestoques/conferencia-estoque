@@ -257,7 +257,11 @@
     const feitos = total - faltam, largura = (total ? 100 * feitos / total : 0) + '%';
     const visao = { div: 'Divergências', recont: 'Recontagem', nao_contado: 'Não contados' }[$('filtro').value];
     $('progBarra').style.width = $('fxBarra').style.width = largura;
-    $('progN').textContent = feitos + ' de ' + total + (visao ? ' · ' + visao : '');
+    /* A barra já mostra o andamento; ao lado dela fica só quantos faltam, que some quando acaba. */
+    $('progN').textContent = visao || '';
+    $('bFalta').hidden = !faltam; $('bFalta').firstChild.textContent = faltam;
+    $('bFalta').setAttribute('aria-label', (faltam === 1 ? 'Falta 1 item' : 'Faltam ' + faltam + ' itens') + ': ir ao próximo sem contagem');
+    $('prog').setAttribute('aria-label', feitos + ' de ' + total + ' contados. Ocultar ou mostrar o topo');
     $('fxN').textContent = feitos + '/' + total + (visao ? ' · ' + visao : '');
     $('fxRec').hidden = !n.recont;
     $('bPronto').hidden = !(total && !faltam);
@@ -2674,6 +2678,23 @@
     window.scrollTo({ top: 0 });
   };
   $('faixa').onclick = () => recolher(false);
+  /* Leva ao próximo item sem contagem, na ordem da tela; depois do último, volta ao primeiro. */
+  let ultimoFalta = '';
+  function irAoQueFalta() {
+    const achar = () => [...document.querySelectorAll('#lista .it')];
+    let todos = achar();
+    if (!todos.some(d => d.classList.contains('nao_contado'))) { organizando = ''; $('q').value = ''; $('filtro').value = recontando() ? 'recont' : ''; lista(); todos = achar(); }
+    const campo = d => d.querySelector('.valor'), de = todos.findIndex(d => campo(d) && campo(d).dataset.id === ultimoFalta);
+    const falta = todos.map((d, n) => n).filter(n => todos[n].classList.contains('nao_contado') && campo(todos[n]));
+    if (!falta.length) return;
+    const n = falta.find(x => x > de), d = todos[n === undefined ? falta[0] : n];
+    fecharLocal(); fecharMenus();
+    todos.forEach(x => x.classList.remove('destaque')); d.classList.add('destaque');
+    ultimoFalta = campo(d).dataset.id;
+    d.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    campo(d).focus({ preventScroll: true });
+  }
+  $('bFalta').onclick = irAoQueFalta;
   $('prog').onclick = () => { fecharBusca(); recolher(!topo.classList.contains('recolhido')); };
   addEventListener('scroll', () => {
     if (!matchMedia('(max-width:720px)').matches || topo.classList.contains('recolhido')) return;

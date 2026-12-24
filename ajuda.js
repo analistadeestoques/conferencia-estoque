@@ -22,7 +22,7 @@ window.AJUDA = {
         'Neste botão de ajuda, em Aparência, dá para mudar o tema, o tamanho da letra e ligar som ou vibração ao gravar.'
       ]],
       ['3. Andamento e busca', [
-        'A barra abaixo dos filtros #0001, #0002… mostra quantos itens já foram contados (por exemplo, 1 de 21).',
+        'A barra abaixo dos filtros #0001, #0002… mostra o andamento. O número laranja ao lado é quantos itens faltam: toque nele para ir ao próximo sem contagem.',
         'Ao rolar a lista, o topo some e ficam só os filtros #0001, #0002… e a barra de andamento. Toque na barra para mostrar o topo de novo.',
         'A lupa busca um item pelo nome ou pelo código.'
       ]],
