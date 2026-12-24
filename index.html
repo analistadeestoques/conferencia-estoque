@@ -692,6 +692,24 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px 64px}footer{left:160p
    @keyframes pega, porque recomeca quando o elemento volta a ser desenhado. */
 @keyframes sobeBarra{from{transform:translateY(140%);opacity:0}to{transform:none;opacity:1}}
 #desfazer:not([hidden]){animation:sobeBarra .34s cubic-bezier(.2,.9,.25,1)}
+
+/* 4 · lancou o ultimo item: "Enviar" sobe pelo rodape.
+   O rodape se esconde sozinho quando nao tem botao, entao a animacao recomeca
+   quando ele volta a ser desenhado. */
+@keyframes sobeRodape{from{transform:translateY(110%)}to{transform:none}}
+footer:has(button:not([hidden])){animation:sobeRodape .42s cubic-bezier(.2,.9,.25,1)}
+
+/* 6 · trocou o filtro: os cartoes entram um atras do outro.
+   So com a classe .filtrou, posta pelo app quando o filtro ou o setor muda —
+   a lista e redesenhada a cada tecla digitada, e sem isso piscaria inteira. */
+@keyframes entraIt{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+/* do 5o em diante todos entram juntos, no ultimo tempo: sem isso, o 6o apareceria
+   antes do 2o, porque ficaria com atraso zero. */
+#lista.filtrou .it{animation:entraIt .34s cubic-bezier(.22,.8,.3,1) backwards;animation-delay:180ms}
+#lista.filtrou .it:nth-child(1){animation-delay:0ms}
+#lista.filtrou .it:nth-child(2){animation-delay:45ms}
+#lista.filtrou .it:nth-child(3){animation-delay:90ms}
+#lista.filtrou .it:nth-child(4){animation-delay:135ms}
 </style>
 <script src="modo.js"></script>
 </head>

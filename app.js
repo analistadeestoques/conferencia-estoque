@@ -539,9 +539,24 @@
     if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
       : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
     $('lista').replaceChildren(...nos);
+    marcarTroca(loc() + '|' + s.id + '|' + f);
     ajustarTitulos();
     status();
     avisos();
+  }
+
+  /* A lista e redesenhada a cada tecla digitada. A animacao de entrada dos cartoes
+     so vale quando a pessoa trocou de filtro, de setor ou de local — senao a lista
+     inteira piscaria a cada digito. */
+  let vistaAnterior = null, tempoFiltrou = null;
+  function marcarTroca(vista) {
+    if (vistaAnterior === null) return (vistaAnterior = vista);
+    if (vista === vistaAnterior) return;
+    vistaAnterior = vista;
+    const l = $('lista');
+    l.classList.add('filtrou');
+    clearTimeout(tempoFiltrou);
+    tempoFiltrou = setTimeout(() => l.classList.remove('filtrou'), 600);
   }
 
   /* Data da lista recebida e recontagem pedida pelo administrador. */
