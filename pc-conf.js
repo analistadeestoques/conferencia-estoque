@@ -633,7 +633,7 @@
   const OCULTAR = 'conferencia-estoque-v1-req-ocultar-zeradas';
   const IGNORADOS = 'conferencia-estoque-v1-req-ignorados';
   const lembrada = () => { try { return localStorage.getItem(LEMBRA) || ''; } catch (e) { return ''; } };
-  const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
+  const escolherReq = id => { rq.id = String(id); rq.colar = null; rq.grupo = null; rq.aviso = ''; try { localStorage.setItem(LEMBRA, rq.id); } catch (e) { /* sem memória: segue */ } };
   /* "Ocultar zeradas" vale para o computador (não por requisição); "ignorados" é por requisição e por item. */
   const ocultarZeradas = () => { try { return localStorage.getItem(OCULTAR) === '1'; } catch (e) { return false; } };
   const marcarOcultar = v => { try { localStorage.setItem(OCULTAR, v ? '1' : '0'); } catch (e) { /* sem memória: segue */ } };
@@ -1012,6 +1012,11 @@
     }
 
     const itens = itensDaReq(r), saldo = rq.saldos[r.id] || saldoDoApp(r);
+    /* Sugestão nº 27: ver um grupo por vez. Só muda o que aparece; vale para esta requisição, enquanto a tela está aberta. */
+    const doGrupo = g => itensDaReq(Object.assign({}, r, { grupos: [g] })), nomeG = g => Q.nomeGrupo(empDe(r), g);
+    const gruposReq = r.grupos.map(g => [g, doGrupo(g).length]).filter(x => x[1]);
+    const grupo = rq.grupo && rq.grupo.id === r.id && gruposReq.length > 1 && gruposReq.some(x => x[0] === rq.grupo.g) ? rq.grupo.g : '';
+    const mostrados = grupo ? doGrupo(grupo) : itens;
     const saldoDe = k => saldo && saldo.q[k] !== undefined ? saldo.q[k] : null;
     const pedirDe = k => Q.requisitar(colunasDe(r, k), saldoDe(k));
     const resumo = el('strong'), info = el('span', 'nota');
@@ -1019,22 +1024,32 @@
     const bSaldo = botao(saldo && saldo.app ? 'Informar outro saldo' : 'Informar saldo', () => { rq.colar = { id: r.id, texto: '', mostrar: 'todos', escolhas: {} }; P.pintar(); scrollTo(0, 0); }, saldo ? 'btn' : 'btn p');
     bSaldo.id = 'pcInformarReq'; bSaldo.disabled = !itens.length;
     /* Itens ignorados (não serão pedidos) saem da contagem e do pedido, mas continuam na lista, marcados. */
-    const pedir = itens.filter(l => !ignorado(r, l.k));
+    const pedir = mostrados.filter(l => !ignorado(r, l.k)), quantosPedir = ls => ls.filter(l => !ignorado(r, l.k) && pedirDe(l.k) > 0).length;
     const esq = el('div', 'resumoReq');
     if (saldo) {
-      const n = pedir.filter(l => pedirDe(l.k) > 0).length, sem = pedir.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
-      resumo.textContent = 'Requisitar ' + n + (n === 1 ? ' item' : ' itens') + ' no HITS PMS';
+      const n = quantosPedir(mostrados), sem = pedir.filter(l => saldoDe(l.k) === null && idealDe(r, l.k) !== null).length;
+      resumo.textContent = 'Requisitar ' + n + (n === 1 ? ' item' : ' itens') + (grupo ? ' de ' + nomeG(grupo) : '') + ' no HITS PMS';
       info.textContent = saldo.app ? 'Saldo de hoje, ' + (saldo.hora ? 'às ' + saldo.hora : 'já gravado no app') + (saldo.por ? ' · ' + saldo.por : '') : 'Saldo informado ' + quandoSaldo(saldo);
       esq.append(resumo, info);
+      if (grupo) { const t = quantosPedir(itens); esq.append(el('span', 'nota', 'Todos os grupos: ' + t + (t === 1 ? ' item' : ' itens'))); }
       if (sem) esq.append(el('strong', 'semSaldo', sem + (sem === 1 ? ' item sem saldo' : ' itens sem saldo')));
     } else {
-      info.textContent = itens.length + (itens.length === 1 ? ' item' : ' itens') + ' · saldo ainda não informado';
+      info.textContent = mostrados.length + (mostrados.length === 1 ? ' item' : ' itens') + (grupo ? ' de ' + nomeG(grupo) : '') + ' · saldo ainda não informado';
       esq.append(info);
     }
     const chk = el('label', 'ocultarZeradas'), cx = el('input'); cx.type = 'checkbox'; cx.checked = ocultarZeradas();
     cx.onchange = () => { marcarOcultar(cx.checked); P.pintar(); };
     chk.append(cx, document.createTextNode(' Ocultar zeradas'));
-    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); acoes.append(chk, bSaldo); barra.append(esq, acoes);
+    const barra = el('div', 'barraReq'); const acoes = el('div', 'acoesPc'); 
+    if (gruposReq.length > 1) {
+      const sel = el('select', 'grupoReq' + (grupo ? ' on' : ''));
+      sel.id = 'pcGrupoReq'; sel.setAttribute('aria-label', 'Grupo');
+      sel.append(...[['', 'Todos os grupos (' + itens.length + ')'], ...gruposReq.map(([g, n]) => [g, nomeG(g) + ' (' + n + ')'])].map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
+      sel.value = grupo;
+      sel.onchange = () => { rq.grupo = { id: r.id, g: sel.value }; P.pintar(); $('pcGrupoReq').focus(); };
+      acoes.append(sel);
+    }
+    acoes.append(chk, bSaldo); barra.append(esq, acoes);
 
     /* Sugestão nº 14: o PDV é controlado em dose, mas a requisição no HITS é feita em garrafa.
        Onde a requisição tem as colunas Garrafas × Doses por garrafa, o que falta em dose vira
@@ -1054,7 +1069,7 @@
         el('small', 'nota', C.fmt(q) + (q === 1 ? ' dose' : ' doses')));
       return caixa;
     };
-    const visiveis = itens.filter(l => !ocultarZeradas() || !saldo || ignorado(r, l.k) || pedirDe(l.k) !== 0);
+    const visiveis = mostrados.filter(l => !ocultarZeradas() || !saldo || ignorado(r, l.k) || pedirDe(l.k) !== 0);
     const caixa = el('div', 'caixa rolar');
     const tabReqDia = tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }, ''], visiveis.map(l => {
       const tr = el('tr', ignorado(r, l.k) ? 'ignorado' : ''), q = pedirDe(l.k), s = saldoDe(l.k);
@@ -1070,7 +1085,7 @@
     caixa.append(tabReqDia);
     if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
     else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));
-    else if (!visiveis.length) caixa.append(el('p', 'nota', 'Nenhum item com requisição a fazer. Desmarque "Ocultar zeradas" para ver todos.'));
+    else if (!visiveis.length) caixa.append(el('p', 'nota', 'Nenhum item com requisição a fazer' + (grupo ? ' em ' + nomeG(grupo) : '') + '. Desmarque "Ocultar zeradas" para ver todos.'));
     raiz.replaceChildren(cab, ...(rq.erro ? [el('p', 'nota', rq.erro)] : []), cartoes, barra, caixa);
   };
   /* Quem clica em Requisição no menu volta para a lista, mesmo que estivesse colando saldo. */

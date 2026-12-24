@@ -100,6 +100,7 @@ window.AJUDA = {
       ]],
       ['6. Requisição', [
         'Monte uma vez em Cadastros › Requisição: + Novo cadastro › Nova requisição (empresa, setor e grupos). Crie as colunas pelo +, com o nome que quiser, e preencha quanto cada lugar precisa ter. Os três pontinhos editam ou excluem.',
+        'Com mais de um grupo na requisição, a lista “Todos os grupos” mostra um grupo por vez. O total acompanha o grupo escolhido.',
         'Na aba Requisição, clique no botão da requisição: aparecem os itens e a quantidade ideal, que é a soma das colunas. Nas doses, com as colunas “Garrafas” e “Doses por garrafa”, a quantidade ideal é uma vezes a outra.',
         'Clique em Informar saldo, cole as linhas do sistema (Ctrl+V), confira e clique em Usar este saldo. Requisitar é a quantidade ideal menos o saldo.',
         'Esse saldo não é gravado nem altera o saldo das conferências: ao fechar ou recarregar o app, cole de novo.'
