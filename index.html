@@ -106,7 +106,7 @@ header select{flex:1;min-width:150px;width:0}
 @keyframes pg{0%{transform:scaleX(.05)}85%,100%{transform:scaleX(1)}}
 @keyframes lx{0%{opacity:0}25%,100%{opacity:1}}
 @keyframes an{0%,100%{opacity:1}50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){#dVersao *{animation:none!important}}
+
 body.fora>:not(dialog,script){visibility:hidden}
 /* Celular sem nada para contar: robôs jogando xadrez */
 body.semContagem :is(#prog,#bLupa,#bTec,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
@@ -205,8 +205,8 @@ header .cab button{background:transparent;border:0;color:#fff;box-shadow:none;wi
 #tecTopo .mostra{font-size:24px;font-weight:700;min-width:64px;text-align:right;color:var(--ac)}
 #tecFechar{border:0;background:none;font-size:18px;color:var(--mut);min-height:36px;min-width:36px}
 #tecGrade{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#tecGrade button{min-height:44px;font-size:20px;font-weight:600;border:1px solid var(--bd);border-radius:10px;background:var(--superficie);color:var(--tx)}
-#tecGrade button:active{background:#e9eef4}
+#tecGrade button{min-height:44px;font-size:20px;font-weight:600;border:1px solid var(--bd);border-radius:10px;background:var(--superficie);color:var(--tx);transition:transform .09s ease,background .12s}
+#tecGrade button:active{background:#e9eef4;transform:scale(.94)}
 #tecGrade .apaga{grid-column:4;grid-row:1}
 #tecGrade .ok{grid-column:4;grid-row:2/5;background:var(--ac);color:#fff;border-color:var(--ac);font-size:16px;line-height:1.2}
 body.tecAberto #lista{padding-bottom:260px}
@@ -240,7 +240,7 @@ header #pLocal #menuF #abas{display:none}
 #pLocal button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}
 header.escolhendo{max-height:100vh;max-height:100dvh;overflow-y:auto}
 #prog{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;color:#fff;min-height:32px;padding:0;font-size:13px;font-weight:400;white-space:nowrap}
-.trilho{display:block;flex:1;min-width:30px;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}.trilho>span{display:block;height:100%;background:#fff;width:0}
+.trilho{display:block;flex:1;min-width:30px;height:8px;border-radius:99px;background:rgba(255,255,255,.3);overflow:hidden}.trilho>span{display:block;height:100%;background:#fff;width:0;transition:width .55s cubic-bezier(.22,.8,.3,1)}
 #progSaldo:not(:empty){border-left:1px solid rgba(255,255,255,.5);padding-left:8px}
 #progSaldo.velho,#fxVelho{background:var(--aviso);color:var(--aviso-tx);border:0;border-radius:8px;padding:2px 8px;font-weight:700;font-style:normal}
 .linhaStat{margin:0}
@@ -677,6 +677,21 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px 64px}footer{left:160p
 #pc .doDia :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
 #pc .doDia{padding:4px 6px}#pc .doDia .btn.fixo{width:92px;white-space:normal;line-height:1.15}#pc .doDia .pilula{white-space:normal}
 }
+
+/* ===================== movimento =====================
+   Tudo aqui responde a uma acao da pessoa. Nada se mexe sozinho na tela.
+   Nenhuma animacao passa de 0,65s, e nenhuma segura quem esta digitando.
+   Quem liga "reduzir animacoes" no aparelho fica sem nada disto.
+   ===================================================== */
+@media (prefers-reduced-motion:reduce){
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* 5 · apagou um lancamento: a barra do Desfazer desliza de baixo.
+   #desfazer aparece tirando [hidden] (display:none), e transition nao pega nisso;
+   @keyframes pega, porque recomeca quando o elemento volta a ser desenhado. */
+@keyframes sobeBarra{from{transform:translateY(140%);opacity:0}to{transform:none;opacity:1}}
+#desfazer:not([hidden]){animation:sobeBarra .34s cubic-bezier(.2,.9,.25,1)}
 </style>
 <script src="modo.js"></script>
 </head>
