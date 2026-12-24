@@ -662,7 +662,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 179;
+  const VERSAO = 180;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1723,7 +1723,34 @@
     try { await enviarLista(infoLista().origem === true); }
     catch (e) { m.liberado = antes; salvar(); throw e; }
   }
+  /* Computador dono da lista: é ele quem a escreve, então nunca a recebia de volta — nem o saldo que o e-mail do
+     OMIE grava nela às 5h. A tela só carimbava a data, e o saldo de ontem ia por cima do de hoje (24/12/2026).
+     Versão diferente da última que este computador viu = o servidor gravou saldo: traz só os grupos do carimbo,
+     menos os que foram informados aqui depois dele. Devolve false quando não dá para trazer agora; aí nada pode
+     ser enviado. */
+  let saldoEmDia = false;
+  function receberSaldo(r) {
+    const x = r.saldoEm;
+    if (!r.versao || r.versao === infoLista().versao || !r.lista || !x || !Array.isArray(x.grupos)) return true;
+    if (digitando()) return false;
+    const de = r.lista.empresas.find(e => C.norm(e.nome) === C.norm(x.empresa)), daqui = estado.empresas.find(e => C.norm(e.nome) === C.norm(x.empresa));
+    if (de && daqui) {
+      const m = saldoEm(), entradas = [];
+      let info = {};
+      try { info = JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { /* sem hora: vale só o dia */ }
+      const vale = new Set(x.grupos.map(([local, grupo]) => chaveGrupo(daqui.id, local, C.nomeArq(grupo)))
+        .filter(k => !(m[k] && m[k] + (info[k] && info[k].dia === m[k] ? info[k].hora || '' : '') > x.dia + String(x.hora || ''))));
+      for (const s of de.setores) for (const i of s.itens) {
+        if (Number.isFinite(i.sys) && vale.has(chaveGrupo(daqui.id, C.localItem(i), C.nomeArq(s.nome)))) entradas.push({ e: daqui.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome, sys: i.sys });
+      }
+      if (C.aplicarSaldo(estado, entradas)) { salvar(); tudo(); }
+    }
+    gravarInfo({ versao: r.versao });
+    return true;
+  }
   async function enviarLista(auto) {
+    /* Antes de escrever por cima, vê se o servidor não gravou saldo novo enquanto este computador estava fechado. */
+    if (window.Virada && window.Virada.cuidaDe('lista') && !receberSaldo(await chamar('lista', { versao: infoLista().versao || '' }))) throw new Error('Termine de digitar a quantidade e tente de novo.');
     const lista = C.listaItens(estado), texto = JSON.stringify(lista);
     const r = await chamar('salvarLista', { auth: auth_(), aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
     if (r.assumida) localStorage.removeItem(KSALDO);
@@ -1738,6 +1765,7 @@
     relerSeMudou();
     if (!sincLista) sincLista = (async () => {
       const cfg = servidor();
+      saldoEmDia = false;
       if (!cfg || bloqueado) return;
       /* formato 2 = lista com saldo; quem tem a antiga busca de novo. */
       await mandarSaldos().catch(() => { /* fica na fila */ });
@@ -1763,6 +1791,8 @@
           gravarInfo({ saldoVisto: r.saldo.seq });
           if (mudou) { salvar(); tudo(); salvar(); }
         }
+        if (!receberSaldo(r)) return;
+        saldoEmDia = true;
         if (!digitando() && carimbarImportado(r.saldoEm)) tudo();
         if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) {
           const env = await enviarLista(true);
@@ -1787,6 +1817,7 @@
         if (novos.length && K.limparParaRecontar(estado, nome, novos)) { mudou = true; R.porque('Limpo por pedido de recontagem'); }
       }
       gravarInfo({ recontagens: agoraPedidos });
+      saldoEmDia = true;
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
     })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ })
@@ -1810,7 +1841,8 @@
   let cadastroEm = 0;
   async function espelharCadastro() {
     if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
-    if (Date.now() - cadastroEm < 3600000) return;
+    /* Sem o saldo mais novo, copiar para o banco apagaria o que chegou nele. */
+    if (!saldoEmDia || Date.now() - cadastroEm < 3600000) return;
     cadastroEm = Date.now();
     try { await window.Banco.espelharLista(); } catch (e) { cadastroEm = 0; }
   }

@@ -149,6 +149,12 @@
     return r;
   }
   async function guardarSaldo(conf, trocado) {
+    /* O primeiro vale: finalizar de novo dias depois mandava o saldo daquele momento por cima do guardado.
+       Só o botão "Usar o saldo atual" (trocado) substitui. */
+    if (!trocado) {
+      const ja = await rest('/conferencias?select=numero,saldos_conferencia(item_id)&numero=eq.' + Number(conf.id));
+      if (ja && ja[0] && (ja[0].saldos_conferencia || []).length) return true;
+    }
     const r = retrato(conf, trocado);
     if (!r) return false;
     const saida = await BA().espelharGuardados(conf.empresa, { [String(conf.id)]: r });
