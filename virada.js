@@ -394,6 +394,8 @@
      E o coracao do que o celular recebe -- por isso, em qualquer duvida do
      banco (`lerLista` devolve nada), a resposta volta a ser a do Google. */
   async function lista(d, google) {
+    /* Sem passe o banco.js devolve nada, e o desvio abaixo traria a lista parada do Google. */
+    if (!SB().passe()) throw Object.assign(new Error('Sem acesso ao banco. Saia e entre de novo no app.'), { semPasse: true });
     const r = await BA().lerLista(String(d.versao || ''));
     if (!r) { if (google) return google(); throw new Error('O banco nao respondeu a lista.'); }
     const saida = { ok: true, versao: r.versao, origem: r.origem || '', quando: r.quando || '' };
