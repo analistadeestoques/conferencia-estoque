@@ -208,6 +208,9 @@
     if (d.resultado) extra.resultado = d.resultado;
     if (d.encerrada) { extra.encerrada = true; extra.motivoEncerramento = d.motivo || ''; }
     if (d.observacao) extra.observacao = d.observacao;
+    /* { nome } = foi para a planilha; false = finalizada sem gravar (vira pendência no Início). */
+    if (d.planilha !== undefined) extra.planilha = d.planilha;
+    if (d.contou) extra.contou = d.contou;
     const motivo = d.encerrada ? (d.motivo || 'Encerrada sem motivo informado') : null;
     await mudar('conferencias', 'numero=eq.' + Number(d.id), {
       situacao: d.encerrada ? 'encerrada' : 'concluida', fechada_em: quando, fechada_por: usuario(),

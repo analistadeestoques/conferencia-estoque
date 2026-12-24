@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const C = window.Core, K = window.Comparar, Q = window.Conf, M = window.Motel, KEY = 'conferencia-estoque-v1';
-  const SB = window.Supa;
+  const SB = window.Supa, R = window.Registro;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const aviso = t => { $('aviso').textContent = t; $('aviso').style.display = t ? 'block' : 'none'; };
@@ -22,6 +22,7 @@
     if (bloqueado) return;
     try { const t = JSON.stringify(estado); localStorage.setItem(KEY, t); gravado = t; }
     catch (e) { aviso('ATENÇÃO: o tablet não conseguiu salvar. Baixe um backup agora (Menu).'); }
+    R.conferir(estado);
     agendarLista();
   }
   function converter() {
@@ -31,6 +32,7 @@
     /* Guarda uma cópia da organização anterior antes de gravar a nova. */
     try { localStorage.setItem(KEY + '-antes-familias', antes); } catch (e) { /* sem espaço: segue */ }
   }
+  R.adotar(estado);
   if (!bloqueado) converter();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
@@ -61,6 +63,7 @@
     opcoes($('set'), g.length ? g.map(x => [x.id, x.nome]) : [['', 'Nenhum grupo']], g.length ? s.id : '');
     /* A contagem cega saiu do app: desliga onde tinha ficado marcada (inclusive vinda de backup). */
     for (const e of estado.empresas) for (const x of e.setores) x.cego = false;
+    window.Aparencia.empresa(e.nome);
     cabecalho();
     if (s.cego && $('filtro').value === 'div') $('filtro').value = '';
     $('filtro').querySelector('[value=div]').disabled = s.cego;
@@ -289,9 +292,9 @@
     let janela = null; /* aberta: lançamentos do Físico */
     /* O campo de observação só aparece enquanto é escrito. */
     const bObs = el('button'), bMot = el('button'), bRec = el('button', '', 'Pedir recontagem');
-    /* Motivo, recontagem e observação ficam num ícone, como o filtro das planilhas, para o item ocupar pouco espaço. */
+    /* Motivo, recontagem e observação ficam nos três pontinhos, para o item ocupar pouco espaço. */
     const bIco = el('button', 'icone'), menu = el('div', 'menuit');
-    bIco.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+    bIco.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" class="tresP"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
     bIco.setAttribute('aria-haspopup', 'true'); bIco.setAttribute('aria-expanded', 'false'); menu.hidden = true;
     for (const b of [bIco, bObs, bMot, bRec]) b.type = 'button';
     obs.hidden = true;
@@ -330,7 +333,42 @@
       nm.classList.add('compontos'); nm.append(bIco, menu);
       fis.classList.add('soma');
     }
-    d.append(nm, cont, fis, sal, dif, obs, de);
+    /* Validade: aparece depois de contar, só em Lanches e Refeições dos motéis. */
+    const comVal = K.temValidade(emp(), s, it), val = el('div', 'validade');
+    val.hidden = true;
+    d.append(nm, cont, ...(comVal ? [val] : []), fis, sal, dif, obs, de);
+    function gravarValidades(l) {
+      vivo();
+      const t = estado.validades || (estado.validades = {});
+      if (l.length) t[it.id] = l; else delete t[it.id];
+      salvar();
+    }
+    function pintarValidade() {
+      if (!comVal) return;
+      val.hidden = !(s.cont[it.id] || []).some(q => q > 0);
+      if (val.hidden || val.contains(document.activeElement)) return;
+      const l = ((estado.validades || {})[it.id] || []).map(v => Object.assign({}, v));
+      if (!l.length) l.push({ d: '', q: null });
+      const redesenhar = () => { if (document.activeElement) document.activeElement.blur(); pintarValidade(); };
+      const linhas = l.map((v, n) => {
+        const lin = el('div', 'valLin'), rot = el('label', '', l.length > 1 ? '' : 'Validade'), dt = el('input');
+        dt.type = 'date'; dt.value = v.d || ''; dt.setAttribute('aria-label', 'Validade de ' + it.nome + (l.length > 1 ? ' — ' + (n + 1) : ''));
+        dt.onchange = () => { v.d = dt.value; gravarValidades(l.filter(x => x.d || x.q)); if (l.length === 1) redesenhar(); };
+        rot.append(dt); lin.append(rot);
+        if (l.length > 1) {
+          const q = el('input'), x = el('button', '', '✕');
+          q.inputMode = 'decimal'; q.placeholder = 'qtd.'; q.value = Number.isFinite(v.q) ? C.fmt(v.q) : ''; q.setAttribute('aria-label', 'Quantidade com esta validade');
+          q.onchange = () => { const nv = C.numsContagem(q.value); v.q = nv && nv.length ? somaDe(nv) : null; gravarValidades(l.filter(y => y.d || y.q)); };
+          x.type = 'button'; x.setAttribute('aria-label', 'Tirar esta validade');
+          x.onclick = () => { l.splice(n, 1); if (l.length === 1) l[0].q = null; gravarValidades(l.filter(y => y.d || y.q)); redesenhar(); };
+          lin.append(q, x);
+        }
+        return lin;
+      });
+      const mais = el('button', 'valMais', '+ Outra validade');
+      mais.type = 'button'; mais.onclick = () => { l.push({ d: '', q: null }); estado.validades = Object.assign({}, estado.validades, { [it.id]: l }); redesenhar(); };
+      val.replaceChildren(...(l.length > 1 ? [el('small', '', 'Validades')] : []), ...linhas, ...(l[0].d ? [mais] : []));
+    }
 
     function nomeado() {
       const nomes = s.resp ? s.resp.split(', ') : [];
@@ -340,7 +378,7 @@
       vivo();
       const todos = p.flat();
       if (todos.length) { s.cont[it.id] = todos; (estado.pontos || (estado.pontos = {}))[it.id] = p; }
-      else { delete s.cont[it.id]; if (estado.pontos) delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
+      else { delete s.cont[it.id]; if (estado.pontos) delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; if (estado.validades) delete estado.validades[it.id]; }
     }
     /* O que for digitado soma ao que o ponto já tem. */
     function gravarPonto(k) {
@@ -351,7 +389,7 @@
       const v = lerDigitado(c.value);
       if (!v) { c.setCustomValidity('Use só números'); c.reportValidity(); c.select(); return false; }
       p[k] = p[k].concat(v); c.value = '';
-      guardar(p); nomeado(); salvar(); pintar(); status(); return true;
+      guardar(p); nomeado(); salvar(); pintar(); status(); window.Aparencia.tocar(); return true;
     }
     function apagarLancamento(k, j) {
       vivo();
@@ -359,9 +397,9 @@
       if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' (' + PONTOS[k] + ') de ' + it.nome + '?')) return;
       const antes = pontosDe(s, it), motivos = (estado.motivos || {})[it.id];
       p[k].splice(j, 1);
-      guardar(p); salvar(); pintar(); status();
+      R.porque('Apagado na tela'); guardar(p); salvar(); pintar(); status();
       oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
-        guardar(antes); if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+        R.porque(null); guardar(antes); if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
         salvar(); lista();
       });
     }
@@ -372,10 +410,10 @@
       if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' de ' + it.nome + '?')) return;
       const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
       s.cont[it.id].splice(j, 1);
-      if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
-      salvar(); pintar(); status();
+      if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; if (estado.validades) delete estado.validades[it.id]; }
+      R.porque('Apagado na tela'); salvar(); pintar(); status();
       oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
-        vivo(); s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+        R.porque(null); vivo(); s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
         salvar(); lista();
       });
     }
@@ -453,6 +491,7 @@
       de.hidden = !(r && r.tipo === 'conflito');
       if (!de.hidden) de.textContent = 'Contagens diferentes: ' + r.quem + (r.obs ? ' · ' + r.obs : '');
       const contado = !!(s.cont[it.id] || []).length;
+      pintarValidade();
       d.className = 'it' + (s.cego ? ' cego' : ' ' + x.tipo);
       const semVer = s.cego;
       num(sal, 'Sistema', x.saldo === null || semVer ? '–' : C.fmt(x.saldo));
@@ -485,7 +524,7 @@
       const v = lerDigitado(inp.value);
       if (!v) { inp.setCustomValidity('Use só números'); inp.reportValidity(); inp.select(); return false; }
       s.cont[it.id] = (s.cont[it.id] || []).concat(v); inp.value = '';
-      nomeado(); salvar(); pintar(); status(); return true;
+      nomeado(); salvar(); pintar(); status(); window.Aparencia.tocar(); return true;
     }
     inp.addEventListener('input', () => inp.setCustomValidity(''));
     inp.addEventListener('keydown', e => {
@@ -799,12 +838,19 @@
     estado.usuario = nome;
     try { sessionStorage.setItem(SESSAO, hoje()); } catch (e) { /* pergunta de novo depois */ }
     trocando = null; recPendente = '';
+    /* A pessoa pode ter escolhido em que empresa e tela o app abre (Aparência). */
+    const ini = window.Aparencia.inicioDe(nome), dela = ini.empresa && minhas().find(e => e.nome === ini.empresa);
+    if (dela && dela.id !== estado.sel.emp) estado.sel = { emp: dela.id, set: '' };
     /* Redesenha já com a pessoa identificada: sem conferência, o celular mostra o robô sem precisar atualizar. */
     salvar(); tudo(); $('dUser').close();
     /* Quem abriu a Conferência sem ter entrado volta para ela. */
     let voltar = '';
     try { voltar = sessionStorage.getItem(KEY + '-voltar') || ''; sessionStorage.removeItem(KEY + '-voltar'); } catch (e) { /* sem sessão */ }
     if (/^tratamento\.html(\?[\w=&]*)?$/.test(voltar)) return location.replace(voltar);
+    if (!toque() && !location.hash) {
+      if (ini.tela === 'conf' && pode('consulta')) return location.replace('tratamento.html');
+      if (ini.tela === 'req' && window.PC) window.PC.ir('req');
+    }
     setTimeout(mostrarRecebidas, 300);
   }
   const guardarSenha = (nome, hash) => {
@@ -992,7 +1038,8 @@
     if (!iniciadas[c.id] && !s.recontar && !s.enviada && antigas.length) {
       const enviado = (infoLista().fotos || {})[chaveGrupo(e.id, c.local, c.grupo)] === fotoCont(e, c.local, c.grupo);
       if (enviado || confirm('Há quantidades digitadas antes neste grupo (' + antigas.length + (antigas.length === 1 ? ' item' : ' itens') + '). Apagar para começar a conferência do zero?\n\nCancelar mantém o que está digitado.')) {
-        for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; if (estado.motivos) delete estado.motivos[x.it.id]; }
+        for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; for (const k of ['motivos', 'validades']) if (estado[k]) delete estado[k][x.it.id]; }
+        R.porque(enviado ? null : 'Apagado ao começar outra conferência'); salvar();
       }
     }
     /* "Contar aqui": o computador que envia a lista não passa pela limpeza do sincronismo, e a recontagem somava
@@ -1002,7 +1049,7 @@
       const p = K.pedidoDoDia((info.recontagens || {})[c.empresa], c.data), limpas = Object.assign({}, info.recLimpas);
       const novas = pedidosAqui.filter(k => limpas[c.id + '|' + k] !== ((p.desde || {})[k] || p.quando));
       if (novas.length) {
-        K.limparParaRecontar(estado, c.empresa, novas); salvar();
+        R.porque('Limpo por pedido de recontagem'); K.limparParaRecontar(estado, c.empresa, novas); salvar();
         for (const k of novas) limpas[c.id + '|' + k] = (p.desde || {})[k] || p.quando;
         gravarInfo({ recLimpas: Object.fromEntries(Object.entries(limpas).slice(-500)) });
       }
@@ -1729,7 +1776,7 @@
       if (digitando()) return;
       gravarInfo({ quando: r.quando || '' });
       let mudou = false;
-      if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
+      if (r.lista) { estado = C.aplicarLista(estado, r.lista); R.porque('Saiu com a lista de itens nova'); R.conferir(estado); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
       if (carimbarImportado(r.saldoEm)) mudou = true;
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       /* Sem o campo na resposta, a leitura dos pedidos falhou: não é "nenhum pedido". Tratar como vazio
@@ -1737,7 +1784,7 @@
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || antes;
       for (const nome in agoraPedidos) {
         const novos = K.novosPedidos(antes[nome], agoraPedidos[nome]);
-        if (novos.length && K.limparParaRecontar(estado, nome, novos)) mudou = true;
+        if (novos.length && K.limparParaRecontar(estado, nome, novos)) { mudou = true; R.porque('Limpo por pedido de recontagem'); }
       }
       gravarInfo({ recontagens: agoraPedidos });
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
@@ -1824,7 +1871,7 @@
     /* Entre o pedido e a resposta alguém pode ter começado a digitar, ou este
        aparelho pode ter virado a origem da lista. */
     if (!novo || digitando() || infoLista().origem === true) return;
-    estado = novo;
+    estado = novo; R.porque('Saiu com a lista de itens nova');
     gravarInfo({ versao: r.versao, formato: 2 });
     salvar(); tudo(); salvar();
   }
@@ -2087,7 +2134,7 @@
   };
 
   /* Listas: a pessoa escolhe em qual setor ou empresa mexer, sem precisar abri-lo antes. */
-  const zerarSetor = s => { if (estado.motivos) for (const i of s.itens) delete estado.motivos[i.id]; s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
+  const zerarSetor = s => { R.porque('Grupo ou saldo zerado no computador'); if (estado.motivos) for (const i of s.itens) delete estado.motivos[i.id]; s.cont = {}; s.sys = {}; s.obs = {}; s.resp = ''; s.data = hoje(); };
   const avisoZerar = () => enviaSaldo() ? ' O saldo também sai dos outros aparelhos.' : '';
   const zerarEnviando = setores => { comSaldo(() => setores.forEach(zerarSetor))(); };
   const itensDe = n => n + (n === 1 ? ' item' : ' itens');
@@ -2377,7 +2424,7 @@
     if (!confirm('Substituir TODOS os dados deste aparelho pelo backup (' + itensDe(itensDoBackup) + ')?' + (principal ? '\n\nATENÇÃO: este é o computador que envia a lista. Os itens e os SALDOS do backup passam a valer para TODOS os aparelhos em segundos.' : '') + '\n\nUm backup do que está aqui agora é baixado antes.')) return;
     if (!bloqueado) baixar('backup_antes_de_restaurar_' + hoje() + '.json', C.backup(estado), 'application/json');
     if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis', 'usuario', 'chaves']) novo[k] = estado[k];
-    estado = novo; bloqueado = false; aviso(''); converter(); mudou();
+    estado = novo; R.porque('Backup restaurado'); bloqueado = false; aviso(''); converter(); mudou();
   };
 
   /* Outra janela gravou: passa a usar os dados dela, senão esta apagaria o trabalho ao salvar. */
@@ -2389,7 +2436,7 @@
     gravado = texto;
     novo.sel = estado.sel;
     novo.usuario = estado.usuario;
-    estado = novo;
+    estado = novo; R.adotar(estado);
     /* O que estava sendo digitado e ainda não foi somado volta para o campo. */
     const soltos = visiveis().filter(i => !i.classList.contains('ponto') && i.value.trim()).map(i => [i.dataset.id, i.value]);
     tudo();

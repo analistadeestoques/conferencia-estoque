@@ -4,7 +4,7 @@
   'use strict';
   const C = window.Core, $ = id => document.getElementById(id);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  const CORES = { falta: '#b00020', sobra: '#1b6e3a' };
+  const CORES = { falta: '#b00020', sobra: '#854D0E' };
   const valor = i => (i.tipo === 'falta' ? 'Falta ' : 'Sobra ') + C.sinal(i.dif);
   const quantos = (d, tipo) => d.secoes.reduce((n, s) => n + s.itens.filter(i => i.tipo === tipo).length, 0);
   const cheias = d => d.secoes.filter(s => s.itens.length);
@@ -29,7 +29,7 @@
     $('relResumo').replaceChildren(...[['Faltas', 'falta', 'f'], ['Sobras', 'sobra', 's']].map(([t, k, cls]) => { const e = el('span', '', t + ' '); e.append(el('strong', cls, String(quantos(d, k)))); return e; }));
     const nos = cheias(d).flatMap(s => [...(s.titulo ? [el('h4', '', s.titulo)] : []), ...s.itens.map(i => {
       const l = el('div', 'relL'), q = el('b', '', valor(i));
-      q.style.color = i.tipo === 'falta' ? 'var(--erro-tx)' : 'var(--tx-ok)'; /* na tela segue o tema; CORES é só da imagem salva */
+      q.style.color = i.tipo === 'falta' ? 'var(--erro-tx)' : 'var(--tx-sobra)'; /* na tela segue o tema; CORES é só da imagem salva */
       const x = el('button', 'relX', '✕');
       x.type = 'button'; x.title = 'Não mostrar este item no relatório';
       x.setAttribute('aria-label', 'Ocultar ' + i.nome + ' do relatório');

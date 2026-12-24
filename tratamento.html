@@ -38,6 +38,13 @@ html[data-tema=noite]{color-scheme:dark;
 --sombra:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
 }
 html[data-tema=noite] #aviso{background:#a8421a}
+/* Tamanho da letra e faixa com a cor da propriedade: escolhas do modo.js, iguais em index.html. */
+html[data-letra=g] .miolo:not(.miolo .miolo){zoom:1.12}html[data-letra=gg] .miolo:not(.miolo .miolo){zoom:1.25}
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:6px;background:var(--cor-emp,transparent);z-index:9}
+.colunas{position:relative}.colunas>summary{list-style:none;cursor:pointer;font-weight:600;border:1px solid var(--bd-2);border-radius:23px;padding:0 18px;min-height:44px;display:flex;align-items:center;background:var(--card)}.colunas>summary::-webkit-details-marker{display:none}
+.colunas>div{position:absolute;right:0;top:calc(100% + 6px);z-index:6;background:var(--card);border:1px solid var(--bd-forte);border-radius:12px;padding:8px 14px;box-shadow:0 8px 24px rgba(15,23,36,.18);white-space:nowrap}.colunas label{display:flex;gap:10px;align-items:center;min-height:40px}
+#validades h3{font-size:16px;margin:8px 0 4px}#validades table{max-width:640px}
+button.cod{font-variant-numeric:tabular-nums}
 html[data-cor=azul]{--ouro:#6ea8e0}html[data-cor=turquesa]{--ouro:#4db6ac}html[data-cor=lilas]{--ouro:#a99be0}
 
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -60,7 +67,7 @@ header h1{font-size:24px;margin:0;margin-right:auto}
 #passos button i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:13px}
 #passos button.feito{border-bottom-color:var(--ac-bd)}
 #passos button[aria-current]{border-bottom-color:var(--ac-bd);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
-.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--tx-falta)}.resumo .s{color:var(--ac-tx)}
+.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--tx-falta)}.resumo .s{color:var(--tx-sobra)}
 /* Filtros de cima (ID, empresa, data, setor, grupo, Atualizar) numa linha só; em tela estreita voltam a quebrar. */
 .uma{flex-wrap:nowrap}.uma select,.uma input[type=date]{flex:1 1 0;min-width:0;text-overflow:ellipsis}.uma #fId{flex-grow:2}.uma button{flex:none}.icone{width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 @media(max-width:760px){.uma{flex-wrap:wrap}.uma select,.uma input[type=date]{flex:1 1 150px}}
@@ -81,8 +88,8 @@ tr.transf td{background:var(--aviso-leve)}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:middle}
 th{font-size:13px;border-bottom-color:var(--bd-2);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
 td small{display:block;color:var(--mut);font-size:12px;font-weight:400}
-tr.falta td{color:var(--tx-falta)}tr.sobra td{color:var(--ac-tx)}
-td.falta{color:var(--tx-falta);font-weight:700}td.sobra{color:var(--ac-tx);font-weight:700}
+tr.falta td{color:var(--tx-falta)}tr.sobra td{color:var(--tx-sobra)}
+td.falta{color:var(--tx-falta);font-weight:700}td.sobra{color:var(--tx-sobra);font-weight:700}
 tr.abre td{background:var(--superficie);color:var(--tx)}
 button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;border-radius:0;color:inherit}
 .mini{min-height:32px;padding:2px 12px;font-size:13px;font-weight:500;white-space:nowrap}
@@ -194,6 +201,7 @@ main{padding:16px 14px}
         <select id="fQuem" aria-label="Quem contou"></select>
         <button type="button" id="bLupa" class="icone" aria-label="Buscar item ou código" title="Buscar item ou código" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
         <input type="search" id="fBusca" placeholder="Buscar item ou código" aria-label="Buscar item ou código" hidden>
+        <details class="colunas fim" id="colunas"><summary>Colunas</summary><div id="colLista"></div></details>
       </div>
       <div class="resumo" id="resumo"></div>
       <p class="nota" id="aptosFora" hidden></p>
@@ -205,6 +213,7 @@ main{padding:16px 14px}
         <button type="button" id="encerrarContagem" class="adm fim">Encerrar contagem</button>
       </div>
       <div class="rolar" id="tPend"></div>
+      <div class="rolar" id="validades" hidden></div>
       <div class="linha rodape"><button type="button" class="p fim" data-ir="aj">Avançar para Ajustar →</button></div>
     </section>
     <section id="aj" class="miolo" hidden>

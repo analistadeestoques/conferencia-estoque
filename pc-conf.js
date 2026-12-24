@@ -290,6 +290,23 @@
     return b;
   }
 
+  /* Finalizadas sem ir para a planilha, de todas as empresas liberadas. `planilha: false` é gravado ao finalizar
+     sem gravar; conferência antiga não tem o campo e não entra, porque não há como saber. */
+  function faltaGravar() {
+    if (!A.pode('tratamento')) return null;
+    const l = (dados.conferencias || []).filter(c => c.concluida && !c.encerrada && c.planilha === false && Q.empresaDe(A.empresas(), c.empresa)).sort((a, b) => a.id - b.id);
+    if (!l.length) return null;
+    const cx = el('section', 'faltaGravar');
+    cx.append(el('b', '', l.length === 1 ? '1 conferência finalizada não está na planilha' : l.length + ' conferências finalizadas não estão na planilha'), ...l.map(c => {
+      const lin = el('div'), e = Q.empresaDe(A.empresas(), c.empresa);
+      lin.append(el('span', '', Q.idTxt(c.id) + ' ' + e.nome + ' · ' + c.local + ' · ' + Q.nomeGrupo(e, c.grupo) + ' · ' + curta(c.data)));
+      const b = botao('Gravar agora', () => { location.href = 'tratamento.html?id=' + c.id + '&gravar=1'; }, 'btn p');
+      b.setAttribute('aria-label', 'Gravar agora a conferência ' + Q.idTxt(c.id));
+      lin.append(b); return lin;
+    }));
+    return cx;
+  }
+
   P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
   P.telas.inicio = raiz => {
     /* O menu ⋮ aberto fica: esta tela se redesenha sozinha a cada atualização, e ele fechava no meio da escolha. */
@@ -317,6 +334,7 @@
     if (dados.erro) { const p = el('p', 'nota', dados.erro); p.setAttribute('role', 'alert'); raiz.append(p); }
     else if (dados.antigo) raiz.append(el('p', 'nota', 'Mostrando o último resultado. Atualizando…'));
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
+    { const f = faltaGravar(); if (f) raiz.append(f); }
     const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
     else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));

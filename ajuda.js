@@ -14,9 +14,11 @@ window.AJUDA = {
       ]],
       ['2. Contar os itens', [
         'Cada item mostra o Físico (o que você contou), o Sistema (saldo) e a Diferença.',
-        'Digite a quantidade contada. O OK do teclado grava e passa para o próximo campo.',
+        'Digite a quantidade contada. O OK do teclado grava, e o cursor continua no mesmo campo.',
         'Em locais com mais de um ponto (como o Bar da piscina), cada ponto tem o seu campo e o Físico é a soma deles.',
-        'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.'
+        'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.',
+        'Lanches e Refeições dos motéis: depois de contar, informe a validade. Se houver mais de uma, toque em “+ Outra validade” e diga a quantidade de cada.',
+        'Neste botão de ajuda, em Aparência, dá para mudar o tema, o tamanho da letra e ligar som ou vibração ao gravar.'
       ]],
       ['3. Andamento e busca', [
         'A barra abaixo dos filtros #0001, #0002… mostra quantos itens já foram contados (por exemplo, 1 de 21).',
@@ -24,7 +26,7 @@ window.AJUDA = {
         'A lupa busca um item pelo nome ou pelo código.'
       ]],
       ['4. Motivo, observação e recontagem', [
-        'Em cada item há um ícone com o menu: motivo da diferença, observação e pedido de recontagem.',
+        'Em cada item, toque nos três pontinhos (⋮): motivo da diferença, observação e pedido de recontagem.',
         'Quando o computador pede recontagem, o celular mostra só os itens pedidos. Toque no ícone laranja para ver todos e toque de novo para voltar aos pedidos.',
         'Recontar é contar de novo o item pedido e conferir se a diferença mudou.'
       ]],
@@ -76,11 +78,16 @@ window.AJUDA = {
         'Conferir: veja faltas e sobras de cada conferência enviada e peça recontagem do que estiver estranho. O motivo e a observação de cada item vêm do aplicativo de contagem; aqui você só consulta (passe o mouse no ⓘ).',
         'Ajustar: copie o nome e a diferença do item para lançar o ajuste no OMIE IA. Nos motéis o ajuste é manual, direto no Sismotel; marque “Feito” em cada item lançado.',
         'Finalizar: só é possível depois que todas as recontagens pedidas voltarem.',
-        'Finalizar sem escolher o número (Sem ID): o app reconhece as contagens do dia; marque as que quer finalizar. Para corrigir uma linha da planilha escolhida antes, abra “Linhas que você escolheu” e toque em Trocar.',
+        'Finalizar sem escolher o número (Sem ID): o app reconhece as contagens do dia; marque as que quer finalizar. Para corrigir uma linha da planilha escolhida antes, abra “Linhas escolhidas” e toque em Trocar.',
+        'Finalizar sem gravar: a conferência fica no aviso “não está na planilha”, no Início. Toque em Gravar agora quando quiser mandar.',
+        'Botão Colunas: escolha o que aparece na tabela de Conferir. Na etapa Ajustar, toque no código do produto para copiar.',
         'Encerrar contagem: botão na etapa Conferir para fechar a conferência sem passar por Ajustar e Finalizar. Escolha o motivo (Não consegui contar, Contagem incompleta ou Saldo desatualizado) e, se quiser, escreva uma observação.',
         'No Bar da piscina, cada item mostra quanto foi contado em cada ponto (Restaurante, Bar piscina e Bar molhado).',
         'Relatório por dia: botão no alto da tela. Escolha a empresa, o dia e um ou mais setores. Salvar imagem guarda a lista inteira para enviar no WhatsApp.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
+      ]],
+      ['O que foi apagado', [
+        'Em Configurações, “O que foi apagado” mostra as quantidades que saíram da contagem: quanto era, por quê, quem e em qual aparelho.'
       ]],
       ['Histórico de conferências', [
         'Na tela Conferência, a lista do alto mostra só as conferências em aberto. Toque em Histórico para ver as concluídas e canceladas (últimos 90 dias) e em Ver para abrir uma delas.'
@@ -133,7 +140,7 @@ window.AJUDA = {
   if (bAjuda) bAjuda.onclick = () => {
     const corpo = $('ajudaCorpo');
     const ap = document.createElement('section'), t = document.createElement('h2');
-    t.textContent = 'Aparência'; ap.append(t, window.Aparencia.painel());
+    t.textContent = 'Aparência'; const A = window.App; ap.append(t, window.Aparencia.painel(A && A.identificado() ? { usuario: A.usuario(), empresas: A.empresas().map(e => e.nome) } : null));
     corpo.replaceChildren(ap, guia(window.AJUDA.cel, false));
     $('dAjuda').showModal();
   };

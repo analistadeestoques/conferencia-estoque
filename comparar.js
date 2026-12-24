@@ -7,6 +7,25 @@
   const soma = q => C.arred(q.reduce((a, b) => a + b, 0));
   const momento = c => c.data + ' ' + c.hora;
 
+  /* Controle de validade (pedido de 23/12/2026): só Lanches e Refeições, e só no PDV dos motéis. */
+  const temValidade = (empresa, s, it) => /motel/i.test(empresa.nome) && /^(lanche|refei)/.test(C.norm(s.nome)) && C.norm(C.localItem(it)) !== C.norm(C.ALMOX);
+  /* [{ d: 'AAAA-MM-DD', q: quantidade ou null }]. Sem quantidade, a data vale para tudo o que foi contado do item. */
+  const validadesDe = (estado, id) => ((estado.validades || {})[id] || []).filter(v => v && /^\d{4}-\d\d-\d\d$/.test(v.d));
+  /* O que está valendo nas contagens recebidas, do que vence antes para o que vence depois. */
+  function validades(contagens) {
+    const m = new Map();
+    for (const c of contagens.filter(valida).sort((a, b) => momento(a).localeCompare(momento(b)))) for (const i of c.itens) {
+      if (!i.q.length || !Array.isArray(i.val)) m.delete(chave(i));
+      else m.set(chave(i), i.val.map(v => ({ cod: i.cod, nome: i.nome, local: C.localItem(i), d: v.d, q: Number.isFinite(v.q) ? v.q : i.val.length === 1 ? soma(i.q) : null })));
+    }
+    return [...m.values()].flat().filter(v => v.d).sort((a, b) => a.d.localeCompare(b.d) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+  /* [texto, classe] para a data, contando de hoje. */
+  function prazo(d, hoje) {
+    const n = Math.round((Date.parse(d) - Date.parse(hoje)) / 864e5);
+    return n < 0 ? ['Vencido', 'falta'] : n === 0 ? ['Vence hoje', 'falta'] : n <= 7 ? ['Vence em ' + n + (n === 1 ? ' dia' : ' dias'), 'sobra'] : ['', ''];
+  }
+
   /* O que um aparelho contou em um grupo: sem saldo. apagados = chaves que este aparelho já enviou e depois apagou:
      vão com a lista vazia, para o número antigo deixar de valer no computador. */
   function contagemDe(estado, empresaId, grupo, local, meta, apagados) {
@@ -28,6 +47,8 @@
         if (nomesPontos && pt.length === nomesPontos.length && JSON.stringify(pt.flat()) === JSON.stringify(q)) x.pt = pt.map((l, n) => [nomesPontos[n], soma(l), l.length]).filter(p => p[2]).map(p => p.slice(0, 2));
         const mot = C.motivosDe(estado, it.id, meta.data);
         if (mot.length) x.mot = mot;
+        const val = temValidade(empresa, s, it) ? validadesDe(estado, it.id) : [];
+        if (val.length) x.val = val;
         itens.push(x);
       }
     }
@@ -151,7 +172,7 @@
     let n = 0;
     for (const e of estado.empresas) {
       if (C.nomeArq(e.nome) !== C.nomeArq(nomeEmpresa)) continue;
-      for (const s of e.setores) for (const it of s.itens) if (pedidas.has(chave(it)) && s.cont[it.id]) { delete s.cont[it.id]; delete s.obs[it.id]; if (estado.motivos) delete estado.motivos[it.id]; n++; }
+      for (const s of e.setores) for (const it of s.itens) if (pedidas.has(chave(it)) && s.cont[it.id]) { delete s.cont[it.id]; delete s.obs[it.id]; for (const k of ['motivos', 'validades']) if (estado[k]) delete estado[k][it.id]; n++; }
     }
     return n;
   }
@@ -249,6 +270,6 @@
         ['Código', 'Produto', 'Sistema', 'Contado', 'Diferença', 'Sistema', 'Contado', 'Diferença', 'Observação'], ...corpo] }];
   }
 
-  const api = { pedidoDoDia, ETAPAS, etapa, ajustes, setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
+  const api = { temValidade, validadesDe, validades, prazo, pedidoDoDia, ETAPAS, etapa, ajustes, setores, planilhaSetores, chave, contagemDe, comparar, aplicarMarcas, marcacao, novosPedidos, paraRecontar, limparParaRecontar, historico, ranking, planilha, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Comparar = api;
 })(this);

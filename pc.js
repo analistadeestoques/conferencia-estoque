@@ -482,8 +482,16 @@
     };
     const blocoAparencia = () => {
       const s2 = el('section', 'bloco'), c = el('div', 'caixa');
-      c.append(window.Aparencia.painel(), el('small', 'aparNota', 'Vale só para este computador.'));
+      c.append(window.Aparencia.painel({ usuario: A.usuario(), empresas: A.empresas().map(e => e.nome), telas: [['', 'Início'], ['conf', 'Conferência'], ['req', 'Requisição']] }),
+        el('small', 'aparNota', 'Vale só para este computador.'));
       s2.append(el('h2', '', 'APARÊNCIA'), c); return s2;
+    };
+    /* O que sumiu da contagem, para quem trata as diferenças entender o que houve. */
+    const blocoRegistro = () => {
+      const s2 = el('section', 'bloco'), c = el('div', 'caixa'), lin = el('div', 'linhaCfg'), t = el('div');
+      t.append(el('strong', '', 'O que foi apagado'), el('small', '', 'Quantidades que saíram da contagem de ' + A.emp().nome + ': o que era, por quê, quem e em qual aparelho'));
+      const b = botao('Ver', () => window.Registro.abrir(A.emp().nome), 'botao'); b.setAttribute('aria-label', 'Ver o que foi apagado');
+      lin.append(t, b); c.append(lin); s2.append(el('h2', '', 'REGISTRO DA CONTAGEM'), c); return s2;
     };
     const a = el('div'), b = el('div');
     a.append(bloco('PESSOAS E APARELHOS', [
@@ -496,7 +504,7 @@
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],
       ['mRs', 'Restaurar backup', 'Substitui os dados deste computador', 'Restaurar']]),
-    blocoAparencia(),
+    blocoRegistro(), blocoAparencia(),
     bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]),
     bloco('ZERAR DADOS', [
       ['mNova', 'Zerar um grupo', 'Apaga contagens, saldo e observações do grupo', 'Zerar'],
