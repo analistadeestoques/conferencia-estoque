@@ -6,10 +6,13 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const aviso = t => { $('aviso').textContent = t; $('aviso').style.display = t ? 'block' : 'none'; };
 
+  /* O último texto que esta janela leu ou gravou: serve para notar que outra janela gravou depois (ver relerSeMudou). */
+  let gravado = null, relerSeMudou = () => {};
   let estado, bloqueado = false, esperaLista = 0, agendarLista = () => {};
   try {
     const bruto = localStorage.getItem(KEY);
     estado = bruto ? C.lerBackup(bruto) : C.estadoInicial();
+    gravado = bruto;
   } catch (e) {
     /* Não sobrescreve dados que não conseguimos ler. */
     bloqueado = true; estado = C.estadoInicial();
@@ -17,7 +20,7 @@
   }
   function salvar() {
     if (bloqueado) return;
-    try { localStorage.setItem(KEY, JSON.stringify(estado)); }
+    try { const t = JSON.stringify(estado); localStorage.setItem(KEY, t); gravado = t; }
     catch (e) { aviso('ATENÇÃO: o tablet não conseguiu salvar. Baixe um backup agora (Menu).'); }
     agendarLista();
   }
@@ -157,7 +160,7 @@
   const visiveis = () => [...document.querySelectorAll('.it .valor')];
 
   /* Item aguardando recontagem não recebe de volta a contagem antiga de outro aparelho. */
-  const aRecontar = it => !infoLista().origem && pedidas().includes(K.chave(it));
+  const aRecontar = it => (!infoLista().origem || !!contandoAqui) && pedidas().includes(K.chave(it));
 
   let tempoDesfazer = 0;
   function oferecerDesfazer(texto, voltar) {
@@ -267,7 +270,10 @@
     return C.numsContagem(texto);
   }
   function linha(it) {
-    const s = setor();
+    let s = setor();
+    /* A lista de itens pode chegar de novo com esta linha (ou a janela dela) aberta, e aí o grupo passa a ser
+       outro objeto: sem isto, o que se gravasse iria para a cópia velha e sumiria. */
+    const vivo = () => { s = emp().setores.find(x => x.itens.some(i => i.id === it.id)) || s; };
     const d = el('div'), nm = el('div', 'nm'), titulo = el('div', 'titulo');
     if (it.cod) titulo.append(el('span', 'cod', it.cod));
     titulo.append(el('span', 'desc', it.nome));
@@ -331,12 +337,14 @@
       if (estado.usuario && !nomes.includes(estado.usuario)) s.resp = nomes.concat(estado.usuario).join(', ');
     }
     function guardar(p) {
+      vivo();
       const todos = p.flat();
       if (todos.length) { s.cont[it.id] = todos; (estado.pontos || (estado.pontos = {}))[it.id] = p; }
       else { delete s.cont[it.id]; if (estado.pontos) delete estado.pontos[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
     }
     /* O que for digitado soma ao que o ponto já tem. */
     function gravarPonto(k) {
+      vivo();
       const c = campos.find(x => x.k === k).c, p = pontosDe(s, it);
       if (!p) return false;
       if (!c.value.trim()) return true;
@@ -346,6 +354,7 @@
       guardar(p); nomeado(); salvar(); pintar(); status(); return true;
     }
     function apagarLancamento(k, j) {
+      vivo();
       const p = pontosDe(s, it), v = p[k][j];
       if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' (' + PONTOS[k] + ') de ' + it.nome + '?')) return;
       const antes = pontosDe(s, it), motivos = (estado.motivos || {})[it.id];
@@ -357,14 +366,16 @@
       });
     }
     function apagarParcela(j) {
-      const v = s.cont[it.id][j];
+      vivo();
+      const v = (s.cont[it.id] || [])[j];
+      if (v === undefined) return;
       if (!confirm('Deseja realmente remover a quantidade ' + C.fmt(v) + ' de ' + it.nome + '?')) return;
       const antes = s.cont[it.id].slice(), motivos = (estado.motivos || {})[it.id];
       s.cont[it.id].splice(j, 1);
       if (!s.cont[it.id].length) { delete s.cont[it.id]; if (estado.motivos) delete estado.motivos[it.id]; }
       salvar(); pintar(); status();
       oferecerDesfazer('Quantidade ' + C.fmt(v) + ' removida de ' + it.nome, () => {
-        s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
+        vivo(); s.cont[it.id] = antes; if (motivos) (estado.motivos || (estado.motivos = {}))[it.id] = motivos;
         salvar(); lista();
       });
     }
@@ -690,6 +701,7 @@
   /* A lista do servidor vale para todos os aparelhos. */
   function aplicarUsuarios(r) {
     if (!r.usuarios || !r.usuarios.length) return;
+    relerSeMudou();
     const viaAntes = minhas().map(e => e.id).join();
     /* Aparelho que vem da versão anterior: a senha de quem está dentro passa a ser guardada à parte. */
     const minha = (estado.pins || {})[estado.usuario];
@@ -981,6 +993,18 @@
       const enviado = (infoLista().fotos || {})[chaveGrupo(e.id, c.local, c.grupo)] === fotoCont(e, c.local, c.grupo);
       if (enviado || confirm('Há quantidades digitadas antes neste grupo (' + antigas.length + (antigas.length === 1 ? ' item' : ' itens') + '). Apagar para começar a conferência do zero?\n\nCancelar mantém o que está digitado.')) {
         for (const x of antigas) { delete x.s.cont[x.it.id]; delete x.s.obs[x.it.id]; if (estado.motivos) delete estado.motivos[x.it.id]; }
+      }
+    }
+    /* "Contar aqui": o computador que envia a lista não passa pela limpeza do sincronismo, e a recontagem somava
+       por cima do número antigo. Apaga ao abrir, uma vez para cada pedido. */
+    const pedidosAqui = toque() ? [] : aRecontarDe(c), info = infoLista();
+    if (pedidosAqui.length) {
+      const p = K.pedidoDoDia((info.recontagens || {})[c.empresa], c.data), limpas = Object.assign({}, info.recLimpas);
+      const novas = pedidosAqui.filter(k => limpas[c.id + '|' + k] !== ((p.desde || {})[k] || p.quando));
+      if (novas.length) {
+        K.limparParaRecontar(estado, c.empresa, novas); salvar();
+        for (const k of novas) limpas[c.id + '|' + k] = (p.desde || {})[k] || p.quando;
+        gravarInfo({ recLimpas: Object.fromEntries(Object.entries(limpas).slice(-500)) });
       }
     }
     /* Aparelho que só vai recontar não começa a conferência inteira. */
@@ -1360,7 +1384,7 @@
     cabecalho(); pedirUsuario();
   }
   /* App deixado aberto de um dia para o outro: atualiza a data e pede o nome. */
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { cabecalho(); if (!identificado()) pedirUsuario(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { relerSeMudou(); cabecalho(); if (!identificado()) pedirUsuario(); } });
 
   /* O relatório leva quem contou o setor; se ninguém contou ainda, quem está usando. */
   $('q').oninput = $('filtro').onchange = lista;
@@ -1524,7 +1548,7 @@
     return f;
   }
   function resumoFim() {
-    $('fMsg').textContent = '';
+    $('fMsg').textContent = ''; $('fMsg').classList.remove('bom');
     const f = montar(), r = f.total;
     const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
     const conf = confDe(emp(), localAtual(), famNome($('fGrupo').value));
@@ -1576,9 +1600,10 @@
     avisos();
     /* No celular, a contagem enviada sai da tela. */
     if (toque() && f.conf) { revendo = null; lista(); pintarConf(); }
-    $('fOk').disabled = true; $('fMsg').textContent = 'Enviando…';
+    $('fOk').disabled = true; $('fMsg').classList.add('bom'); $('fMsg').textContent = 'Enviando…';
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
+    $('fMsg').classList.toggle('bom', !erro);
     $('fMsg').textContent = !erro ? '✔ Contagem enviada para conferência no computador.'
       : erro.semRede ? 'Sem internet: ficou PENDENTE e será enviado quando a conexão voltar, com o app aberto.'
       : 'Ficou PENDENTE. O Google recusou: ' + erro.message;
@@ -1663,6 +1688,7 @@
   const digitando = () => [...document.querySelectorAll('.it .valor')].some(i => i.value.trim());
   let sincLista = null;
   function sincronizarLista() {
+    relerSeMudou();
     if (!sincLista) sincLista = (async () => {
       const cfg = servidor();
       if (!cfg || bloqueado) return;
@@ -1682,7 +1708,7 @@
       }
       if (!r.versao) return;
       if (r.origem === idAparelho()) {
-        gravarInfo({ quando: r.quando || '', origem: true, semDono: false, recontagens: r.recontagens || {} });
+        gravarInfo({ quando: r.quando || '', origem: true, semDono: false, recontagens: r.recontagens || infoLista().recontagens || {} });
         avisos();
         /* Saldo que outra pessoa enviou entra aqui também, antes de o computador reenviar a lista. */
         if (r.saldo && r.saldo.itens.length && !digitando()) {
@@ -1706,7 +1732,9 @@
       if (r.lista) { estado = C.aplicarLista(estado, r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
       if (carimbarImportado(r.saldoEm)) mudou = true;
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
-      const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || {};
+      /* Sem o campo na resposta, a leitura dos pedidos falhou: não é "nenhum pedido". Tratar como vazio
+         fazia o mesmo pedido parecer novo na volta seguinte e apagava o que já tinha sido recontado. */
+      const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || antes;
       for (const nome in agoraPedidos) {
         const novos = K.novosPedidos(antes[nome], agoraPedidos[nome]);
         if (novos.length && K.limparParaRecontar(estado, nome, novos)) mudou = true;
@@ -2353,10 +2381,12 @@
   };
 
   /* Outra janela gravou: passa a usar os dados dela, senão esta apagaria o trabalho ao salvar. */
-  window.addEventListener('storage', ev => {
-    if (ev.key !== KEY || !ev.newValue || bloqueado) return;
+  window.addEventListener('storage', ev => { if (ev.key === KEY && ev.newValue) adotar(ev.newValue); });
+  function adotar(texto) {
+    if (bloqueado || texto === gravado) return;
     let novo;
-    try { novo = C.lerBackup(ev.newValue); } catch (e) { return; }
+    try { novo = C.lerBackup(texto); } catch (e) { return; }
+    gravado = texto;
     novo.sel = estado.sel;
     novo.usuario = estado.usuario;
     estado = novo;
@@ -2364,7 +2394,12 @@
     const soltos = visiveis().filter(i => !i.classList.contains('ponto') && i.value.trim()).map(i => [i.dataset.id, i.value]);
     tudo();
     for (const [id, v] of soltos) { const i = visiveis().find(x => x.dataset.id === id); if (i) i.value = v; }
-  });
+  }
+  /* O aviso acima não chega à janela que o navegador congelou (aba parada no fundo, botão Voltar). Ao acordar,
+     ela gravaria a cópia velha por cima da contagem feita na outra: relê antes. */
+  relerSeMudou = () => { let t = null; try { t = localStorage.getItem(KEY); } catch (e) { return; } if (t) adotar(t); };
+  addEventListener('pageshow', ev => { if (ev.persisted) relerSeMudou(); });
+  addEventListener('focus', () => relerSeMudou());
 
   for (const b of $('abas').children) b.onclick = () => { $('filtro').value = b.dataset.f; $('q').value = ''; lista(); };
   /* Topo do celular. */

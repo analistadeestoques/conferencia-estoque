@@ -292,7 +292,7 @@
 
   P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
   P.telas.inicio = raiz => {
-    fecharPontos();
+    /* O menu ⋮ aberto fica: esta tela se redesenha sozinha a cada atualização, e ele fechava no meio da escolha. */
     if (!dia) dia = A.hoje();
     const data = el('input'); data.type = 'date'; data.value = dia;
     data.onchange = () => { dia = data.value || A.hoje(); P.pintar(); };

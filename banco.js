@@ -638,7 +638,9 @@
     const porId = new Map(r.map(x => [Number(x.id), x]));
     for (const a of infoDoAparelho().conferencias || []) {
       const x = porId.get(Number(a.id));
-      if (!x || !!x.concluida !== !!a.concluida) return null;
+      /* Com o banco sendo o original, "concluída" ou "excluída" no banco é a notícia mais nova: quem está
+         atrasada é a lista do aparelho. Recusar aqui deixava o Início com a situação velha logo após finalizar. */
+      if (original ? !!a.concluida && !!x && !x.concluida : !x || !!x.concluida !== !!a.concluida) return null;
     }
     /* Lista VAZIA é dúvida, não resposta (23/12/2026). `espelharConferencias`
        apaga `espelhada_em` de todas as linhas quando uma só não encaixa, e aí
