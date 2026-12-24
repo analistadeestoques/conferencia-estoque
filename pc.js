@@ -424,7 +424,7 @@
         const tr = el('tr'), c = el('input'); c.type = 'checkbox'; c.checked = copias.every(x => marcados.has(x.it.id)); c.setAttribute('aria-label', 'Marcar ' + it.nome);
         c.onchange = () => { for (const x of copias) if (c.checked) marcados.add(x.it.id); else marcados.delete(x.it.id); tabela(); };
         const td0 = el('td'), tdE = el('td');
-        if (edita) { td0.append(c); tdE.append(botao('Editar', () => A.editarItem(it.id), 'liga')); }
+        if (edita) { td0.append(c); const ed = botao('', () => A.editarItem(it.id), 'lapis'); ed.setAttribute('aria-label', 'Editar ' + it.nome); ed.title = 'Editar'; ed.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>'; tdE.append(ed); }
         tr.append(td0, el('td', '', it.cod || ''), el('td', '', it.nome), el('td', '', it.un || ''), el('td', '', s.nome));
         if (varios) tr.append(el('td', 'setoresIt', locais.filter(x => onde.get(chaveP({ s, it })).some(y => C.localItem(y.it) === x)).join(', ')));
         tr.append(tdE);

@@ -62,7 +62,7 @@ window.AJUDA = {
         'A janela mostra o destino escrito e colorido (cada empresa tem a sua cor). Confira se está na empresa e no setor certos antes de confirmar.',
         'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
         'Itens: a tela mostra a empresa inteira, com os setores de cada item; o filtro Setor mostra um só. Em “+ Novo item”, marque um ou mais setores; “Criar e fazer outro” deixa a janela aberta. Colar lista e Importar Excel ficam nos três pontos.',
-        'Editar vale em todos os setores do item. Para excluir ou copiar, escolha um setor no filtro: excluir vale só para ele, e “Mover” leva os itens marcados para outro grupo.',
+        'O lápis abre o item, e a mudança vale em todos os setores dele; a lixeira desativa ou exclui de todos. Para excluir ou copiar, escolha um setor no filtro: excluir vale só para ele, e “Mover” leva os itens marcados para outro grupo.',
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
         'O administrador altera setores, grupos e itens em qualquer computador. O que muda é salvo para todos sozinho; sem internet, fica “Falta enviar” ao lado do título e vai quando ela voltar.',
         'Empresa ou grupo usado em conferência, agendamento, requisição ou na importação do OMIE não pode ser renomeado.',

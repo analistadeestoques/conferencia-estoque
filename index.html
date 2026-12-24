@@ -178,6 +178,12 @@ h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
 dialog .fGrupo label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}dialog .fGrupo input{display:block;width:100%;font-weight:400}
 #iSetores{border:0;padding:0;margin:0 0 8px;min-width:0}#iSetores legend{padding:0;font-size:14px;font-weight:600;margin-bottom:4px}#iSetoresL{display:flex;flex-wrap:wrap;gap:6px 18px}#iForm #iSetoresL label{display:flex;align-items:center;gap:6px;margin:0;font-weight:400}#iForm #iSetoresL input{display:inline-block;width:18px;height:18px;min-height:0;padding:0;margin:0;flex:none}
 #iErro{color:var(--falta);font-weight:600}
+/* Editar item: janela pequena, um botão só (24/12/2026). */
+#dItens.edita{width:min(440px,94vw);padding:18px 24px 24px;overflow:visible}#dItens.edita #iVoltar,#dItens.edita #iFechar,#dItens:not(.edita) :is(#iLixo,#iX){display:none}#dItens.edita .topo{gap:0;margin-bottom:6px}
+#dItens .ic{width:44px;height:44px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center;border-radius:8px}#dItens .ic:hover{background:var(--bg);color:var(--tx)}#dItens #iX{margin-right:-12px}#dItens .ic svg,#pc .lapis svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-height:520px){#dItens.edita{overflow:auto}}#iLixo{position:relative}#iMenuR{position:absolute;right:0;top:46px;width:220px;background:var(--card);border:1px solid var(--bd-forte);border-radius:12px;padding:6px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.18)}#iMenuR[hidden]{display:none}#iMenuR button{display:block;width:100%;text-align:left;border:0;background:none;box-shadow:none;border-radius:8px;padding:9px 12px;height:auto;min-height:44px}#iMenuR button:hover{background:var(--bg)}#iMenuR small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+#iForm>label,#iForm .duo label,#iForm #iSetores legend{font-size:13px;font-weight:400;color:var(--mut);margin-bottom:14px}#iForm #iSetores legend{margin-bottom:6px}#iForm input:not([type=checkbox]),#iForm select{margin-top:5px;color:var(--tx);font-size:15px}#iForm .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}#iForm button.p{width:100%;margin-top:12px;height:46px}
+#pc .lapis{width:40px;height:36px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:inline-grid;place-items:center;border-radius:8px}#pc .lapis:hover{background:var(--bg);color:var(--tx)}
 #iSel .marca{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;font-weight:600}#iSel button:disabled{opacity:.45;cursor:default}
 @media(max-width:520px){#iSel .marca{flex-basis:100%}#iSel{gap:4px;padding:0 4px}#iSel button{flex:1 0 auto;padding-left:6px;padding-right:6px;font-size:14px}}
 .prod input,#iSel input,#stGrupos input{width:22px;height:22px;min-height:0;flex:none;margin:0}#iSel{align-items:center;padding:0 12px}
@@ -1137,7 +1143,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
   <div class="row"><button type="button" class="p" id="cpOk">Copiar</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
 <dialog id="dItens">
-  <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><button data-fechar>Fechar</button></div>
+  <div class="topo"><button type="button" id="iVoltar">‹ Voltar</button><h3 id="iTitulo"></h3><span id="iLixo"><button type="button" class="ic" id="iRetirar" aria-label="Retirar item" title="Retirar item" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><span id="iMenuR" hidden><button type="button" id="iDesligar">Desativar<small>Dá para ativar de novo</small></button><button type="button" class="x" id="iExcluirUm">Excluir<small>Sai de vez do cadastro</small></button></span></span><button type="button" class="ic" id="iX" data-fechar aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" id="iFechar" data-fechar>Fechar</button></div>
   <div id="iBusca">
     <div class="row onde"><label>Empresa<select id="iEmp"></select></label><label>Setor<select id="iLocal"></select></label><label>Grupo<select id="iGrupo"></select></label></div>
     <div class="row"><input type="search" id="iQ" placeholder="Buscar nome ou código"></div>
@@ -1147,13 +1153,11 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
   </div>
   <form id="iForm" hidden>
     <label>Nome<input id="iNome" autocomplete="off"></label>
-    <label>Código<input id="iCod" autocomplete="off"></label>
-    <label>Unidade<select id="iUn"></select></label>
-    <fieldset id="iSetores"><legend>Setores (a mudança vale em todos)</legend><div id="iSetoresL"></div></fieldset>
+    <div class="duo"><label>Código<input id="iCod" autocomplete="off"></label><label>Unidade<select id="iUn"></select></label></div>
     <label>Grupo<select id="iSet"></select></label>
+    <fieldset id="iSetores"><legend>Setores</legend><div id="iSetoresL"></div></fieldset>
     <div id="iErro" role="alert"></div>
-    <div class="row"><button class="p" type="submit">Salvar</button><button type="button" id="iCancela">Cancelar</button></div>
-    <div class="row"><button type="button" id="iDesligar"></button><button type="button" class="x" id="iExcluirUm"></button></div>
+    <button class="p" type="submit">Salvar</button>
   </form>
 </dialog>
 <div id="dMotel" hidden>

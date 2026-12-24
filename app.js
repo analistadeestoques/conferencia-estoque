@@ -2516,7 +2516,7 @@
     alert(itensDe(r.movidos) + (r.movidos === 1 ? ' movido' : ' movidos') + ' para ' + para + '.' + bloco('Já existem nesse setor e não foram movidos', r.conflitos));
   };
   let deFora = false; /* edição aberta pela tela Cadastros do computador */
-  const telaDeItens = form => { $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens inativos'; };
+  const telaDeItens = form => { $('dItens').classList.toggle('edita', form); menuRetirar(false); $('iForm').hidden = !form; $('iBusca').hidden = form; $('iTitulo').textContent = form ? 'Editar item' : 'Itens inativos'; };
   function abrirItem(s, it) {
     const e = emp();
     itemAberto = it.id;
@@ -2529,8 +2529,6 @@
       lab.append(cx, document.createTextNode(' ' + l + (off ? ' (desativado)' : ''))); return lab;
     }));
     opcoes($('iSet'), e.setores.map(x => [x.nome, x.nome]), s.nome);
-    $('iDesligar').textContent = 'Desativar em ' + meu;
-    $('iExcluirUm').textContent = 'Excluir de ' + meu;
     telaDeItens(true);
   }
   const fimDaEdicao = () => { if (deFora) { deFora = false; $('dItens').close(); return tudo(); } telaDeItens(false); filtrar(); };
@@ -2542,7 +2540,6 @@
   $('iLocal').onchange = filtrar;
   $('iGrupo').onchange = filtrar;
   $('iVoltar').onclick = () => { if (!$('iForm').hidden) return fimDaEdicao(); $('dItens').close(); $('bMenu').onclick(); };
-  $('iCancela').onclick = fimDaEdicao;
   $('iForm').onsubmit = ev => {
     ev.preventDefault();
     const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
@@ -2552,16 +2549,20 @@
     catch (e) { $('iErro').textContent = e.message; return; }
     gravar(); fimDaEdicao();
   };
-  $('iDesligar').onclick = () => {
-    const nome = $('iNome').value;
-    if (!confirm('Desativar “' + nome + '”?\n\nEle sai da contagem aqui, com saldo e contagem, e não volta na importação. Os outros setores não mudam. Dá para ativar depois.')) return;
-    C.desligarItem(emp(), itemAberto); gravar(); fimDaEdicao();
-  };
-  $('iExcluirUm').onclick = () => {
-    const e = emp(), it = e.setores.flatMap(s => s.itens).find(i => i.id === itemAberto), onde_ = C.localItem(it);
-    if (!confirm('EXCLUIR “' + it.nome + '” do setor ' + onde_ + '?\n\nApaga saldo e contagem e não volta na importação por planilha. Os outros setores não mudam.')) return;
-    C.excluirItem(e, itemAberto); gravar(); fimDaEdicao();
-  };
+  /* A lixeira tira o item de todos os setores em que ele está; de um só, é desmarcar o setor e salvar. */
+  function menuRetirar(sim) { $('iMenuR').hidden = !sim; $('iRetirar').setAttribute('aria-expanded', String(sim)); }
+  $('iRetirar').onclick = ev => { ev.stopPropagation(); menuRetirar($('iMenuR').hidden); };
+  $('dItens').addEventListener('click', () => menuRetirar(false));
+  $('dItens').addEventListener('cancel', ev => { if (!$('iMenuR').hidden) { ev.preventDefault(); menuRetirar(false); } });
+  function retirarItem(texto, tirar) {
+    const e = emp(), it = e.setores.flatMap(s => s.itens).find(i => i.id === itemAberto);
+    const ids = e.setores.flatMap(s => s.itens).filter(i => C.chaveCod(i.cod) === C.chaveCod(it.cod) && C.norm(i.nome) === C.norm(it.nome)).map(i => i.id);
+    const r = comDesfazer(texto, () => ids.forEach(id => tirar(emp(), id)));
+    if (r.erro) { $('iErro').textContent = r.erro; return; }
+    fimDaEdicao();
+  }
+  $('iDesligar').onclick = () => retirarItem('Item desativado.', C.desligarItem);
+  $('iExcluirUm').onclick = () => { if (confirm('Excluir “' + $('iNome').value + '” de todos os setores?\n\nSaldo e contagem dele também saem.')) retirarItem('Item excluído.', C.excluirItem); };
   $('mEmpresas').onclick = () => abrirTela('empresas');
   $('mNova').onclick = () => abrirTela('nova');
   $('mZerar').onclick = () => abrirTela('zerar');
