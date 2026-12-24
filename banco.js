@@ -32,7 +32,7 @@
       SB.rest('/locais?select=id,empresa_id,chave'),
       SB.rest('/familias?select=id,empresa_id,chave'),
       SB.rest('/produtos?select=id,empresa_id,codigo_chave,nome_chave&limit=5000'),
-      SB.rest('/itens?select=id,empresa_id,local_id,produto_id,situacao,produtos(codigo_chave,nome_chave),locais(chave)&limit=5000')
+      SB.rest('/itens?select=id,empresa_id,local_id,produto_id,situacao,nome,unidade,produtos(codigo_chave,nome_chave),locais(chave)&limit=5000')
     ]);
     const m = { quando: Date.now(), empresas: {}, locais: {}, familias: {}, produtos: {}, porCodigo: {}, itens: {} };
     for (const e of empresas) m.empresas[e.chave] = e.id;
@@ -45,7 +45,7 @@
     }
     for (const i of itens) {
       const l = i.locais || {};
-      m.itens[[i.empresa_id, l.chave, i.produto_id].join('|')] = { id: i.id, situacao: i.situacao };
+      m.itens[[i.empresa_id, l.chave, i.produto_id].join('|')] = { id: i.id, situacao: i.situacao, nome: i.nome, unidade: i.unidade };
     }
     mapas = m;
     return m;
@@ -172,7 +172,7 @@
   }
 
   async function espelharLista() {
-    const r = { locais: 0, familias: 0, produtos: 0, renomeados: 0, itens: 0, desligados: 0, reativados: 0, saldos: 0, erros: [], semEmpresa: [] };
+    const r = { locais: 0, familias: 0, produtos: 0, renomeados: 0, rotulos: 0, itens: 0, desligados: 0, reativados: 0, saldos: 0, erros: [], semEmpresa: [] };
     if (!SB.gravaContagens() || !SB.passe()) { r.desligado = true; return r; }
     const estado = estadoApp();
     if (!estado.empresas || !estado.empresas.length) { r.erros.push('este computador não tem a lista de itens'); return r; }
@@ -183,6 +183,16 @@
       const e = lista.empresas[n], empresaId = m.empresas[C.nomeArq(e.nome)];
       if (!empresaId) { r.semEmpresa.push(e.nome); continue; }
       const idApp = (estado.empresas[n] || {}).id;
+      /* Mesmo codigo com dois nomes na mesma lista e DE PROPOSITO: nos
+         moteis a garrafa (Almoxarifado) e a dose (PDV) compartilham o
+         codigo, porque a planilha junta as duas numa linha so. Sem esta
+         conta, o renomear abaixo troca o nome do produto duas vezes por
+         sincronismo, uma para cada lado. */
+      const nomesDoCodigo = {};
+      for (const s of e.setores) for (const it of s.itens) {
+        const c = C.chaveCod(it.cod || '');
+        if (c) (nomesDoCodigo[c] = nomesDoCodigo[c] || new Set()).add(C.norm(it.nome || ''));
+      }
       for (const s of e.setores) {
         const familiaChave = C.nomeArq(s.nome);
         let familiaId = m.familias[empresaId + '|' + familiaChave];
@@ -196,8 +206,11 @@
             const chaveProd = [empresaId, codigoChave, nomeChave].join('|');
             let produtoId = idProduto(m, empresaId, it);
             const porCod = codigoChave ? m.porCodigo[empresaId + '|' + codigoChave] : null;
-            if (produtoId && porCod && porCod.nome_chave !== nomeChave) {
-              /* Mesmo código, nome novo: foi renomeado no app. Atualiza, não cria outro. */
+            const codigoPartilhado = codigoChave && (nomesDoCodigo[codigoChave] || { size: 0 }).size > 1;
+            if (produtoId && porCod && porCod.nome_chave !== nomeChave && !codigoPartilhado) {
+              /* Mesmo código, nome novo: foi renomeado no app. Atualiza, não cria outro.
+                 Código partilhado (garrafa e dose do motel) fica de fora: ali os
+                 dois nomes são certos, e quem guarda cada um é o item. */
               await SB.rest('/produtos?id=eq.' + produtoId, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
                 body: JSON.stringify({ nome: it.nome, nome_chave: nomeChave, unidade: it.un || '' }) });
               porCod.nome_chave = nomeChave;
@@ -213,13 +226,24 @@
             if (!produtoId) { r.erros.push((it.cod ? it.cod + ' · ' : '') + it.nome + ': não consegui criar o produto'); continue; }
             const chave = [empresaId, localChave, produtoId].join('|');
             let item = m.itens[chave];
+            /* O nome e a unidade DESTE item, e nao os do produto: o produto e
+               por codigo, e a dose e a garrafa do motel partilham o codigo. E
+               daqui que os paineis tiram o rotulo. */
+            const unItem = it.un || '';
             if (!item) {
               const id = await criar('/itens', { empresa_id: empresaId, produto_id: produtoId, local_id: localId,
-                familia_id: familiaId, situacao: 'ativo' }, {}, '');
-              if (id) { item = m.itens[chave] = { id, situacao: 'ativo' }; r.itens++; }
-            } else if (item.situacao === 'desligado') {
-              await SB.rest('/itens?id=eq.' + item.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ situacao: 'ativo' }) });
-              item.situacao = 'ativo'; r.reativados++;
+                familia_id: familiaId, situacao: 'ativo', nome: it.nome, unidade: unItem }, {}, '');
+              if (id) { item = m.itens[chave] = { id, situacao: 'ativo', nome: it.nome, unidade: unItem }; r.itens++; }
+            } else {
+              const mudou = {};
+              if (item.situacao === 'desligado') mudou.situacao = 'ativo';
+              if (item.nome !== it.nome) mudou.nome = it.nome;
+              if (item.unidade !== unItem) mudou.unidade = unItem;
+              if (Object.keys(mudou).length) {
+                await SB.rest('/itens?id=eq.' + item.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(mudou) });
+                if (mudou.situacao) { item.situacao = 'ativo'; r.reativados++; }
+                if ('nome' in mudou || 'unidade' in mudou) { item.nome = it.nome; item.unidade = unItem; r.rotulos = (r.rotulos || 0) + 1; }
+              }
             }
             if (!item) continue;
             vistos.add(chave);
