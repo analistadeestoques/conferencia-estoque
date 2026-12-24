@@ -6,68 +6,81 @@
 <title>Conferência — Conferência de Estoque</title>
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--card:#fff;--tx:#17202b;--mut:#5d6877;--bd:#dfe4ea;--ac:#172d4d;--falta:#B34F00;--sobra:#172d4d}
+:root{
+/* mesmos nomes e valores de index.html */
+--bg:#f4f1ea;--card:#fff;--tx:#17202b;--mut:#5d6877;
+--bd:#d6dce4;--bd-2:#dfe4ea;--bd-forte:#c9d1da;--superficie:#f7f9fb;
+--ac:#172d4d;--ac-escuro:#0e1d33;--ac-fundo:#0a1424;
+--ouro:#b58a45;--ouro-tx:#10203a;
+--destaque:#efe6d4;--destaque-tx:#172d4d;
+--falta:#D55E00;--ok:#009E73;--sobra:#B8860B;
+--tx-falta:#B34F00;--tx-ok:#007A59;--tx-sobra:#8A6508;
+--aviso:#ffe9c7;--aviso-tx:#4a2c00;
+--alerta:#fbeadf;--alerta-tx:#a34700;
+--realce:#e8760c;--erro:#b3261e;--urgente:#c0392b;
+--raio:12px;--sombra:none;
+}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
-a{color:#172d4d;text-decoration:none}
-#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd);padding:20px 12px 64px;display:flex;flex-direction:column;gap:4px}
-#lado b{padding:0 12px 16px}#lado button[data-para]{width:100%;border:0;background:none;padding:12px;border-radius:8px;text-align:left;font-weight:400;color:var(--tx)}#lado button.grupo{margin:18px 0 14px}#lado button[aria-current]{background:#efe6d4;font-weight:600}
+a{color:var(--ac);text-decoration:none}
+#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd-2);padding:20px 12px 64px;display:flex;flex-direction:column;gap:4px}
+#lado b{padding:0 12px 16px}#lado button[data-para]{width:100%;border:0;background:none;padding:12px;border-radius:8px;text-align:left;font-weight:400;color:var(--tx)}#lado button.grupo{margin:18px 0 14px}#lado button[aria-current]{background:var(--destaque);font-weight:600}
 #quem{padding:12px 12px 0;color:var(--mut);font-size:15px;font-weight:700}
 main{flex:999 1 640px;min-width:0;padding:24px 32px}
 .miolo{width:100%;display:flex;flex-direction:column;gap:12px}
-input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 14px;min-height:44px}
-.filtros select,.filtros input[type=date]{background:#f4f1ea;border-color:transparent;font-weight:600}
+input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd-2);border-radius:10px;padding:8px 14px;min-height:44px}
+.filtros select,.filtros input[type=date]{background:var(--bg);border-color:transparent;font-weight:600}
 button{cursor:pointer;font-weight:600;border-radius:23px;padding:8px 20px}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.45;cursor:default}
 input[type=checkbox]{min-height:0;width:20px;height:20px}
 .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .entre{justify-content:space-between}.fim{margin-left:auto}
 header h1{font-size:24px;margin:0;margin-right:auto}
 #passos{display:flex;gap:8px}
-#passos button{flex:1;display:flex;align-items:center;gap:10px;border:0;border-bottom:4px solid var(--bd);border-radius:0;padding:8px 2px;color:var(--mut);font-weight:500;text-align:left}
-#passos button i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#f4f1ea;font-size:13px}
+#passos button{flex:1;display:flex;align-items:center;gap:10px;border:0;border-bottom:4px solid var(--bd-2);border-radius:0;padding:8px 2px;color:var(--mut);font-weight:500;text-align:left}
+#passos button i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:13px}
 #passos button.feito{border-bottom-color:var(--ac)}
 #passos button[aria-current]{border-bottom-color:var(--ac);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
-.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--falta)}.resumo .s{color:var(--sobra)}
+.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--tx-falta)}.resumo .s{color:var(--ac)}
 /* Filtros de cima (ID, empresa, data, setor, grupo, Atualizar) numa linha só; em tela estreita voltam a quebrar. */
 .uma{flex-wrap:nowrap}.uma select,.uma input[type=date]{flex:1 1 0;min-width:0;text-overflow:ellipsis}.uma #fId{flex-grow:2}.uma button{flex:none}.icone{width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 @media(max-width:760px){.uma{flex-wrap:wrap}.uma select,.uma input[type=date]{flex:1 1 150px}}
-dialog{border:1px solid var(--bd);border-radius:14px;padding:20px;width:min(440px,94vw);color:var(--tx)}dialog::backdrop{background:#17202b66}
-dialog h3{margin:0 0 6px}dialog .mot2{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;margin:0 0 8px;cursor:pointer}
-dialog textarea{width:100%;min-height:64px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font:inherit}
-.cab2{font-size:12px;color:var(--mut);text-align:center;font-weight:700;border-bottom:2px solid var(--bd)}.cab2.b{border-bottom-color:var(--ac);color:#172d4d}
+dialog{border:1px solid var(--bd-2);border-radius:14px;padding:20px;width:min(440px,94vw);color:var(--tx)}dialog::backdrop{background:var(--tx)66}
+dialog h3{margin:0 0 6px}dialog .mot2{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd-2);border-radius:10px;margin:0 0 8px;cursor:pointer}
+dialog textarea{width:100%;min-height:64px;border:1px solid var(--bd-2);border-radius:10px;padding:8px 12px;font:inherit}
+.cab2{font-size:12px;color:var(--mut);text-align:center;font-weight:700;border-bottom:2px solid var(--bd-2)}.cab2.b{border-bottom-color:var(--ac);color:var(--ac)}
 tr.transf td{background:#fff7e0}
 /* Relatório para print: colunas no lugar da rolagem. */
-#dRel{max-height:98vh;padding:16px 20px}#relDif{margin:10px 0;column-gap:24px}#relDif h4{margin:8px 0 2px;break-after:avoid;color:#172d4d;font-size:1.05em}#relNotas p{margin:0 0 4px;font-size:13px}
-.relL{display:flex;justify-content:space-between;gap:10px;padding:.32em 0;border-bottom:1px solid var(--bd);break-inside:avoid}
+#dRel{max-height:98vh;padding:16px 20px}#relDif{margin:10px 0;column-gap:24px}#relDif h4{margin:8px 0 2px;break-after:avoid;color:var(--ac);font-size:1.05em}#relNotas p{margin:0 0 4px;font-size:13px}
+.relL{display:flex;justify-content:space-between;gap:10px;padding:.32em 0;border-bottom:1px solid var(--bd-2);break-inside:avoid}
 .relL .relX{border:0;background:none;min-height:0;padding:0 2px 0 8px;font-size:13px;line-height:1;color:#98a2b0;cursor:pointer}.relL .relX:hover{color:#b00020}
-#relNotas button{border:0;background:none;padding:0;min-height:0;font-size:13px;color:#172d4d;font-weight:600;text-decoration:underline;cursor:pointer}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
+#relNotas button{border:0;background:none;padding:0;min-height:0;font-size:13px;color:var(--ac);font-weight:600;text-decoration:underline;cursor:pointer}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
 .tip{position:relative;display:inline-block;cursor:help}
-.tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:#fff;color:var(--tx);border:1px solid #c9d1da;border-radius:10px;box-shadow:0 8px 24px #17202b29;padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
+.tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px var(--tx)29;padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
 .tip:hover .bal,.tip:focus .bal,.tip:focus-within .bal{display:block}.bal.velho{background:#fff7e0;border-color:#e0c060;color:#6b4a00}.bal p{margin:2px 0}
 .rolar{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid #e6eaef;text-align:left;vertical-align:middle}
-th{font-size:13px;border-bottom-color:var(--bd);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
+th{font-size:13px;border-bottom-color:var(--bd-2);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
 td small{display:block;color:var(--mut);font-size:12px;font-weight:400}
-tr.falta td{color:var(--falta)}tr.sobra td{color:var(--sobra)}
-td.falta{color:var(--falta);font-weight:700}td.sobra{color:var(--sobra);font-weight:700}
+tr.falta td{color:var(--tx-falta)}tr.sobra td{color:var(--ac)}
+td.falta{color:var(--tx-falta);font-weight:700}td.sobra{color:var(--ac);font-weight:700}
 tr.abre td{background:#f4f6f8;color:var(--tx)}
 button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;border-radius:0;color:inherit}
 .mini{min-height:32px;padding:2px 12px;font-size:13px;font-weight:500;white-space:nowrap}
-.informar{border:1px dashed var(--ac);color:#172d4d}
+.informar{border:1px dashed var(--ac);color:var(--ac)}
 .mot{position:relative;display:inline-block}
-.mot .balao{display:none;position:absolute;right:calc(100% + 8px);top:-10px;z-index:5;width:250px;background:#fff;color:var(--tx);border:1px solid #c9d1da;border-radius:10px;box-shadow:0 8px 24px #17202b29;padding:12px 14px;font-size:13px}
+.mot .balao{display:none;position:absolute;right:calc(100% + 8px);top:-10px;z-index:5;width:250px;background:#fff;color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px var(--tx)29;padding:12px 14px;font-size:13px}
 .mot:hover .balao,.mot:focus-within .balao{display:block}.balao p{margin:3px 0}
 .mots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;margin-bottom:8px}.mots label{display:flex;gap:8px;align-items:center;justify-content:space-between}.mots input{width:6em}
 .abre .linha{margin-bottom:8px}
-#copia{border:1px dashed #b9c6d3;border-radius:12px;background:#f7f9fb;padding:14px 16px;max-width:520px}
+#copia{border:1px dashed #b9c6d3;border-radius:12px;background:var(--superficie);padding:14px 16px;max-width:520px}
 #copia b{display:block;font-size:12px;color:#667282;padding-bottom:8px}
 #copia textarea{width:100%;border:0;background:none;resize:vertical;font:15px/1.7 ui-monospace,monospace;color:var(--tx)}
 .nota{font-size:14px;color:var(--mut);margin:0}
 .rodape{padding-top:8px}
 #msg:not(:empty){background:#fff7e0;border:1px solid #e0c060;border-radius:8px;padding:8px 12px}
 /* Histórico: finalizadas e encerradas, no lugar da conferência enquanto está aberto. */
-#bHist{border:0;background:none;padding:0;min-height:32px;border-radius:0;color:#172d4d;text-decoration:underline}
-#hist table{font-size:14px}#hist th{background:#f7f9fb;font-size:12px;color:var(--mut)}#hist td{white-space:nowrap}#hist td.quebra{white-space:normal}
+#bHist{border:0;background:none;padding:0;min-height:32px;border-radius:0;color:var(--ac);text-decoration:underline}
+#hist table{font-size:14px}#hist th{background:var(--superficie);font-size:12px;color:var(--mut)}#hist td{white-space:nowrap}#hist td.quebra{white-space:normal}
 #hist .pil{border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;background:#e3f4e8;color:#1b6b3a}#hist .pil.cancelada{background:#fde8e8;color:#9b1c1c}
 .comHist #msg,.comHist #corpo,.comHist #encerrarSem{display:none!important}
 #hist .soCel{display:none}
@@ -77,8 +90,8 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
    versao) mora nesse canto, a linha da versao sumia e voltava e o pe parecia piscar.
    Nenhuma pagina apaga essa faixa: o jeito e nao deixar conteudo embaixo dela. */
 /* Barra lateral igual à das outras telas. */
-#lado{background:linear-gradient(180deg,#172d4d,#0a1424);border:0;color:#fff}
-#lado button[data-para]{color:#fff}#lado button[aria-current]{background:#b58a45;color:#10203a}
+#lado{background:linear-gradient(180deg,var(--ac),#0a1424);border:0;color:#fff}
+#lado button[data-para]{color:#fff}#lado button[aria-current]{background:var(--ouro);color:#10203a}
 /* Mesmas medidas do menu do Início. */
 #lado button[data-para]{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
 #quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
@@ -216,7 +229,7 @@ main{padding:16px 14px}
 <dialog id="dAlm" aria-labelledby="aTit" style="width:min(560px,94vw)">
   <h3 id="aTit">Finalizar conferência</h3>
   <p class="nota" id="aSub"></p>
-  <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;overflow-wrap:anywhere"><div class="nota">Pasta</div><div id="aPasta"></div><div class="nota">Nome da nova planilha</div><b id="aNome"></b></div>
+  <div style="border:1px solid var(--bd-2);border-radius:8px;padding:10px;overflow-wrap:anywhere"><div class="nota">Pasta</div><div id="aPasta"></div><div class="nota">Nome da nova planilha</div><b id="aNome"></b></div>
   <div id="aDif" style="margin-top:10px;max-height:30vh;overflow:auto"></div>
   <p class="nota">A planilha leva todos os itens da conferência.</p>
   <p class="nota" id="aMsg" role="alert"></p>
