@@ -521,6 +521,9 @@
     const empresaId = await empresaDoPedido({ empresa: r.empresa });
     let numero = Number(r.id) || 0;
     const antes = numero ? await umaRequisicao(numero) : null;
+    /* Editar uma requisição que o banco não tem seria criar outra com o
+       mesmo número e SEM as quantidades. Melhor parar e dizer. */
+    if (numero && !antes) throw new Error('A requisição #' + numero + ' não está no banco.');
     if (!numero) numero = Number(await numeroNovo('requisicao'));
     const colunas = r.colunas || [];
     /* Coluna excluída leva junto as quantidades dela — é o que a pergunta
