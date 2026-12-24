@@ -2,7 +2,7 @@
    ficava em branco (24/12/2026). Recarrega uma vez, antes de desenhar. O número é o mesmo de <html data-versao>. */
 (function () {
   'use strict';
-  const VERSAO = '186', marca = 'conferencia-pagina-' + VERSAO;
+  const VERSAO = '187', marca = 'conferencia-pagina-' + VERSAO;
   if (document.documentElement.dataset.versao === VERSAO) return;
   try { if (sessionStorage.getItem(marca)) return; sessionStorage.setItem(marca, '1'); } catch (e) { return; }
   location.reload();

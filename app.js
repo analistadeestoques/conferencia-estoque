@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 186;
+  const VERSAO = 187;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -2405,6 +2405,19 @@
   $('sVoltar').onclick = () => { $('dSetores').close(); $('bMenu').onclick(); };
 
   /* Cadastros → Itens: editar, desligar e reativar. */
+  /* Unidade escolhida numa lista: as que já existem no cadastro e "Outra…". */
+  function unidades(s, valor) {
+    const v = String(valor || '').toUpperCase();
+    const l = new Set(['UN', 'KG', 'CX', 'PCT', 'L', 'FD', 'GF', 'DS'].concat(estado.empresas.flatMap(e => e.setores.flatMap(x => x.itens.map(i => (i.un || '').toUpperCase())))).filter(Boolean));
+    if (v) l.add(v);
+    opcoes(s, [['', 'Sem unidade'], ...[...l].sort().map(x => [x, x]), ['+', 'Outra…']], v);
+    let antes = v;
+    s.onchange = () => {
+      if (s.value !== '+') { antes = s.value; return; }
+      const n = String(prompt('Nova unidade (ex.: UN, KG, CX)') || '').trim().toUpperCase().slice(0, 6);
+      unidades(s, n && C.numSistema(n) === null ? n : antes);
+    };
+  }
   let itemAberto = '';
   const semAcento = C.norm;
   function listaDeItens() {
@@ -2507,7 +2520,7 @@
   function abrirItem(s, it) {
     const e = emp();
     itemAberto = it.id;
-    $('iNome').value = it.nome; $('iCod').value = it.cod || ''; $('iUn').value = it.un || ''; $('iErro').textContent = '';
+    $('iNome').value = it.nome; $('iCod').value = it.cod || ''; unidades($('iUn'), it.un); $('iErro').textContent = '';
     const meu = C.localItem(it);
     $('iSetoresL').replaceChildren(...C.locaisDe(e).map(l => {
       const tem = e.setores.some(x => x.itens.some(i => C.localItem(i) === l && C.norm(i.nome) === C.norm(it.nome) && (i.cod || '') === (it.cod || '')));
@@ -2535,7 +2548,7 @@
     const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
     if (!marcados_.length) { $('iErro').textContent = 'Marque pelo menos um setor.'; return; }
     if (tirar.length && !confirm('Tirar este item de ' + tirar.join(', ') + '?\n\nEle é desativado nesse setor (saldo e contagem dele ali são apagados) e fica em Itens inativos, de onde dá para ativar depois.')) return;
-    try { C.editarItem(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, setor: $('iSet').value }); C.controlarEm(emp(), itemAberto, marcados_); }
+    try { C.editarProduto(emp(), itemAberto, { nome: $('iNome').value, cod: $('iCod').value, un: $('iUn').value, setor: $('iSet').value }, marcados_); }
     catch (e) { $('iErro').textContent = e.message; return; }
     gravar(); fimDaEdicao();
   };
@@ -2765,13 +2778,13 @@
       if (e.setores.some(s => C.norm(s.nome) === C.norm(nome))) throw new Error('Esta empresa já tem o grupo “' + nome + '”.');
       const s = C.novoSetor(nome); e.setores.push(s); C.vincular(e, local, nome, true); estado.sel = { emp: e.id, set: s.id, loc: local };
     }),
-    criarItem: (empId, local, grupoId, d) => comDesfazer('Item criado.', () => {
+    criarItem: (empId, locais, grupoId, d) => comDesfazer('Item criado.', () => {
       const e = empPor(empId), s = e.setores.find(x => x.id === grupoId); if (!s) throw new Error('Escolha o grupo.');
       const nome = limpo(d.nome); if (!nome) throw new Error('Informe o nome do item.');
       const linha = (d.cod || d.un) ? [limpo(d.cod), nome, limpo(d.un)].join('\t') : nome;
-      const r = C.importarCadastro(s, linha, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
-      if (!r.novos) throw new Error(r.atualizados ? 'Este item já existe neste setor.' : 'Não foi possível criar o item.');
-      estado.sel = { emp: e.id, set: s.id, loc: local };
+      const novos = [].concat(locais).filter(local => C.importarCadastro(s, linha, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) }).novos);
+      if (!novos.length) throw new Error('Este item já existe ou está em Itens inativos.');
+      estado.sel = { emp: e.id, set: s.id, loc: novos[0] };
     }),
     renomearSetor: (empId, local) => { const n = pedir('Novo nome do setor', local); if (!n || n === local) return; return comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }); },
     excluirSetor: (empId, local) => { if (!confirm('Excluir o setor “' + local + '” da empresa “' + empPor(empId).nome + '”?')) return; return comDesfazer('Setor excluído.', () => { C.excluirLocal(empPor(empId), local); estado.sel = { emp: empId, set: '', loc: C.ALMOX }; }); },
@@ -2792,7 +2805,7 @@
     linhas: t => TELAS[t].linhas(),
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
   };
-  Object.assign(window.App, { cad, loc, irPara, ajustarMenu,
+  Object.assign(window.App, { cad, loc, irPara, ajustarMenu, unidades,
     contarAqui: c => { if (!abrirConf(c)) return false; contandoAqui = c; lista(); return true; },
     pararDeContar: () => { contandoAqui = null; },
     finalizar: () => $('bFim').onclick(),

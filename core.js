@@ -289,6 +289,21 @@
     }
   }
 
+  /* Edita o produto em TODOS os setores em que ele está e acerta os setores marcados. Mudando só um deles, a cópia do
+     outro setor ficava com o nome antigo e nascia uma segunda (24/12/2026). Dose e garrafa do motel têm o mesmo código e
+     nomes diferentes: são produtos separados e uma não mexe na outra. */
+  function editarProduto(empresa, id, dados, locais) {
+    const fazer = e => {
+      const { s, it } = procurar(e, id), p = retrato(s, it), muda = {};
+      for (const k of ['cod', 'nome', 'un', 'setor']) if (dados[k] !== undefined && String(dados[k]).trim() !== p[k]) muda[k] = dados[k];
+      const ids = e.setores.flatMap(x => x.itens.filter(i => mesmoProduto(retrato(x, i), p)).map(i => i.id));
+      for (const i of ids) editarItem(e, i, muda);
+      return controlarEm(e, id, locais);
+    };
+    fazer(JSON.parse(JSON.stringify(empresa))); /* recusado em um setor: nada muda em nenhum */
+    return fazer(empresa);
+  }
+
   /* Colunas: Código | Item | Unidade | Categoria. Uma coluna só = nome do item. */
   function importarCadastro(setor, texto, opc = {}) {
     /* Com setor escolhido, só os itens dele são procurados ou removidos. */
@@ -300,7 +315,7 @@
     for (const l of ls) {
       const [cod, nome, terceira, coluna] = l.length === 1 ? ['', l[0]] : l;
       /* Linha copiada do Omie traz a quantidade nesta posição: número não é unidade. */
-      const un = numSistema(terceira) === null ? terceira : '';
+      const un = numSistema(terceira) === null ? String(terceira || '').toUpperCase() : '';
       /* Com setor escolhido na tela, é ele que vale, não a 4ª coluna da lista. */
       const cat = opc.local ? '' : coluna;
       if (!nome) { ignorados.push(l.join(' | ')); continue; }
@@ -837,6 +852,7 @@
     let mudou = false;
     for (const e of estado.empresas) for (const s of e.setores) for (const it of s.itens)
       if (numSistema(it.un) !== null) { it.un = ''; mudou = true; }
+      else if (it.un && it.un !== it.un.toUpperCase()) { it.un = it.un.toUpperCase(); mudou = true; } /* "un" e "UN" são a mesma unidade */
     return mudou;
   }
   /* O app compara só quantidades: apaga custos e preços gravados por versões anteriores. */
@@ -1139,6 +1155,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, editarProduto, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

@@ -58,15 +58,16 @@ window.AJUDA = {
         'Para contar pelo computador: ⋮ na linha da conferência → “Contar aqui”. Digite as quantidades e use “Enviar para o computador”.'
       ]],
       ['2. Cadastros: Empresa, Setor, Grupo e Itens', [
-        'O cadastro segue sempre esta ordem: Empresa → Setor → Grupo → Itens. Use o botão “Novo cadastro” e escolha o que criar.',
+        'O cadastro segue sempre esta ordem: Empresa → Setor → Grupo → Itens. O botão “+ Novo” cria o que a aba mostra: empresa, setor, grupo, item, requisição ou regra.',
         'A janela mostra o destino escrito e colorido (cada empresa tem a sua cor). Confira se está na empresa e no setor certos antes de confirmar.',
         'Uma empresa nova pode copiar os grupos de outra. O nome do grupo não pode se repetir dentro da mesma empresa.',
-        'Itens: cadastre um por um, cole uma lista ou use “Importar Excel do sistema”. Excluir vale só para o setor aberto, e “Mover” leva os itens marcados para outro grupo.',
+        'Itens: a tela mostra a empresa inteira, com os setores de cada item; o filtro Setor mostra um só. Em “+ Novo item”, marque um ou mais setores; “Criar e fazer outro” deixa a janela aberta. Colar lista e Importar Excel ficam nos três pontos.',
+        'Editar vale em todos os setores do item. Para excluir ou copiar, escolha um setor no filtro: excluir vale só para ele, e “Mover” leva os itens marcados para outro grupo.',
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
         'O administrador altera setores, grupos e itens em qualquer computador. O que muda é salvo para todos sozinho; sem internet, fica “Falta enviar” ao lado do título e vai quando ela voltar.',
         'Empresa ou grupo usado em conferência, agendamento, requisição ou na importação do OMIE não pode ser renomeado.',
         'Itens desativados ficam no botão “Itens inativos”, na aba Itens. Ali dá para ativar de novo ou excluir.',
-        'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV. Depois use Configurações › Enviar lista de itens. Na Início do computador, o botão “Liberar aptos para conferência” (ao lado de “Enviar para o celular”) libera a conferência: a partir daí, “Conferir apartamentos” aparece na lista de “trocar empresa” do celular. Marque OK ou Incompleto e envie. Quando os apartamentos chegarem, a conferência do PDV (Conferir) mostra o contado de cada item como Apartamentos + Cozinha. A Cozinha é contada na conferência do setor Cozinha.'
+        'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV e vão sozinhos para os celulares. Na Início do computador, o botão “Liberar aptos para conferência” (ao lado de “Enviar para o celular”) libera a conferência: a partir daí, “Conferir apartamentos” aparece na lista de “trocar empresa” do celular. Marque OK ou Incompleto e envie. Quando os apartamentos chegarem, a conferência do PDV (Conferir) mostra o contado de cada item como Apartamentos + Cozinha. A Cozinha é contada na conferência do setor Cozinha.'
       ]],
       ['3. Informar saldo', [
         'No Início: antes do envio, use “Informar saldo” na linha; depois de enviada, ⋮ → “Informar saldo”.',

@@ -10,13 +10,15 @@
 
   const telas = {};
   /* "contar" é a tela de contagem de sempre; as outras ficam no lugar dela. */
-  let pagina = 'inicio', grupo = '', busca = '', limite = 200;
+  let pagina = 'inicio', grupo = '', busca = '', limite = 200, todosSet = true; /* todosSet: Itens e Grupo mostram a empresa inteira */
   /* Última aba visitada antes de "Sugestões ao DEV", para pré-selecionar o campo "Sobre qual aba". */
   let ultimaAba = 'inicio';
   /* Veio do menu da Conferência ou do Comparar setores (tratamento.html): pré-seleciona essa aba e limpa o endereço. */
   { const de = new URLSearchParams(location.search).get('de');
     if (de) { ultimaAba = de; history.replaceState(null, '', location.pathname + location.hash); } }
   const marcados = new Set();
+  /* Feita a ação, a marca sai: senão a ação seguinte levava junto os itens da anterior (24/12/2026). */
+  let desmarcar = false;
   const ativo = () => largo.matches && pagina !== 'contar';
 
   function ir(p) {
@@ -67,15 +69,19 @@
     const faixa = el('div', 'faixaDest');
     const nome = el('input'); nome.autocomplete = 'off'; nome.required = true;
     const cod = el('input'); cod.autocomplete = 'off';
-    const un = el('input'); un.autocomplete = 'off';
+    const un = el('select'); A.unidades(un, 'UN');
     const selEmp = seletor(empresas.map(x => [x.id, x.nome]), atual.id);
     const selLoc = el('select'), selGrp = el('select');
+    /* Item: marca um ou mais setores e nasce em todos. */
+    const caixaLoc = el('fieldset', 'setoresCad');
+    const marcadosLoc = () => [...caixaLoc.querySelectorAll('input:checked')].map(x => x.value);
+    let empLoc = '';
     const copia = el('input'); copia.type = 'checkbox';
     const copiaDe = seletor(empresas.map(x => [x.id, x.nome]), atual.id); copiaDe.disabled = true;
     copia.onchange = () => { copiaDe.disabled = !copia.checked; };
     const ok = el('button', 'btn p'); ok.type = 'submit';
     const cancela = botao('Cancelar', () => d.close(), 'btn');
-    const empAtual = () => empresas.find(x => x.id === selEmp.value);
+    const empAtual = () => A.empresas().find(x => x.id === selEmp.value);
     function encher(s, opcoes, valor) {
       s.replaceChildren(...opcoes.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
       if (opcoes.some(([v]) => v === valor)) s.value = valor;
@@ -83,43 +89,55 @@
     function atualizar() {
       const e = empAtual();
       encher(selLoc, C.locaisDe(e).map(x => [x, x]), selLoc.value || A.loc());
-      encher(selGrp, e.setores.map(x => [x.id, x.nome]), selGrp.value || sel0.set);
-      const nomeSetor = selLoc.value;
+      encher(selGrp, e.setores.map(x => [x.id, x.nome]), selGrp.value || (e.setores.find(x => x.nome === grupo) || {}).id || sel0.set);
+      if (tipo === 'item' && empLoc !== e.id) {
+        empLoc = e.id; const ls = C.locaisDe(e), jaLoc = e.id === atual.id && !todosSet ? A.loc() : C.ALMOX;
+        caixaLoc.replaceChildren(el('legend', '', 'Setores'), ...ls.map(x => { const lb = el('label'), c = el('input'); c.type = 'checkbox'; c.value = x; c.checked = x === jaLoc; c.onchange = atualizar; lb.append(c, document.createTextNode(x)); return lb; }));
+      }
+      const nomeSetor = tipo === 'item' ? marcadosLoc().join(', ') || 'escolha o setor' : selLoc.value;
       const destino = tipo === 'setor' ? [e.nome] : [e.nome, nomeSetor].concat(tipo === 'item' && selGrp.value ? [(e.setores.find(x => x.id === selGrp.value) || {}).nome] : []);
       if (tipo === 'empresa') { faixa.hidden = true; ok.textContent = 'Criar empresa'; return; }
       faixa.hidden = false; faixa.style.cssText = corDe(e.id);
       faixa.replaceChildren(el('span', '', 'Cadastrando em'), el('strong', '', destino.join(' › ')));
       const cedo = tipo === 'setor' ? e.nome : e.nome + (tipo === 'grupo' || tipo === 'item' ? ' › ' + nomeSetor : '');
+      if (tipo === 'item') { ok.textContent = 'Criar item'; return; }
       ok.textContent = 'Criar ' + { setor: 'setor', grupo: 'grupo', item: 'item' }[tipo] + ' em ' + cedo;
     }
     selEmp.onchange = () => { selLoc.value = ''; selGrp.value = ''; atualizar(); };
     selLoc.onchange = atualizar; selGrp.onchange = atualizar;
     f.append(el('h3', '', titulo), faixa);
     if (tipo !== 'empresa') f.append(campo('Empresa', selEmp));
-    if (tipo === 'grupo' || tipo === 'item') f.append(campo('Setor', selLoc));
+    if (tipo === 'grupo') f.append(campo('Setor', selLoc));
+    if (tipo === 'item') f.append(caixaLoc);
     if (tipo === 'item') f.append(campo('Grupo', selGrp));
     f.append(campo(tipo === 'item' ? 'Nome do item' : 'Nome', nome));
-    if (tipo === 'item') f.append(campo('Código (opcional)', cod), campo('Unidade (opcional)', un));
+    if (tipo === 'item') f.append(campo('Código (opcional)', cod), campo('Unidade', un));
     if (tipo === 'empresa') {
       const l = el('label', 'marcaCad'); l.append(copia, document.createTextNode(' Copiar os grupos de outra empresa (sem setores e sem itens)'));
       f.append(l, campo('Copiar de', copiaDe));
     }
-    const acoes = el('div', 'acoesCad'); acoes.append(cancela, ok);
+    /* Vários seguidos: a janela fica, com empresa, setores, grupo e unidade; só nome e código limpam. */
+    let outro_ = false;
+    const mais = botao('Criar e fazer outro', () => { outro_ = true; f.requestSubmit(ok); }, 'btn');
+    ok.addEventListener('click', () => { outro_ = false; });
+    const acoes = el('div', 'acoesCad'); acoes.append(cancela); if (tipo === 'item') acoes.append(mais); acoes.append(ok);
     f.append(erro, acoes);
     f.onsubmit = ev => {
-      ev.preventDefault(); erro.textContent = '';
-      let r;
+      ev.preventDefault(); erro.textContent = ''; erro.classList.remove('bom');
+      let r; const seguir = outro_; outro_ = false;
       if (tipo === 'empresa') r = A.cad.criarEmpresa(nome.value, copia.checked ? copiaDe.value : '');
       else if (tipo === 'setor') r = A.cad.criarSetor(selEmp.value, nome.value);
       else if (tipo === 'grupo') r = A.cad.criarGrupo(selEmp.value, selLoc.value, nome.value);
       else {
+        const ls = marcadosLoc(); if (!ls.length) { erro.textContent = 'Marque pelo menos um setor.'; return; }
         const e = empAtual(), n = C.norm(nome.value.trim()), k = cod.value.trim() ? C.chaveCod(cod.value) : '';
         const outro = n && e.setores.filter(s => s.id !== selGrp.value)
-          .map(s => ({ s, it: s.itens.find(i => C.localItem(i) === selLoc.value && (C.norm(i.nome) === n || (k && i.cod && C.chaveCod(i.cod) === k))) })).find(x => x.it);
+          .map(s => ({ s, it: s.itens.find(i => ls.includes(C.localItem(i)) && (C.norm(i.nome) === n || (k && i.cod && C.chaveCod(i.cod) === k))) })).find(x => x.it);
         if (outro && !confirm('Já existe “' + outro.it.nome + '”' + (outro.it.cod ? ' (código ' + outro.it.cod + ')' : '') + ' no grupo ' + outro.s.nome + '.\n\nCriar mesmo assim no grupo escolhido?')) return;
-        r = A.cad.criarItem(selEmp.value, selLoc.value, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+        r = A.cad.criarItem(selEmp.value, ls, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
       }
       if (r && r.erro) { erro.textContent = r.erro; return; }
+      if (seguir) { erro.classList.add('bom'); erro.textContent = '✓ ' + nome.value.trim() + ' criado.'; nome.value = cod.value = ''; nome.focus(); passoCad = 3; return; }
       d.close(); grupo = '';
       passoCad = { empresa: 0, setor: 1, grupo: 2, item: 3 }[tipo]; pintar();
       if (tipo === 'empresa' && confirm('Empresa criada. Quer adicionar o primeiro setor dela agora?')) novoCadastro('setor');
@@ -201,7 +219,7 @@
       }
       const r = M.salvarCadastro(A.estado(), e.id, { aptos: numero(), grupos, quant: rasc.quant });
       A.salvar(); rasc = null; pintar();
-      alert('Salvo: ' + r.noKit + (r.noKit === 1 ? ' item' : ' itens') + ' no apartamento. Para chegar aos celulares, use Configurações › Enviar lista de itens.');
+      alert('Salvo: ' + r.noKit + (r.noKit === 1 ? ' item' : ' itens') + ' no apartamento. Vai sozinho para os celulares.');
     }, 'btn p');
     salvar.id = 'pcSalvarApto';
     topo.append(topoFixo, rot, caixaFunil, salvar);
@@ -236,13 +254,14 @@
   }
 
   function cadastros(raiz) {
+    if (desmarcar) { marcados.clear(); desmarcar = false; }
     const e = A.emp(), l = A.loc(), todos = e.setores.flatMap(s => s.itens.map(it => ({ s, it })));
     /* As mesmas liberações do menu: o botão escondido lá fica escondido aqui. */
     const pode = id => !$(id).hidden && !$(id).closest('section').hidden;
     const edita = pode('mItensEd');
     const doLocal = todos.filter(x => C.localItem(x.it) === l);
     const grupos = C.gruposNoLocal(e, l);
-    if (grupo && !grupos.some(g => g.nome === grupo)) grupo = '';
+    if (grupo && !(todosSet ? e.setores : grupos).some(g => g.nome === grupo)) grupo = '';
     const titulo = () => {
       const h = el('h1', 'cadTitulo', 'Cadastros');
       if (!A.podeEditar()) return h;
@@ -271,31 +290,37 @@
       if (i === 4 || i === 'req' || i === 'ag') b.classList.add('largo');
       barra.append(b);
     }
-    const entradas = [];
-    if (pode('mEmpresas')) entradas.push(['Nova empresa', '', () => novoCadastro('empresa')]);
-    if (pode('mLocais')) entradas.push(['Novo setor', 'em ' + e.nome, () => novoCadastro('setor')]);
-    if (pode('mSetores')) entradas.push(['Novo grupo', 'em ' + e.nome + ' › ' + l, () => novoCadastro('grupo')]);
-    if (pode('bItens')) entradas.push(['Novo item', 'em ' + e.nome + ' › ' + l, () => novoCadastro('item')]);
-    if (pode('bItens')) entradas.push(['Colar lista de itens', 'em ' + e.nome + ' › ' + l, () => ir('itens')]);
-    const imp = [];
-    if (pode('bExcel')) imp.push(['Importar Excel do sistema', '', () => $('bExcel').click()]);
-    const monta = (lista) => lista.forEach(([t, s, fn]) => {
+    /* O botão cria o que a aba mostra. Colar lista e Importar Excel ficam nos três pontos, na aba Itens. */
+    const novaReq = window.PC.novaRequisicao && window.PC.novaRequisicao();
+    const novoAg = window.PC.novoAgendamento && window.PC.novoAgendamento();
+    const criar = passoCad === 0 && pode('mEmpresas') ? ['+ Nova empresa', () => novoCadastro('empresa')]
+      : passoCad === 1 && pode('mLocais') ? ['+ Novo setor', () => novoCadastro('setor')]
+      : passoCad === 2 && pode('mSetores') ? ['+ Novo grupo', () => novoCadastro('grupo')]
+      : passoCad === 3 && pode('bItens') ? ['+ Novo item', () => novoCadastro('item')]
+      : passoCad === 'req' && novaReq ? ['+ Nova requisição', novaReq]
+      : passoCad === 'ag' && novoAg ? ['+ Nova regra', novoAg] : null;
+    const extras = [];
+    if (passoCad === 3 && pode('bItens')) extras.push(['Colar lista de itens', 'em ' + e.nome + ' › ' + l, () => ir('itens')]);
+    if (passoCad === 3 && pode('bExcel')) extras.push(['Importar Excel do sistema', '', () => $('bExcel').click()]);
+    for (const [t, s, fn] of extras) {
       const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
       it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
-    });
-    const novaReq = window.PC.novaRequisicao && window.PC.novaRequisicao();
-    if (novaReq) entradas.push(['Nova requisição', '', () => { passoCad = 'req'; pintar(); novaReq(); }]);
-    const novoAg = window.PC.novoAgendamento && window.PC.novoAgendamento();
-    if (novoAg) entradas.push(['Nova regra de agendamento', '', () => { passoCad = 'ag'; pintar(); novoAg(); }]);
-    monta(entradas); monta(imp);
-    if (entradas.length || imp.length) {
-      const novo = botao('+ Novo cadastro', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn p novoCad');
-      menu.hidden = true; menu.onclick = ev => ev.stopPropagation();
-      const caixaNovo = el('span', 'novoBox'); caixaNovo.append(novo, menu); barra.append(caixaNovo);
+    }
+    if (criar || extras.length) {
+      const caixaNovo = el('span', 'novoBox');
+      if (criar) caixaNovo.append(botao(criar[0], criar[1], 'btn p novoCad'));
+      if (extras.length) {
+        const m3 = botao('⋮', ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; }, 'btn maisCad'); m3.setAttribute('aria-label', 'Mais opções');
+        menu.hidden = true; menu.onclick = ev => ev.stopPropagation(); caixaNovo.append(m3, menu);
+      }
+      barra.append(caixaNovo);
     }
 
     const filtroEmp = () => filtro('Empresa', A.empresas().map(x => [x.id, x.nome]), e.id, v => { grupo = ''; marcados.clear(); A.irPara(v, C.ALMOX); });
-    const filtroSetor = () => filtro('Setor', C.locaisDe(e).map(x => [x, x]), l, v => { grupo = ''; marcados.clear(); A.irPara(e.id, v); });
+    /* Com um setor só, não há o que escolher: a empresa inteira é ele. */
+    const locais = C.locaisDe(e), varios = locais.length > 1, tudoAqui = varios && todosSet;
+    const verSetor = v => { marcados.clear(); todosSet = !v; if (v) A.irPara(e.id, v); else pintar(); };
+    const filtroSetor = () => filtro('Setor', (varios ? [['', 'Todos os setores']] : []).concat(locais.map(x => [x, x])), tudoAqui ? '' : l, v => { grupo = ''; verSetor(v); });
 
     if (passoCad === 'req') {
       raiz.replaceChildren(titulo(), barra, ...(window.PC.cadRequisicao ? window.PC.cadRequisicao() : []));
@@ -341,11 +366,16 @@
       } else {
         const linhas = A.cad.linhas('setores');
         e.setores.forEach((s, i) => {
-          const acoes = pode('mSetores') ? linhas[i][1] : [];
-          const r = linhaCad(s.nome, itensDe(s.itens.filter(it => C.localItem(it) === l).length, 'no setor ' + l), []);
+          if (!tudoAqui && !grupos.includes(s)) return;
+          const n = tudoAqui ? new Set(s.itens.map(it => C.chaveCod(it.cod) + '|' + C.norm(it.nome))).size : s.itens.filter(it => C.localItem(it) === l).length;
+          /* Excluir é sempre de um setor; na visão da empresa inteira, só o grupo que não tem item nenhum. */
+          const acoes = !pode('mSetores') ? [] : linhas[i][1].filter(a => !tudoAqui || a[0] === 'Renomear' || (a[0] === 'Excluir grupo' && !s.itens.length));
+          const onde = tudoAqui && n ? ' · ' + locais.filter(x => s.itens.some(it => C.localItem(it) === x)).join(', ') : '';
+          const r = linhaCad(s.nome, n ? itensDe(n) + onde : 'vazio', []);
           if (acoes.length) r.append(botao('Editar', () => editarGrupo(s, acoes), 'liga'));
           lista.append(r);
         });
+        if (!lista.children.length) lista.append(el('p', 'nota', 'Nenhum grupo neste setor.'));
       }
       raiz.replaceChildren(titulo(), barra, ...(passoCad ? [topo] : []), lista);
       return;
@@ -353,38 +383,51 @@
 
     const topo = el('div', 'topoPc linha');
     topo.append(filtroEmp(), filtroSetor());
-    topo.append(filtro('Grupo', [['', 'Todos (' + doLocal.length + ')'], ...grupos.map(g => [g.nome, g.nome + ' (' + doLocal.filter(x => x.s === g).length + ')'])], grupo, v => { grupo = v; marcados.clear(); pintar(); }));
+    /* Uma linha por produto; na empresa inteira, ela junta as cópias de todos os setores. */
+    const chaveP = x => C.chaveCod(x.it.cod) + '|' + C.norm(x.it.nome) + '|' + x.s.nome;
+    const onde = new Map();
+    for (const x of todos) { const k = chaveP(x); if (!onde.has(k)) onde.set(k, []); onde.get(k).push(x); }
+    const linhas = tudoAqui ? [...onde.values()].map(v => Object.assign({ copias: v }, v[0])) : doLocal.map(x => Object.assign({ copias: [x] }, x));
+    const gruposF = tudoAqui ? e.setores : grupos;
+    topo.append(filtro('Grupo', [['', 'Todos (' + linhas.length + ')'], ...gruposF.map(g => [g.nome, g.nome + ' (' + linhas.filter(x => x.s === g).length + ')'])], grupo, v => { grupo = v; marcados.clear(); pintar(); }));
     const q = el('input', 'busca'); q.type = 'search'; q.id = 'pcBusca'; q.value = busca; q.placeholder = 'Buscar item ou código'; q.setAttribute('aria-label', 'Buscar item ou código');
     q.oninput = () => { busca = q.value; marcados.clear(); tabela(); };
-    const lupa = botao('', () => { q.hidden = !q.hidden; if (!q.hidden) q.focus(); }, 'botao lupa');
-    lupa.setAttribute('aria-label', 'Buscar item ou código');
-    lupa.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>';
-    q.hidden = !busca;
-    topo.append(lupa, q);
+    topo.append(q);
     if (pode('mItensEd')) topo.append(botao('Itens inativos', () => $('mItensEd').click(), 'btn peq'));
     const caixa = el('div', 'caixa');
     function tabela() {
       const t = C.norm(busca);
-      const achados = doLocal.filter(x => (!grupo || x.s.nome === grupo) && (!t || C.norm(x.it.nome + ' ' + x.it.cod).includes(t)))
+      const serve = x => !t || C.norm(x.it.nome + ' ' + x.it.cod).includes(t);
+      const achados = linhas.filter(x => (!grupo || x.s.nome === grupo) && serve(x))
         .sort((a, b) => a.it.nome.localeCompare(b.it.nome, 'pt-BR'));
-      const lote = el('div', 'lote'), n = marcados.size;
-      const agir = b => () => A.lote(b, [...marcados], l, grupo);
-      if (n) lote.append(el('strong', '', n + (n === 1 ? ' marcado' : ' marcados')), botao('Mover', agir('iMover')), botao('Copiar', agir('iCopiar')), botao('Desativar', agir('iDesativar')), botao('Excluir do ' + l, agir('iExcluir'), 'x'));
-      else lote.append(el('span', 'nota', achados.length + (achados.length === 1 ? ' item' : ' itens') + ' no setor ' + l));
+      const lote = el('div', 'lote'), marcadas = achados.filter(x => x.copias.every(c => marcados.has(c.it.id))).length;
+      const agir = b => () => { desmarcar = true; A.lote(b, [...marcados], l, grupo); };
+      if (marcados.size) {
+        const n = marcados.size;
+        lote.append(el('strong', '', plural(marcadas, 'marcado', 'marcados') + (n > marcadas ? ', em todos os setores (' + n + ' itens)' : '')), botao('Mover', agir('iMover')));
+        if (!tudoAqui) lote.append(botao('Copiar', agir('iCopiar')));
+        lote.append(botao('Desativar', agir('iDesativar')));
+        if (!tudoAqui) lote.append(botao('Excluir do ' + l, agir('iExcluir'), 'x'));
+      } else lote.append(el('span', 'nota', itensDe(achados.length) + (tudoAqui || !varios ? ' em ' + e.nome : ' no setor ' + l)));
+      /* Buscou num setor e há mais fora dele: um toque mostra. */
+      const fora = t && !tudoAqui && varios ? new Set(todos.filter(x => C.localItem(x.it) !== l && serve(x)).map(chaveP)).size : 0;
+      if (fora) lote.append(botao('Ver em todos os setores', () => { grupo = ''; verSetor(''); }, 'liga'));
       if (!achados.length) return caixa.replaceChildren(lote, el('p', 'nota', 'Nenhum item aqui.'));
       const tab = el('table', 'marca'), h = el('tr');
       const marcarTodos = el('input'); marcarTodos.type = 'checkbox'; marcarTodos.setAttribute('aria-label', 'Marcar todos');
-      marcarTodos.checked = achados.every(x => marcados.has(x.it.id));
-      marcarTodos.onchange = () => { marcados.clear(); if (marcarTodos.checked) achados.forEach(x => marcados.add(x.it.id)); tabela(); };
+      marcarTodos.checked = achados.every(x => x.copias.every(c => marcados.has(c.it.id)));
+      marcarTodos.onchange = () => { marcados.clear(); if (marcarTodos.checked) achados.forEach(x => x.copias.forEach(c => marcados.add(c.it.id))); tabela(); };
       const th0 = el('th'); if (edita) th0.append(marcarTodos);
-      h.append(th0, ...['Código', 'Item', 'Unidade', 'Grupo', ''].map(c => el('th', '', c)));
+      h.append(th0, ...['Código', 'Item', 'Unidade', 'Grupo'].concat(varios ? ['Setores'] : [], '').map(c => el('th', '', c)));
       tab.append(h);
-      for (const { s, it } of achados.slice(0, limite)) {
-        const tr = el('tr'), c = el('input'); c.type = 'checkbox'; c.checked = marcados.has(it.id); c.setAttribute('aria-label', 'Marcar ' + it.nome);
-        c.onchange = () => { if (c.checked) marcados.add(it.id); else marcados.delete(it.id); tabela(); };
+      for (const { s, it, copias } of achados.slice(0, limite)) {
+        const tr = el('tr'), c = el('input'); c.type = 'checkbox'; c.checked = copias.every(x => marcados.has(x.it.id)); c.setAttribute('aria-label', 'Marcar ' + it.nome);
+        c.onchange = () => { for (const x of copias) if (c.checked) marcados.add(x.it.id); else marcados.delete(x.it.id); tabela(); };
         const td0 = el('td'), tdE = el('td');
         if (edita) { td0.append(c); tdE.append(botao('Editar', () => A.editarItem(it.id), 'liga')); }
-        tr.append(td0, el('td', '', it.cod || ''), el('td', '', it.nome), el('td', '', it.un || ''), el('td', '', s.nome), tdE);
+        tr.append(td0, el('td', '', it.cod || ''), el('td', '', it.nome), el('td', '', it.un || ''), el('td', '', s.nome));
+        if (varios) tr.append(el('td', 'setoresIt', locais.filter(x => onde.get(chaveP({ s, it })).some(y => C.localItem(y.it) === x)).join(', ')));
+        tr.append(tdE);
         tab.append(tr);
       }
       const nos = [lote, tab];
