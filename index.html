@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="188">
+<html lang="pt-BR" data-versao="189">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -97,38 +97,18 @@ header select{flex:1;min-width:150px;width:0}
 .usu span,.prod span{flex:1;min-width:160px;font-weight:600;overflow-wrap:anywhere}
 .usu small,.prod small{display:block;font-weight:400;color:var(--mut)}
 .usu.adm small{color:var(--ac-tx);font-weight:600}
-#aForm{border:1px solid var(--bd);border-radius:14px;padding:0 12px;margin-bottom:10px}
-#aPerm{border:0;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
-#aPerm[hidden]{display:none}#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
-#aPerm label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}#aPerm input{flex:none;width:20px;height:20px;min-height:0;margin:0}
-#aEmp{border:0;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 10px}
-#aEmp[hidden]{display:none}#aEmp legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
-#aEmp label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}#aEmp input{flex:none;width:20px;height:20px;min-height:0;margin:0}
-/* Usuários: uma ficha por pessoa, com etiquetas, e o formulário abrindo dentro da linha dela. */
-.fixaU{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--mut);margin:10px 0 12px}
-.fichaU{border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;overflow:hidden}
-.fichaU.aberta{border-color:var(--ac-bd);box-shadow:inset 0 0 0 1px var(--ac-bd)}
-.fichaU .linhaU{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px}
-.fichaU .quemU{flex:1;min-width:200px;overflow-wrap:anywhere}
-.fichaU .quemU b{display:block;font-size:15px}
-.fichaU .quemU small{display:block;color:var(--mut);font-size:12px}
-.tagsU{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-.tagU{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:400}
-.tagU.emp{background:var(--suave);border-color:var(--bd)}
-.tagU.av{background:var(--alerta);border-color:var(--aviso-bd);color:var(--at-tx)}
-.fichaU #aForm{border:0;border-top:1px solid var(--bd);border-radius:0;background:var(--superficie);margin:0;padding:12px}
-#aTitulo{font-weight:700;margin:0 0 10px}
-.rotU{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
-.rotU .pin{margin-top:4px;margin-bottom:0}
-.linhaSenha{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
-.linhaSenha .pin{flex:1;min-width:180px;width:auto}
-.linhaSenha button{min-height:44px}
-#aEmp,#aPerm{border:1px solid var(--bd);border-radius:10px;padding:6px 12px 10px;margin:0 0 10px;display:block}
-#aEmp legend,#aPerm legend{padding:0 4px}
-.caixasU{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 14px}
-#aEmp .todasU{border-bottom:1px dashed var(--bd);padding-bottom:6px;margin-bottom:6px;font-weight:600}
-#aPerm label{align-items:flex-start}#aPerm label small{display:block;color:var(--mut);font-size:12px;font-weight:400}
-#aPerm label span{min-width:0}
+/* Usuários (24/12/2026): a lista mostra só os nomes; login, senha, empresas e permissões ficam na ficha de cada pessoa. */
+#dAdm{width:min(440px,94vw);padding:18px 24px 24px}#dAdm .topo{gap:0;margin-bottom:6px;position:relative}#dAdm .topo h3{overflow-wrap:anywhere}
+#dAdm .ic{width:44px;height:44px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center;border-radius:8px;flex:none}#dAdm .ic:hover{background:var(--bg);color:var(--tx)}#dAdm .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#dAdm #aMais svg{stroke-width:3.5}#dAdm #aX,.pessoaU .ic:last-child{margin-right:-12px}
+.pessoaU{display:flex;align-items:center;min-height:50px;border-top:1px solid var(--linha)}.pessoaU>span{flex:1;min-width:0;overflow-wrap:anywhere}.pessoaU .ic.so{margin-right:32px}
+#dAdm button.p{width:100%;margin-top:12px;height:46px}
+#aMenu{position:absolute;right:32px;top:44px;width:270px;background:var(--card);border:1px solid var(--bd-forte);border-radius:12px;padding:6px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.18)}#aMenu[hidden]{display:none}#aMenu button{display:block;width:100%;text-align:left;border:0;background:none;box-shadow:none;border-radius:8px;padding:9px 12px}#aMenu button:hover{background:var(--bg)}
+#aMsg.bom{color:var(--tx-ok)}#aMsg:not(:empty){margin-top:10px}
+.rotU{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}.rotU .pin{margin-top:4px;margin-bottom:0;width:100%;color:var(--tx);font-size:16px}
+.linhaSenha{display:block;position:relative}.linhaSenha .pin{padding-right:92px}.linhaSenha .ic{position:absolute;right:46px;bottom:1px}.linhaSenha .ic+.ic{right:2px}
+#aPend{margin:-6px 0 12px;font-size:13px;color:var(--at-tx)}
+#aEmp,#aPerm{border:0;margin:0 0 10px;padding:0}#aEmp legend,#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
+.caixasU{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.caixasU label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}.caixasU span{min-width:0}.caixasU input{flex:none;width:18px;height:18px;min-height:0;margin:0}
 #dVersao{width:min(360px,92vw);text-align:center;padding:22px 20px}
 #dVersao::backdrop{background:rgba(10,30,50,.7)}
 #dVersao h3{margin:10px 0 4px;font-size:20px}
@@ -933,29 +913,34 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
   </form>
 </dialog>
 
-<dialog id="dAdm">
-  <h3>Usuários</h3>
-  <p id="aEstado"></p>
-  <p class="fixaU">Todo mundo pode <b>contar</b> e <b>enviar saldo</b>. As marcas de cada pessoa liberam o resto.</p>
-  <div id="aLista"></div>
-  <div class="row"><button type="button" class="p" id="aNovo">+ Adicionar usuário</button></div>
-  <div id="aMsg" role="alert"></div>
+<dialog id="dAdm" aria-labelledby="aTitulo">
+  <div class="topo"><h3 id="aTitulo">Usuários</h3>
+    <button type="button" class="ic" id="aMais" aria-label="Mais opções" title="Mais opções" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+    <button type="button" class="ic" id="aLixo" aria-label="Excluir usuário" title="Excluir usuário" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+    <button type="button" class="ic" id="aX" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <span id="aMenu" hidden><button type="button" id="aCodigo">Novo código de recuperação</button><button type="button" id="aExportar">Salvar arquivo de usuários</button></span>
+  </div>
+  <div id="aVer">
+    <p id="aEstado" role="status" hidden></p>
+    <div id="aLista"></div>
+    <button type="button" class="p" id="aNovo">+ Adicionar usuário</button>
+  </div>
   <form id="aForm" hidden>
-    <p id="aTitulo"></p>
-    <label class="rotU">Nome e sobrenome<input id="aNome" class="pin" placeholder="Nome e sobrenome" autocomplete="off" maxlength="60" aria-label="Nome e sobrenome"></label>
-    <label class="rotU">Login<input id="aLogin" class="pin" placeholder="Login (nome.sobrenome)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" aria-label="Login"></label>
-    <label class="rotU" id="aPinRot">Senha provisória
+    <label class="rotU">Nome<input id="aNome" class="pin" placeholder="Nome e sobrenome" autocomplete="off" maxlength="60"></label>
+    <label class="rotU">Login<input id="aLogin" class="pin" placeholder="nome.sobrenome" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"></label>
+    <div class="rotU"><label for="aPin">Senha provisória</label>
       <span class="linhaSenha">
-        <input id="aPin" class="pin" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="60" placeholder="Senha provisória (6 ou mais)" aria-label="Senha">
-        <button type="button" id="aGerar">Gerar</button>
-        <button type="button" id="aCopiar">Copiar login e senha</button>
+        <input id="aPin" class="pin" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="60">
+        <button type="button" class="ic" id="aGerar" aria-label="Gerar senha provisória" title="Gerar senha provisória"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button>
+        <button type="button" class="ic" id="aCopiar" aria-label="Copiar login e senha" title="Copiar login e senha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button>
       </span>
-    </label>
+    </div>
+    <p id="aPend" hidden>Ainda não criou a própria senha.</p>
     <fieldset id="aEmp"></fieldset>
     <fieldset id="aPerm"></fieldset>
-    <div class="row"><button class="p" type="submit">Salvar</button><button type="button" id="aCancelar">Cancelar</button></div>
+    <button class="p" type="submit">Salvar</button>
   </form>
-  <div class="row"><button type="button" id="aCodigo">Novo código de recuperação</button><button type="button" id="aExportar">Salvar arquivo de usuários</button><button type="button" data-fechar>Fechar</button></div>
+  <div id="aMsg" role="alert"></div>
 </dialog>
 
 <dialog id="dServ">

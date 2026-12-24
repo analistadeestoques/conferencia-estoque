@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 188;
+  const VERSAO = 189;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1327,105 +1327,86 @@
   let editando = '';
   function editar(nome) {
     editando = nome;
-    $('aTitulo').textContent = nome ? 'Alterando ' + nome : 'Novo usuário';
-    $('aPinRot').firstChild.textContent = nome ? 'Senha provisória (deixe vazia para manter a atual)' : 'Senha provisória';
-    $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; $('aMsg').textContent = '';
+    $('aPin').placeholder = nome ? 'Vazia mantém a atual' : '6 ou mais caracteres';
+    $('aPend').hidden = !nome || (temPin(nome) && !!(estado.definida || {})[nome]);
+    $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; dizU('');
     const marcas = (estado.permissoes || {})[nome] || C.PADRAO;
     $('aPerm').hidden = !!nome && nome === estado.admin;
     const caixasPerm = el('div', 'caixasU');
     caixasPerm.append(...C.PERMISSOES.map(([id, rotulo, explica]) => {
       const lab = el('label'), cx = el('input'), txt = el('span', '', rotulo);
       cx.type = 'checkbox'; cx.value = id; cx.checked = marcas.includes(id);
-      if (explica) txt.append(el('small', '', explica));
+      if (explica) lab.title = explica;
       lab.append(cx, txt); return lab;
     }));
-    $('aPerm').replaceChildren(el('legend', '', 'O que pode fazer, além de contar'), caixasPerm);
+    $('aPerm').replaceChildren(el('legend', '', 'O que pode fazer'), caixasPerm);
     marcasIniciais = marcadas().join();
     const ve = (estado.visiveis || {})[nome];
     $('aEmp').hidden = $('aPerm').hidden;
-    /* "Todas as empresas" marca e desmarca o resto, como o "Todos" dos grupos da Nova conferência. */
-    const todas = el('label', 'todasU'), cxT = el('input'); cxT.type = 'checkbox';
-    todas.append(cxT, el('span', '', 'Todas as empresas'));
     const caixasEmp = el('div', 'caixasU');
     caixasEmp.append(...estado.empresas.map(e => {
       const lab = el('label'), cx = el('input'); cx.type = 'checkbox'; cx.value = e.nome;
       cx.checked = !ve || !ve.length || ve.some(v => C.norm(v) === C.norm(e.nome));
-      cx.onchange = () => { cxT.checked = todasMarcadas(); };
       lab.append(cx, el('span', '', e.nome)); return lab;
     }));
-    const todasMarcadas = () => [...caixasEmp.querySelectorAll('input')].every(c => c.checked);
-    cxT.checked = todasMarcadas();
-    cxT.onchange = () => caixasEmp.querySelectorAll('input').forEach(c => { c.checked = cxT.checked; });
-    $('aEmp').replaceChildren(el('legend', '', 'Empresas que pode ver'), todas, caixasEmp);
+    $('aEmp').replaceChildren(el('legend', '', 'Empresas'), caixasEmp);
     empresasIniciais = empresasMarcadas().join();
   }
   let marcasIniciais = '', empresasIniciais = '';
   const empresasMarcadas = () => [...$('aEmp').querySelectorAll('input:checked')].map(c => c.value);
   const marcadas = () => [...$('aPerm').querySelectorAll('input:checked')].map(c => c.value);
-  /* As marcas de cada pessoa viram etiquetas: dá para comparar duas pessoas de relance, o que
-     o parágrafo corrido de antes não deixava. */
-  const etiquetas = n => {
-    const adm = n === estado.admin, caixa = el('div', 'tagsU');
-    const m = (estado.permissoes || {})[n] || C.PADRAO, ve = (estado.visiveis || {})[n];
-    if (adm) caixa.append(el('span', 'tagU', 'Administrador · acessa tudo'));
-    else for (const [id, rotulo] of C.PERMISSOES) if (m.includes(id)) caixa.append(el('span', 'tagU', rotulo));
-    if (adm || !ve || !ve.length || ve.length === (estado.empresas || []).length) caixa.append(el('span', 'tagU emp', 'todas as empresas'));
-    else for (const e of ve) caixa.append(el('span', 'tagU emp', e));
-    const senha = !temPin(n) ? 'ainda sem senha' : (estado.definida || {})[n] ? '' : 'vai criar a senha no próximo acesso';
-    if (senha) caixa.append(el('span', 'tagU av', senha));
-    return caixa;
-  };
-  /* O formulário é um só e passeia pelo DOM: vai para dentro da linha de quem está sendo
-     alterado. Por isso guardamos a referência — enquanto ele está dentro da lista, refazer a
-     lista o tiraria do documento e o getElementById devolveria nulo. */
-  let formU = null;
-  const guardaForm = () => {
-    formU = formU || $('aForm');
-    /* Se por algum motivo ele ficou fora do documento, volta para o lugar dele antes de ser usado. */
-    if (formU && !formU.isConnected) $('aMsg').after(formU);
-    return formU;
-  };
-  const abrirForm = nome => {
-    guardaForm(); editar(nome); formU.hidden = false; listaUsuarios();
-    formU.scrollIntoView({ block: 'nearest' }); (nome ? $('aPin') : $('aNome')).focus();
-  };
-  const fecharForm = () => { guardaForm(); editar(''); formU.hidden = true; $('aMsg').after(formU); listaUsuarios(); };
+  /* Recado da janela. O de sucesso some sozinho; o de erro fica até a pessoa agir. */
+  let somePorUsuario = 0;
+  function dizU(texto, bom) {
+    clearTimeout(somePorUsuario);
+    $('aMsg').textContent = texto; $('aMsg').classList.toggle('bom', !!bom);
+    if (bom) somePorUsuario = setTimeout(() => dizU(''), 8000);
+  }
+  const menuU = abrir => { $('aMenu').hidden = !abrir; $('aMais').setAttribute('aria-expanded', !!abrir); };
+  /* A janela tem duas vistas: a lista, só com os nomes, e a ficha de uma pessoa. */
+  function vistaU(ficha) {
+    menuU(false);
+    $('aForm').hidden = !ficha; $('aVer').hidden = $('aMais').hidden = ficha;
+    $('aLixo').hidden = !ficha || !editando || editando === estado.admin;
+    $('aTitulo').textContent = !ficha ? 'Usuários' : editando || 'Novo usuário';
+    $('aX').title = ficha ? 'Voltar' : 'Fechar'; $('aX').setAttribute('aria-label', $('aX').title);
+    $('dAdm').scrollTop = 0;
+  }
+  const abrirForm = nome => { editar(nome); vistaU(true); $(nome ? 'aX' : 'aNome').focus(); };
+  const fecharForm = () => { editar(''); vistaU(false); listaUsuarios(); };
+  const ICONE_U = { alterar: 'M4 20l1-4L16 5l3 3L8 19z', excluir: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' };
   function listaUsuarios() {
-    guardaForm();
     const ordem = (estado.usuarios || []).slice().sort((x, y) => (y === estado.admin) - (x === estado.admin) || x.localeCompare(y, 'pt-BR'));
-    /* Tira o formulário da lista antes de refazê-la; ele volta para a linha certa logo abaixo. */
-    $('aMsg').after(formU);
+    const icone = (tipo, rotulo, faz) => {
+      const b = el('button', 'ic'); b.type = 'button'; b.title = rotulo; b.onclick = faz;
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONE_U[tipo] + '"/></svg>';
+      return b;
+    };
     $('aLista').replaceChildren(...ordem.map(n => {
-      const aberta = !formU.hidden && editando === n;
-      const d = el('div', 'fichaU' + (aberta ? ' aberta' : '')), linha = el('div', 'linhaU');
-      const ed = el('button', 'peqU', aberta ? 'Cancelar' : 'Alterar');
-      ed.type = 'button'; ed.onclick = () => aberta ? fecharForm() : abrirForm(n);
-      const quem = el('span', 'quemU');
-      quem.append(el('b', '', n), el('small', '', logins()[n]), etiquetas(n));
-      linha.append(quem, ed);
-      d.append(linha);
-      if (n !== estado.admin) {
-        const x = el('button', 'x peqU', 'Excluir'); x.type = 'button';
-        x.onclick = async () => {
-          if (!confirm('Excluir o usuário “' + n + '”? As contagens já feitas continuam com o nome dele.')) return;
-          if (servidor()) {
-            try { await chamar('excluir', { auth: auth_(), nome: n, login: logins()[n] }); }
-            catch (e) { $('aMsg').textContent = e.message; return; }
-          }
-          estado.usuarios = estado.usuarios.filter(u => u !== n);
-          for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes', 'visiveis']) delete (estado[k] || {})[n];
-          salvar(); fecharForm();
-        };
-        linha.append(x);
-      }
-      if (aberta) d.append(formU);
+      const d = el('div', 'pessoaU'), ed = icone('alterar', 'Alterar', () => abrirForm(n));
+      ed.setAttribute('aria-label', 'Alterar ' + n);
+      d.append(el('span', '', n), ed);
+      if (n === estado.admin) { ed.classList.add('so'); return d; }
+      const x = icone('excluir', 'Excluir', () => excluirUsuario(n));
+      x.setAttribute('aria-label', 'Excluir ' + n);
+      d.append(x);
       return d;
     }));
+  }
+  async function excluirUsuario(n) {
+    if (!souAdmin() || !confirm('Excluir o usuário “' + n + '”? As contagens já feitas continuam com o nome dele.')) return;
+    if (servidor()) {
+      try { await chamar('excluir', { auth: auth_(), nome: n, login: logins()[n] }); }
+      catch (e) { return dizU(e.message); }
+    }
+    estado.usuarios = estado.usuarios.filter(u => u !== n);
+    for (const k of ['pins', 'sais', 'logins', 'definida', 'permissoes', 'visiveis']) delete (estado[k] || {})[n];
+    salvar(); fecharForm();
   }
   async function salvarUsuario() {
     if (!souAdmin()) return;
     const novo = $('aNome').value.replace(/\s+/g, ' ').trim(), login = C.normLogin($('aLogin').value), senha = $('aPin').value, antigo = editando;
-    const erro = t => { $('aMsg').textContent = t; };
+    const erro = t => dizU(t);
     if (!novo || novo.includes(',')) return erro('Digite o nome, sem vírgulas.');
     const outro = cadastrado(novo);
     if (outro && outro !== antigo) return erro('Já existe um usuário com esse nome.');
@@ -1471,48 +1452,53 @@
     if (permissoes && !semScript) { estado.permissoes = estado.permissoes || {}; estado.permissoes[novo] = permissoes; }
     if (visiveis && !semEmpresas) { estado.visiveis = estado.visiveis || {}; if (visiveis.length) estado.visiveis[novo] = visiveis; else delete estado.visiveis[novo]; }
     if (hash) { estado.pins[novo] = hash; if (novo === estado.usuario) guardarChave(novo, hash); estado.definida[novo] = novo === estado.admin; }
-    salvar(); cabecalho(); listaUsuarios(); fecharForm();
+    salvar(); cabecalho(); fecharForm();
     if (semScript || semEmpresas) return erro('Salvo, mas as permissões NÃO: o script do Google ainda não está atualizado.');
-    erro(antigo ? 'Salvo.' : 'Salvo. “' + novo + '” entra com o login ' + login + ' e a senha provisória.');
+    dizU(antigo ? 'Salvo.' : 'Salvo. “' + novo + '” entra com o login ' + login + ' e a senha provisória.', true);
   }
   /* Abre mostrando o que já tem e busca no Google quem se cadastrou em outro aparelho. */
   async function atualizarUsuarios() {
-    const diz = t => { $('aEstado').textContent = t; };
+    /* Só aparece quando há algo a saber: a lista em dia não precisa de aviso. */
+    const diz = t => { $('aEstado').textContent = t; $('aEstado').hidden = !t; };
+    diz('');
     if (!servidor()) return diz('Lista só deste aparelho. Conecte ao Google para ver os cadastros dos outros.');
-    diz('Buscando a lista…');
     try { aplicarUsuarios(await chamar('usuarios')); } catch (e) { return diz('Sem conexão: esta é a última lista salva neste aparelho.'); }
     listaUsuarios();
-    diz('Lista ' + (pessoasNoBanco() ? 'do banco' : 'do Google') + ', a mesma para todos os aparelhos conectados.');
   }
-  $('mUsuarios').onclick = () => { if (!souAdmin()) return; $('dMenu').close(); listaUsuarios(); fecharForm(); $('dAdm').showModal(); atualizarUsuarios(); };
+  $('mUsuarios').onclick = () => { if (!souAdmin()) return; $('dMenu').close(); fecharForm(); $('dAdm').showModal(); atualizarUsuarios(); };
   $('aForm').onsubmit = e => { e.preventDefault(); salvarUsuario(); };
   $('aExportar').onclick = () => {
     if (!souAdmin()) return;
     baixar('usuarios_conferencia_' + hoje() + '.json', C.arquivoUsuarios(estado), 'application/json');
-    $('aMsg').textContent = 'Arquivo salvo em Downloads.';
+    menuU(false); dizU('Arquivo salvo em Downloads.', true);
   };
   sugerir('aNome', 'aLogin');
   $('aNovo').onclick = () => abrirForm('');
-  $('aCancelar').onclick = fecharForm;
+  /* O × e a tecla Esc voltam da ficha para a lista; na lista, fecham a janela. */
+  $('aX').onclick = () => $('aForm').hidden ? $('dAdm').close() : fecharForm();
+  $('dAdm').addEventListener('cancel', e => { if (!$('aForm').hidden) { e.preventDefault(); fecharForm(); } });
+  $('aMais').onclick = () => menuU($('aMenu').hidden);
+  $('dAdm').addEventListener('click', e => { if (!e.target.closest('#aMais,#aMenu')) menuU(false); });
+  $('aLixo').onclick = () => excluirUsuario(editando);
   /* Senha provisória: o administrador não precisa inventar uma, nem copiar à mão para mandar
      à pessoa. Palavras simples de digitar num celular, com quatro números no fim. */
   const PALAVRAS = ['abacaxi', 'jacare', 'girassol', 'manga', 'sereia', 'tucano', 'veleiro', 'coqueiro', 'pitanga', 'caju', 'tucunare', 'caravela'];
   $('aGerar').onclick = () => {
     const p1 = PALAVRAS[Math.floor(Math.random() * PALAVRAS.length)];
     $('aPin').value = p1 + '-' + String(Math.floor(1000 + Math.random() * 9000));
-    $('aMsg').textContent = 'Senha provisória criada. Ela só vale depois de Salvar.';
+    dizU('Ela só vale depois de Salvar.', true);
     $('aPin').focus(); $('aPin').select();
   };
   $('aCopiar').onclick = async () => {
     const senha = $('aPin').value.trim(), login = C.normLogin($('aLogin').value);
-    if (!login) { $('aMsg').textContent = 'Preencha o login antes de copiar.'; return; }
+    if (!login) return dizU('Preencha o login antes de copiar.');
     const texto = 'Conferência de Estoque\n' + location.origin + location.pathname +
       '\n\nLogin: ' + login + (senha ? '\nSenha provisória: ' + senha : '') +
       (senha ? '\n\nNo primeiro acesso o app pede para você criar a sua senha.' : '');
-    try { await navigator.clipboard.writeText(texto); $('aMsg').textContent = 'Copiado. É só colar no WhatsApp.'; }
-    catch (e) { $('aMsg').textContent = 'Não consegui copiar. Clique dentro da janela e tente de novo.'; }
+    try { await navigator.clipboard.writeText(texto); dizU('Copiado. É só colar no WhatsApp.', true); }
+    catch (e) { dizU('Não consegui copiar. Clique dentro da janela e tente de novo.'); }
   };
-  $('aCodigo').onclick = () => { if (souAdmin() && confirm('Gerar um novo código? O anterior deixa de valer.')) novoCodigo(); };
+  $('aCodigo').onclick = () => { menuU(false); if (souAdmin() && confirm('Gerar um novo código? O anterior deixa de valer.')) novoCodigo(); };
   $('uCancelar').onclick = () => $('dUser').close();
   $('dUser').addEventListener('cancel', e => { if (!identificado()) e.preventDefault(); });
   $('dUser').addEventListener('close', () => { if (!identificado()) setTimeout(pedirUsuario); });
