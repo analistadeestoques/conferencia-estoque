@@ -1,3 +1,12 @@
+/* Página de uma versão com arquivos de outra: acontece se o app abre no instante em que a atualização entra, e a tela
+   ficava em branco (24/12/2026). Recarrega uma vez, antes de desenhar. O número é o mesmo de <html data-versao>. */
+(function () {
+  'use strict';
+  const VERSAO = '185', marca = 'conferencia-pagina-' + VERSAO;
+  if (document.documentElement.dataset.versao === VERSAO) return;
+  try { if (sessionStorage.getItem(marca)) return; sessionStorage.setItem(marca, '1'); } catch (e) { return; }
+  location.reload();
+})();
 /* Aparência e preferências deste aparelho: tema (claro, noite ou auto), cor de destaque, tamanho da letra,
    som ou vibração ao gravar e onde o app abre. Fica aqui porque este arquivo é o
    único que as duas páginas carregam no <head>: a cor entra antes de a tela aparecer, sem piscar branco.
