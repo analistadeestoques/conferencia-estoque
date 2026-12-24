@@ -10,21 +10,21 @@
 <style>
 :root{
 /* base */
---bg:#f4f1ea;--card:#fff;--tx:#17202b;--mut:#5d6877;
---bd:#d6dce4;--bd-2:#dfe4ea;--bd-forte:#c9d1da;--superficie:#f7f9fb;
+--bg:#f2f5f9;--card:#fff;--tx:#0f1724;--mut:#5b6878;
+--bd:#dde3ec;--bd-2:#e6ebf3;--bd-forte:#cbd5e2;--superficie:#f6f8fb;
 /* marca */
---ac:#172d4d;--ac-escuro:#0e1d33;--ac-fundo:#0a1424;
---ouro:#b58a45;--ouro-tx:#10203a;
---destaque:#efe6d4;--destaque-tx:#172d4d;
+--ac:#14243d;--ac-escuro:#0b1829;--ac-fundo:#091524;
+--ouro:#c0923f;--ouro-tx:#0e1b2e;
+--destaque:#f0e3cb;--destaque-tx:#7a5513;
 /* situacao do item */
---falta:#D55E00;--ok:#009E73;--sobra:#B8860B;
---tx-falta:#B34F00;--tx-ok:#007A59;--tx-sobra:#8A6508;
+--falta:#C2410C;--ok:#047857;--sobra:#A16207;
+--tx-falta:#9A3412;--tx-ok:#046C4E;--tx-sobra:#854D0E;
 /* avisos */
---aviso:#ffe9c7;--aviso-tx:#4a2c00;
---alerta:#fbeadf;--alerta-tx:#a34700;
---realce:#e8760c;--erro:#b3261e;--urgente:#c0392b;
+--aviso:#fdeccd;--aviso-tx:#4a2c00;
+--alerta:#fbe6da;--alerta-tx:#9A3412;
+--realce:#DD6B0A;--erro:#A81F18;--urgente:#B4302B;
 /* forma */
---raio:12px;--sombra:none;
+--raio:14px;--sombra:0 1px 2px rgba(15,23,36,.06),0 4px 14px rgba(15,23,36,.05);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Roboto,sans-serif}
@@ -69,8 +69,8 @@ header select{flex:1;min-width:150px;width:0}
 .tagsU{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .tagU{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:400}
 .tagU.emp{background:#eef2f8;border-color:#d4dcea}
-.tagU.av{background:#fdf1e4;border-color:#eed6b8;color:#8a5200}
-.fichaU #aForm{border:0;border-top:1px solid var(--bd);border-radius:0;background:#fbfaf7;margin:0;padding:12px}
+.tagU.av{background:#fbe6da;border-color:#eed6b8;color:#8a5200}
+.fichaU #aForm{border:0;border-top:1px solid var(--bd);border-radius:0;background:#f8fafc;margin:0;padding:12px}
 #aTitulo{font-weight:700;margin:0 0 10px}
 .rotU{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
 .rotU .pin{margin-top:4px;margin-bottom:0}
@@ -121,7 +121,7 @@ body.aAceitar :is(#prog,#bLupa,#bTec,#q,#bPronto,#faixa,#bImpConf,.linhaStat){di
 #aviso{display:none;background:var(--falta);color:#fff;padding:8px 12px;font-weight:600}
 main{max-width:1000px;margin:0 auto;padding:10px 12px 40px}
 h2{font-size:14px;text-transform:uppercase;color:var(--mut);margin:18px 0 8px}
-.it{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) 90px 90px 100px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:8px}
+.it{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) 90px 90px 100px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--bd);border-radius:var(--raio);padding:10px;margin-bottom:8px;box-shadow:var(--sombra)}
 .it.ok{border-left-color:var(--ok)}.it.falta{border-left-color:var(--falta)}.it.sobra{border-left-color:var(--sobra)}.it.sem_saldo{border-left-color:var(--ac)}
 .nm{font-weight:600;overflow-wrap:anywhere}.titulo{display:flex;flex-wrap:nowrap;align-items:baseline;gap:0 .5em;white-space:nowrap}.titulo.quebra{display:block;white-space:normal;line-height:1.35}.titulo.quebra .cod{margin-right:.5em}.titulo.quebra .un{margin-left:.5em}
 .titulo .cod,.titulo .un{font-weight:400;color:var(--mut);white-space:nowrap}
@@ -410,8 +410,8 @@ body.comAptos #dMotel .topo h3,body.comAptos #dMotel .topo button{color:var(--tx
 .apto button.inc{background:var(--alerta);border-color:var(--alerta-tx);color:var(--alerta-tx)}
 .apto{flex-wrap:wrap}.apto span{flex:1 1 84px}.apto button.naoconf{flex:1 0 100%;min-height:36px;padding:4px 10px;font-size:14px;font-weight:600;color:var(--mut);border-style:dashed}
 .apto button.naoconf.pul{background:#e8eaee;border-color:#5b6470;border-style:solid;color:var(--ac)}
-#pc .avisoCad{background:#fdf3e1;border:1px solid #d9a441;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15px;color:#5a3d00}
-#pc tr.atrasada td{background:#fff7ec}
+#pc .avisoCad{background:#fdeccd;border:1px solid #d9a441;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:15px;color:#5a3d00}
+#pc tr.atrasada td{background:#fdf6ec}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button.grande{min-height:56px;font-size:17px;font-weight:700}
 button.bom{background:var(--ac);border-color:var(--ac);color:#fff}
@@ -445,7 +445,7 @@ footer{left:200px}
 #lado .quemPc{margin-top:auto;padding:12px 12px 0;font-size:13px;color:var(--mut)}
 body[data-pc] :is(header,#lista,#bImpConf){display:none!important}
 body[data-pc] #pc{display:block}
-#pc .avisoSoma{color:#8a5a00;font-size:13px;font-weight:600}
+#pc .avisoSoma{color:#6b3f05;font-size:13px;font-weight:600}
 body[data-pc] footer:not(:has(#bPend:not([hidden]))){display:none}
 }
 #pc{display:none;padding:24px 32px 100px}
@@ -602,7 +602,7 @@ dialog.dFoto{max-width:min(92vw,900px);padding:10px}dialog.dFoto img{display:blo
 #pc table.tab14{font-size:14px}#pc table.tab14 th{background:var(--superficie);font-size:12px;padding:10px 12px}#pc table.tab14 td{padding:14px 12px}
 #pc td.neg{font-weight:700}#pc td.semi{font-weight:600}#pc td.sem-quebra{white-space:nowrap}
 #pc .pilula{display:inline-block;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap}
-#pc .pilula.falta{background:#fff2d6;color:#8a5a00}#pc .pilula.cancelada{background:#fde8e8;color:#9b1c1c}#pc .pilula.pronto{background:var(--destaque);color:var(--ac)}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
+#pc .pilula.falta{background:#fdeccd;color:#6b3f05}#pc .pilula.cancelada{background:#fde8e8;color:#9b1c1c}#pc .pilula.pronto{background:var(--destaque);color:var(--ac)}#pc .pilula.ok{background:#e3f4e8;color:#1b6b3a}#pc .pilula.nada{background:#eef1f4;color:#4b5666}
 #pc .acaoCel{display:flex;justify-content:flex-end;align-items:center;gap:8px}#pc .tresPontos{border:0;background:none;min-height:36px;width:36px;padding:0;font-size:22px;line-height:1;color:var(--ac);border-radius:8px}#pc .tresPontos:hover{background:#eef0f3}#pc .acaoCel .liga.peq{font-size:13px;font-weight:400;color:var(--mut)}
 #pc .topoPc.linha label.filtro input[type=date]{background:#fff;border:1px solid var(--bd-forte);border-radius:8px;min-height:44px;font-weight:400}
 #pc .faixa{border:2px dashed #b9c6d3;background:var(--superficie)}
@@ -1054,26 +1054,26 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <dialog id="dVersao" aria-labelledby="nvT">
   <svg viewBox="0 0 220 120" role="img" aria-label="Robô consertando o aplicativo">
     <rect x="112" y="14" width="96" height="84" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="3"/>
-    <rect x="112" y="14" width="96" height="14" rx="8" fill="#d9c49a" stroke="#5F5E5A" stroke-width="3"/>
+    <rect x="112" y="14" width="96" height="14" rx="8" fill="#d8c49c" stroke="#5F5E5A" stroke-width="3"/>
     <circle cx="122" cy="21" r="2.5" fill="#E24B4A"/><circle cx="130" cy="21" r="2.5" fill="#BA7517"/><circle cx="138" cy="21" r="2.5" fill="#1D9E75"/>
-    <rect class="lx" style="animation-delay:0s" x="122" y="38" width="60" height="7" rx="3" fill="#d9c49a"/>
-    <rect class="lx" style="animation-delay:.9s" x="122" y="52" width="76" height="7" rx="3" fill="#d9c49a"/>
-    <rect class="lx" style="animation-delay:1.8s" x="122" y="66" width="44" height="7" rx="3" fill="#d9c49a"/>
+    <rect class="lx" style="animation-delay:0s" x="122" y="38" width="60" height="7" rx="3" fill="#d8c49c"/>
+    <rect class="lx" style="animation-delay:.9s" x="122" y="52" width="76" height="7" rx="3" fill="#d8c49c"/>
+    <rect class="lx" style="animation-delay:1.8s" x="122" y="66" width="44" height="7" rx="3" fill="#d8c49c"/>
     <rect x="122" y="82" width="76" height="8" rx="4" fill="#D3D1C7"/>
     <rect class="pg" x="122" y="82" width="76" height="8" rx="4" fill="#1D9E75"/>
     <g class="fa"><circle cx="106" cy="52" r="3" fill="#EF9F27"/><circle cx="102" cy="44" r="2" fill="#EF9F27"/><circle cx="104" cy="60" r="2" fill="#EF9F27"/></g>
     <g class="rb">
       <path d="M36 28a20 20 0 0 1 40 0z" fill="#EF9F27" stroke="#854F0B" stroke-width="3"/>
       <rect x="32" y="26" width="48" height="5" rx="2.5" fill="#EF9F27" stroke="#854F0B" stroke-width="2"/>
-      <rect x="34" y="31" width="44" height="34" rx="11" fill="#d9c49a" stroke="var(--ac)" stroke-width="3"/>
+      <rect x="34" y="31" width="44" height="34" rx="11" fill="#d8c49c" stroke="var(--ac)" stroke-width="3"/>
       <rect x="42" y="40" width="28" height="16" rx="7" fill="#042C53"/>
       <ellipse class="ol" cx="50" cy="48" rx="4" ry="4.5" fill="#9FE1CB"/>
       <ellipse class="ol" cx="62" cy="48" rx="4" ry="4.5" fill="#9FE1CB"/>
       <rect x="38" y="68" width="36" height="32" rx="8" fill="var(--destaque)" stroke="var(--ac)" stroke-width="3"/>
       <circle cx="49" cy="84" r="3" fill="var(--ac)"/><circle cx="58" cy="84" r="3" fill="#BA7517"/><circle cx="67" cy="84" r="3" fill="#1D9E75"/>
-      <rect x="22" y="76" width="16" height="7" rx="3.5" fill="#d9c49a" stroke="var(--ac)" stroke-width="2"/>
+      <rect x="22" y="76" width="16" height="7" rx="3.5" fill="#d8c49c" stroke="var(--ac)" stroke-width="2"/>
       <g class="mar" style="transform-origin:74px 78px">
-        <rect x="72" y="74" width="22" height="7" rx="3.5" fill="#d9c49a" stroke="var(--ac)" stroke-width="2"/>
+        <rect x="72" y="74" width="22" height="7" rx="3.5" fill="#d8c49c" stroke="var(--ac)" stroke-width="2"/>
         <rect x="92" y="76" width="20" height="4" rx="2" fill="#888780"/>
         <circle cx="112" cy="78" r="6.5" fill="none" stroke="#888780" stroke-width="4" stroke-dasharray="26 6"/>
       </g>
