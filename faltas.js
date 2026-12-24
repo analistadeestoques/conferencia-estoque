@@ -64,10 +64,11 @@
      O servidor confere esse mesmo formato (gerarPlanilhaAlmox, em Correcoes.gs): mudou aqui, mudar lá. ---------- */
   const PASTAS = ['01_JANEIRO', '02_FEVEREIRO', '03_MARÇO', '04_ABRIL', '05_MAIO', '06_JUNHO', '07_JULHO', '08_AGOSTO', '09_SETEMBRO', '10_OUTUBRO', '11_NOVEMBRO', '12_DEZEMBRO'];
   const ehAlmox = (empresa, local) => !!sufixo(empresa) && exato(local) === 'almoxarifado';
-  function almox(empresa, grupo, data) {
+  /* ciclico: a planilha é só dos itens do inventário, e o nome diz isso. */
+  function almox(empresa, grupo, data, ciclico) {
     const [mes, ano] = arquivo(empresa, data).split('_')[0].split('.');
     return { ano: 2000 + Number(ano), mes: PASTAS[Number(mes) - 1],
-      nome: data.slice(8) + '.' + data.slice(5, 7) + '_' + sufixo(empresa) + '_' + (grupo === 'CEREAIS_DIVERSOS' ? 'CEREAIS_E_DIVERSOS' : grupo) };
+      nome: data.slice(8) + '.' + data.slice(5, 7) + '_' + sufixo(empresa) + '_' + (grupo === 'CEREAIS_DIVERSOS' ? 'CEREAIS_E_DIVERSOS' : grupo) + (ciclico ? '_CICLICO' : '') };
   }
   /* Cód, Produto, Und, Conferência, OMIE, Falta, Sobra, Obs. Sem diferença: 0 em Falta e em Sobra. */
   function linhasAlmox(itens, textoMotivos) {

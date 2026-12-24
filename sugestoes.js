@@ -12,6 +12,7 @@
     ['inicio', 'Início'],
     ['cad', 'Cadastros'],
     ['req', 'Requisição'],
+    ['perdas', 'Perdas'],
     ['conf', 'Conferência (Conferir, Ajustar, Finalizar)'],
     ['comp', 'Comparar setores'],
     ['config', 'Configurações'],

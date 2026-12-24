@@ -12,6 +12,18 @@
   const familias = (empresa, grupo) => empresa.setores.filter(s => casa(s.nome, grupo));
   const itens = (empresa, local, grupo) => empresa.setores.filter(s => !grupo || casa(s.nome, grupo))
     .flatMap(s => s.itens.filter(it => C.localItem(it) === local).map(it => ({ s, it })));
+  /* Os itens de uma conferência. A do inventário cíclico (nº 26) traz a lista dos dela em conf.itens; a comum vale o grupo todo. */
+  const itensDa = (empresa, conf) => { const l = itens(empresa, conf.local, conf.grupo); return Array.isArray(conf.itens) ? l.filter(x => conf.itens.includes(K.chave(x.it))) : l; };
+  /* Quem entra no próximo inventário: um item só volta depois que todos os outros do grupo passarem.
+     contados = Map(chave → 'AAAA-MM-DD HHhMM-SS' da última contagem); anterior = { volta, inicio } do último inventário do grupo. */
+  function ciclo(chaves, contados, anterior, agora) {
+    let volta = (anterior && anterior.volta) || 1, inicio = (anterior && anterior.inicio) || '';
+    const quando = k => contados.get(k.chave) || '';
+    let fila = chaves.filter(k => !quando(k) || quando(k) <= inicio);
+    if (chaves.length && !fila.length) { volta++; inicio = agora; fila = chaves.slice(); }
+    fila.sort((a, b) => quando(a).localeCompare(quando(b)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { volta, inicio, fila, feitos: chaves.length - fila.length, total: chaves.length };
+  }
   const gruposDoLocal = (empresa, local) => [...new Set(itens(empresa, local).map(x => C.nomeArq(x.s.nome)))].sort((a, b) => nomeGrupo(empresa, a).localeCompare(nomeGrupo(empresa, b), 'pt-BR'));
   /* Nome do grupo como aparece na tela: o da família, quando há só uma. */
   function nomeGrupo(empresa, grupo) {
@@ -52,7 +64,7 @@
   function resultado(empresa, conf, contagens, pedido, guardado) {
     empresa = comSaldoGuardado(empresa, [guardado]);
     const r = K.comparar(empresa, daConferencia(conf, contagens), { data: conf.data, pedido, todas: true });
-    const linhas = r.linhas.filter(l => l.local === conf.local && casa(l.familia, conf.grupo));
+    const linhas = r.linhas.filter(l => l.local === conf.local && casa(l.familia, conf.grupo) && (!Array.isArray(conf.itens) || conf.itens.includes(l.chave)));
     const resumo = { total: 0, ok: 0, falta: 0, sobra: 0, conflito: 0, nao_contado: 0, sem_saldo: 0 };
     for (const l of linhas) { resumo.total++; resumo[l.tipo]++; }
     return Object.assign(r, { linhas, resumo });
@@ -136,6 +148,6 @@
     }
   }
 
-  const api = { comSaldoGuardado, daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, saldoDaRequisicao, requisitar };
+  const api = { comSaldoGuardado, daMemoria, lerVisto, guardarVisto, casa, idTxt, grupoTxt, nomeGrupo, itens, itensDa, ciclo, gruposDoLocal, empresaDe, dias, daConferencia, resultado, emRecontagem, lerSaldo, saldoDaRequisicao, requisitar };
   if (node) module.exports = api; else root.Conf = api;
 })(this);

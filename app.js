@@ -44,7 +44,9 @@
   const grupos = () => C.gruposNoLocal(emp(), loc());
   const setor = () => { const g = grupos(); return g.find(s => s.id === estado.sel.set) || g[0] || emp().setores[0]; };
   /* O grupo aberto, só com os itens do setor escolhido. */
-  const noLocal = () => { const s = setor(); return Object.assign({}, s, { local: loc(), itens: s.itens.filter(i => C.localItem(i) === loc()) }); };
+  /* Inventário cíclico: só os itens daquela conferência. */
+  const soDa = nome => { const c = confDe(emp(), loc(), nome); return c && Array.isArray(c.itens) ? new Set(c.itens) : null; };
+  const noLocal = () => { const s = setor(), so = soDa(s.nome); return Object.assign({}, s, { local: loc(), itens: s.itens.filter(i => C.localItem(i) === loc() && (!so || so.has(K.chave(i)))) }); };
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   /* Motel: "Conferir apartamentos" vale no dia em que o computador liberou (Início › linha Apartamentos ›
      Liberar para o celular). A liberação chega aos celulares junto com a lista de itens. */
@@ -575,6 +577,38 @@
     $('lista').querySelector('.ocioso p').textContent = tem ? 'Toque no aviso lá em cima para aceitar.' : 'Quando houver uma, ela aparece nesta tela.';
   }
 
+  /* Sugestão nº 27: os itens na ordem da prateleira de quem conta. null = a pessoa não tem ordem para este setor. */
+  let organizando = '';
+  function naOrdem(itens) {
+    const O = window.Ordem, quem = identificado() ? estado.usuario : '', lugares = O.de(quem, emp().nome, loc());
+    if (!lugares || !itens.length) return null;
+    const minha = O.modo(quem) === 'minha', aqui = emp().id + '|' + loc() + '|' + setor().id, org = minha && organizando === aqui, barra = el('div', 'barraOrdem');
+    const bt = (t, ligado, acao) => { const b = el('button', '', t); b.type = 'button'; if (ligado !== null) b.setAttribute('aria-pressed', String(ligado)); b.onclick = acao; return b; };
+    const muda = m => () => { organizando = ''; O.mudarModo(quem, m); lista(); };
+    barra.append(bt('Minha ordem', minha, muda('minha')), bt('A a Z', !minha, muda('az')));
+    if (minha) barra.append(bt(org ? 'Pronto' : 'Organizar', null, () => { organizando = org ? '' : aqui; lista(); if (org) mandarOrdem(true); }));
+    if (!minha) return [barra, ...itens.map(linha)];
+    const nos = [barra];
+    for (const g of O.arrumar(itens, lugares)) {
+      if (g.nome) nos.push(el('div', 'lugar', g.nome));
+      nos.push(...g.itens.map((it, n) => {
+        if (!org || g.n < 0) return linha(it);
+        const d = el('div', 'it organiza'), s = el('div', 'setas');
+        for (const [t, passo, nome] of [['↑', -1, 'Subir '], ['↓', 1, 'Descer ']]) {
+          const b = bt(t, null, () => { O.guardar(quem, emp().nome, loc(), O.trocar(O.de(quem, emp().nome, loc()), g.n, it, g.itens[n + passo])); lista(); const z = [...$('lista').querySelectorAll('.setas button')].find(x => x.getAttribute('aria-label') === nome + it.nome); if (z) z.focus(); });
+          b.setAttribute('aria-label', nome + it.nome); b.disabled = !g.itens[n + passo]; s.append(b);
+        }
+        d.append(el('span', '', it.nome), s); return d;
+      }));
+    }
+    return nos;
+  }
+  /* A ordem é de cada pessoa e segue com ela para qualquer aparelho. */
+  function mandarOrdem(ja) {
+    if (!identificado() || !servidor() || !navigator.onLine) return;
+    window.Ordem.sincronizar(window.App, ja).then(m => { if (m && !organizando && !digitando()) lista(); }).catch(() => { /* fica neste aparelho e tenta depois */ });
+  }
+
   function lista() {
     const ocioso = semContagem(), aceitar = faltaAceitar();
     document.body.classList.toggle('semContagem', ocioso);
@@ -606,7 +640,8 @@
       return !f || (f === 'div' ? t === 'falta' || t === 'sobra' : t === f);
     });
     pintores = [];
-    const nos = itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(linha);
+    itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const nos = naOrdem(itens) || itens.map(linha);
     if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
       : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
     $('lista').replaceChildren(...nos);
@@ -662,7 +697,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 183;
+  const VERSAO = 184;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1015,12 +1050,12 @@
   }
   /* Itens da conferência que ainda faltam recontar (pedidos depois do último envio deste aparelho). */
   function aRecontarDe(c) {
-    const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id];
+    const its = Q.itensDa(Q.empresaDe(estado.empresas, c.empresa), c), env = (infoLista().enviadas || {})[c.id];
     const p = K.pedidoDoDia((infoLista().recontagens || {})[c.empresa], c.data);
     return p ? its.map(x => K.chave(x.it)).filter(k => p.itens.includes(k) && (!env || ((p.desde || {})[k] || p.quando) > env)) : [];
   }
   function situacaoConf(c) {
-    const its = Q.itens(Q.empresaDe(estado.empresas, c.empresa), c.local, c.grupo), env = (infoLista().enviadas || {})[c.id], rec = aRecontarDe(c).length;
+    const its = Q.itensDa(Q.empresaDe(estado.empresas, c.empresa), c), env = (infoLista().enviadas || {})[c.id], rec = aRecontarDe(c).length;
     return { itens: its.length, recontar: rec, enviada: !!env && !rec };
   }
   /* Celular só recontando o grupo aberto: as chaves pedidas. null = contagem normal, inclusive quando o pedido chega no meio dela. */
@@ -1032,7 +1067,7 @@
   }
   let recontVista = '';
   function abrirConf(c) {
-    const e = Q.empresaDe(estado.empresas, c.empresa), its = Q.itens(e, c.local, c.grupo);
+    const e = Q.empresaDe(estado.empresas, c.empresa), its = Q.itensDa(e, c);
     if (!its.length) return alert('Este aparelho ainda não tem os itens desta conferência. Aguarde a lista chegar.');
     const iniciadas = infoLista().iniciadas || {}, s = situacaoConf(c);
     const antigas = its.filter(x => (x.s.cont[x.it.id] || []).length);
@@ -1582,15 +1617,16 @@
   const localAtual = () => loc();
   function montar() {
     const data = hoje(), hora = agora(), fam = $('fGrupo').value, grupo = C.grupoDe(famNome(fam));
-    const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora, fam);
+    const conf = confDe(emp(), localAtual(), famNome(fam)), so = conf && Array.isArray(conf.itens) ? new Set(Q.itensDa(emp(), conf).map(x => x.it.id)) : null;
+    const f = C.finalizacao(estado, emp().id, grupo, localAtual(), estado.usuario, data, hora, fam, so);
     const meta = { usuario: estado.usuario, aparelho: idAparelho(), data, hora, familia: fam };
     if (pedido()) meta.recontagem = pedido().id;
-    const conf = confDe(emp(), localAtual(), famNome(fam));
     if (conf) { meta.conferencia = conf.id; f.conf = conf; }
     /* O que este aparelho já tinha enviado desta conferência e depois apagou vai como apagado. Item aguardando recontagem não. */
     f.ref = conf ? 'c' + conf.id : [data, C.nomeArq(emp().nome), localAtual(), fam].join('|');
     const antes = ((infoLista().jaEnviados || {})[f.ref] || []).filter(k => !pedidas().includes(k));
     const c = K.contagemDe(estado, emp().id, grupo, localAtual(), Object.assign({ nomesPontos: PONTOS }, meta), antes);
+    if (so) c.itens = c.itens.filter(i => conf.itens.includes(K.chave(i)));
     f.apagados = c.itens.filter(i => !i.q.length).length;
     f.chaves = c.itens.filter(i => i.q.length).map(i => K.chave(i));
     f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(c) });
@@ -1612,7 +1648,7 @@
       return;
     }
     const parciais = emp().setores.filter(s => C.nomeArq(s.nome) === $('fGrupo').value)
-      .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && emBranco(s, i)).length, 0);
+      .reduce((n, s) => n + s.itens.filter(i => C.localItem(i) === localAtual() && (!conf.itens || conf.itens.includes(K.chave(i))) && emBranco(s, i)).length, 0);
     if (parciais) $('fMsg').textContent = 'Atenção: ' + parciais + (parciais === 1 ? ' item está' : ' itens estão') + ' com ponto em branco. A diferença vai considerar só o que foi digitado.';
     $('fOk').disabled = !r.contados && !f.apagados;
     if (f.apagados) $('fMsg').textContent = ($('fMsg').textContent + ' ' + f.apagados + (f.apagados === 1 ? ' item apagado depois do envio anterior deixa' : ' itens apagados depois do envio anterior deixam') + ' de valer no computador.').trim();
@@ -1633,11 +1669,47 @@
     if (navigator.onLine) sincronizarLista().then(() => { if ($('dFim').open) resumoFim(); }).catch(() => {});
   };
   $('fGrupo').onchange = resumoFim;
+  /* Itens que ninguém contou ainda (nem outro aparelho), ou os pedidos de recontagem que faltam. */
+  function semContar(f, rec) {
+    const s = emp().setores.find(x => C.nomeArq(x.nome) === $('fGrupo').value), so = f.conf && f.conf.itens;
+    return !s ? [] : s.itens.filter(it => C.localItem(it) === localAtual() && (!so || so.includes(K.chave(it))) && (!rec || rec.includes(K.chave(it))) && !(s.cont[it.id] || []).length
+      && (rec || situacao(s, it).tipo === 'nao_contado')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(it => ({ s, it }));
+  }
+  function contarZero(l) {
+    for (const { s, it } of l) {
+      s.cont[it.id] = [0];
+      if (temPontos(it)) { const p = [[], [], []]; p[pontosDoGrupo(s.nome)[0]] = [0]; (estado.pontos || (estado.pontos = {}))[it.id] = p; }
+    }
+    salvar(); lista();
+  }
+  /* Sugestão nº 25: não contado só vira 0 se quem contou disser que não tem. Automático, um esquecimento viraria falta. */
+  function perguntarFaltam(l, rec) {
+    return new Promise(ok => {
+      const d = el('dialog', 'dFaltam'), ul = el('div', 'faltamL'), n = l.length; let feito = false;
+      /* Age no toque, sem esperar o aviso de janela fechada, que atrasa com o app em segundo plano. */
+      const fim = r => {
+        if (feito) return;
+        feito = true; d.close(); d.remove();
+        if (r === 'voltar') { $('dFim').close(); $('q').value = ''; $('filtro').value = rec ? 'recont' : 'nao_contado'; lista(); scrollTo(0, 0); }
+        ok(r === 'voltar' ? null : r);
+      };
+      const bt = (t, v, cls) => { const b = el('button', cls || '', t); b.type = 'button'; b.onclick = () => fim(v); return b; };
+      ul.append(...l.map(({ s, it }) => { const x = el('div'); x.append(el('span', '', it.nome)); if (!s.cego && s.sys[it.id] !== undefined) x.append(el('small', '', 'sistema: ' + C.fmt(s.sys[it.id]))); return x; }));
+      d.append(el('h3', '', n === 1 ? '1 item não foi ' + (rec ? 'recontado' : 'contado') : n + ' itens não foram ' + (rec ? 'recontados' : 'contados')), ul,
+        bt('Não tem: contar como 0', 'zero', 'p'), bt('Esqueci: voltar e contar', 'voltar'), bt('Enviar sem ' + (n === 1 ? 'ele' : 'eles'), 'assim', 'liga'),
+        el('p', 'nota', 'Enviar sem contar serve para quando outra pessoa conta o resto. No computador, aparece como Não contado.'));
+      d.addEventListener('close', () => fim(null));
+      document.body.append(d); d.showModal();
+    });
+  }
   $('fOk').onclick = async () => {
-    const f = montar(), rec = f.conf && C.nomeArq(setor().nome) === $('fGrupo').value ? recontando() : null;
-    const faltam = rec ? rec.filter(k => !f.chaves.includes(k)).length : f.total.nao_contado;
-    if (faltam && !confirm((faltam === 1 ? '1 item ' + (rec ? 'pedido ainda não foi recontado.' : 'ainda não foi contado.') : faltam + ' itens ' + (rec ? 'pedidos ainda não foram recontados.' : 'ainda não foram contados.'))
-      + (rec ? '\n\nEnviar mesmo assim? O item sai da recontagem neste celular. Se acabou o produto, conte 0.' : '\n\nEnviar mesmo assim? No computador, aparecem como Não contado. Se acabou o produto, conte 0.'))) return;
+    let f = montar();
+    const rec = f.conf && C.nomeArq(setor().nome) === $('fGrupo').value ? recontando() : null, faltam = semContar(f, rec);
+    if (faltam.length) {
+      const r = await perguntarFaltam(faltam, rec);
+      if (!r) return;
+      if (r === 'zero') { contarZero(faltam); f = montar(); resumoFim(); }
+    }
     try { localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(f.pacote))); }
     catch (e) { $('fMsg').textContent = 'Sem espaço no aparelho. Envie os pendentes antes.'; return; }
     mostrarPendentes();
@@ -1849,7 +1921,7 @@
       saldoEmDia = true;
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
-    })().then(() => semAcesso(false)).catch(e => { semAcesso(!!(e && e.semPasse)); /* sem internet ou script antigo: tenta de novo depois */ })
+    })().then(() => { semAcesso(false); mandarOrdem(); }).catch(e => { semAcesso(!!(e && e.semPasse)); /* sem internet ou script antigo: tenta de novo depois */ })
       .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco)
       .finally(() => { sincLista = null; });
     return sincLista;

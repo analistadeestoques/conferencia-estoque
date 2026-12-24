@@ -180,7 +180,7 @@
   /* O que vai para o histórico: só faltas e sobras. */
   const historico = r => ({ data: r.data, itens: r.linhas.filter(l => l.tipo === 'falta' || l.tipo === 'sobra')
     .map(l => Object.assign({ cod: l.cod, nome: l.nome, local: l.local, familia: l.familia, dif: l.dif },
-      (l.motivos || []).length ? { mot: l.motivos } : {}, l.ajustado ? { aj: true } : {},
+      (l.motivos || []).length ? Object.assign({ mot: l.motivos }, l.motPor ? { motPor: l.motPor } : {}) : {}, l.ajustado ? { aj: true } : {},
       l.corMotivo || l.obsConf ? { obs: [...new Set([l.corMotivo, l.obsConf].filter(Boolean))].join(' | ') } : {})) });
 
   /* Faltas do mês ('AAAA-MM'), das que mais se repetem para as que menos. */

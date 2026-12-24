@@ -56,6 +56,16 @@ html[data-letra=g] :is(#lista,#pc,#dAjuda,#dFim){zoom:1.12}html[data-letra=gg] :
 .validade{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}.validade[hidden]{display:none}
 .valLin{display:flex;gap:6px;align-items:center}.valLin label{display:flex;gap:8px;align-items:center;flex:1;min-width:0;font-size:13px;color:var(--mut)}.valLin input{min-height:44px;min-width:0;flex:1}.valLin>input{flex:0 1 76px}.valLin button{min-height:44px;padding:0 12px}
 .validade>small{font-size:13px;color:var(--mut)}
+/* Ordem da prateleira */
+.barraOrdem{display:flex;gap:8px;margin-bottom:10px}.barraOrdem button{min-height:44px;font-size:14px;padding:0 14px}.barraOrdem button[aria-pressed=true]{background:var(--ouro);border-color:var(--ouro);color:var(--ouro-tx)}.barraOrdem button:not([aria-pressed]){margin-left:auto}
+.lugar{background:var(--suave);border-radius:8px;padding:8px 12px;font-weight:700;margin:14px 0 8px}
+.it.organiza{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}.it.organiza span{min-width:0;overflow-wrap:anywhere}.setas{display:flex;gap:6px;flex:none}.setas button{min-width:48px;padding:0}.setas button:disabled{opacity:.35}
+.dOrdem textarea{height:44vh;font:inherit;line-height:1.6}.dOrdem .row select{flex:1;min-width:150px}
+/* Itens que ficaram sem contagem */
+.dFaltam{width:min(420px,94vw)}.dFaltam button{width:100%;margin-top:8px}.faltamL{max-height:38vh;overflow:auto;background:var(--aviso);color:var(--aviso-tx);border-radius:10px;padding:6px 12px;margin-bottom:6px}.faltamL div{display:flex;justify-content:space-between;gap:10px;padding:5px 0}.faltamL small{white-space:nowrap}
+/* Inventário cíclico e perdas */
+.dCiclo{width:min(640px,94vw)}.linhaCiclo{display:flex;flex-wrap:wrap;gap:10px}.linhaCiclo label{flex:1 1 160px;font-size:14px;font-weight:600}.linhaCiclo select{display:block;width:100%;font-weight:400}.trilhoCiclo{height:10px;border-radius:9px;background:var(--suave);overflow:hidden;margin:14px 0 0}.trilhoCiclo i{display:block;height:100%;background:var(--ouro)}.dCiclo .rolar{max-height:36vh;overflow:auto}.dCiclo th,.dCiclo td{text-align:left}
+#pc .tagCiclo{display:block;font-weight:400}#pc .totPerdas{display:flex;flex-wrap:wrap;gap:10px 28px;padding:6px 4px 12px}#pc .totPerdas strong{display:block;font-size:22px}#pc .avisoPerdas{background:var(--aviso);color:var(--aviso-tx);border-radius:10px;padding:11px 14px;margin:0 0 12px}
 .valMais{align-self:flex-start;min-height:44px;font-size:13px;padding:0 12px}
 .dRegistro{width:min(980px,96vw)}.regLista{overflow-x:auto;max-height:62vh}.regLista :is(th,td){font-size:14px;padding:8px 10px;text-align:left}
 .faltaGravar{background:var(--aviso);color:var(--aviso-tx);border-radius:12px;padding:12px 14px;margin:0 0 14px}.faltaGravar>b{display:block;margin-bottom:6px}
@@ -805,6 +815,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
   <button type="button" data-secao="conf">Conferência</button>
   <button type="button" data-secao="comp">Comparar setores</button>
   <button type="button" data-secao="req">Requisição</button>
+  <button type="button" data-secao="perdas">Perdas</button>
   <button type="button" data-secao="cad" class="grupo">Cadastros</button>
   <button type="button" data-secao="config">Configurações</button>
   <button type="button" data-secao="ajuda" class="grupo">Ajuda</button>
@@ -1205,10 +1216,12 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <script src="virada.js"></script>
 <script src="xadrez.js"></script>
 <script src="registro.js"></script>
+<script src="ordem.js"></script>
 <script src="app.js"></script>
 <script src="teclado.js"></script>
 <script src="pc.js"></script>
 <script src="pc-conf.js"></script>
+<script src="perdas.js"></script>
 <script src="ajuda.js"></script>
 <script src="sugestoes.js"></script>
 <script src="tela-comparar.js"></script>

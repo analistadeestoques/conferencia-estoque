@@ -6,7 +6,7 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const botao = (texto, acao, cls) => { const b = el('button', cls || '', texto); b.type = 'button'; b.onclick = acao; return b; };
   const largo = matchMedia('(pointer:fine)');
-  const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req', '#ajuda': 'ajuda', '#sugestoes': 'sug' };
+  const ROTAS = { '#contar': 'contar', '#cadastros': 'cad', '#config': 'config', '#saldo': 'saldo', '#requisicao': 'req', '#ajuda': 'ajuda', '#sugestoes': 'sug', '#perdas': 'perdas' };
 
   const telas = {};
   /* "contar" é a tela de contagem de sempre; as outras ficam no lugar dela. */
@@ -493,6 +493,13 @@
       const b = botao('Ver', () => window.Registro.abrir(A.emp().nome), 'botao'); b.setAttribute('aria-label', 'Ver o que foi apagado');
       lin.append(t, b); c.append(lin); s2.append(el('h2', '', 'REGISTRO DA CONTAGEM'), c); return s2;
     };
+    /* Cada pessoa cadastra a dela, administrador ou não. */
+    const blocoOrdem = () => {
+      const s2 = el('section', 'bloco'), c = el('div', 'caixa'), lin = el('div', 'linhaCfg'), t = el('div');
+      t.append(el('strong', '', 'Ordem da prateleira'), el('small', '', 'Contar os itens na ordem do freezer ou da prateleira. Vale só para você, em qualquer aparelho'));
+      const b = botao('Abrir', () => window.Ordem.abrir(A), 'botao'); b.setAttribute('aria-label', 'Abrir a ordem da prateleira');
+      lin.append(t, b); c.append(lin); s2.append(el('h2', '', 'MINHA CONTAGEM'), c); return s2;
+    };
     const a = el('div'), b = el('div');
     a.append(bloco('PESSOAS E APARELHOS', [
       ['mSouAdm', 'Definir-me como administrador', 'Libera o cadastro de usuários', 'Definir'],
@@ -504,7 +511,7 @@
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],
       ['mRs', 'Restaurar backup', 'Substitui os dados deste computador', 'Restaurar']]),
-    blocoRegistro(), blocoAparencia(),
+    blocoOrdem(), blocoRegistro(), blocoAparencia(),
     bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]),
     bloco('ZERAR DADOS', [
       ['mNova', 'Zerar um grupo', 'Apaga contagens, saldo e observações do grupo', 'Zerar'],

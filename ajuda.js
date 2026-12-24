@@ -16,6 +16,7 @@ window.AJUDA = {
         'Cada item mostra o Físico (o que você contou), o Sistema (saldo) e a Diferença.',
         'Digite a quantidade contada. O OK do teclado grava, e o cursor continua no mesmo campo.',
         'Em locais com mais de um ponto (como o Bar da piscina), cada ponto tem o seu campo e o Físico é a soma deles.',
+        'Contar na ordem da prateleira: monte a sua lista no computador, em Configurações › Ordem da prateleira. Aqui, “Organizar” ajusta a posição e “A a Z” volta à ordem comum.',
         'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.',
         'Lanches e Refeições dos motéis: depois de contar, informe a validade. Se houver mais de uma, toque em “+ Outra validade” e diga a quantidade de cada.',
         'Neste botão de ajuda, em Aparência, dá para mudar o tema, o tamanho da letra e ligar som ou vibração ao gravar.'
@@ -34,6 +35,7 @@ window.AJUDA = {
         'O ✔ de enviar só aparece no topo quando todos os itens estiverem contados. Se não houver o produto no local, digite 0.',
         'Nos itens com mais de um campo, preencha todos, com 0 onde não houver nada.',
         'Toque no ✔ para abrir o envio.',
+        'Se algum item ficou sem contar, o app pergunta: “Não tem: contar como 0” ou “Esqueci: voltar e contar”.',
         'Escolha o grupo, confira o resumo e toque em “Enviar”. A mensagem “Contagem enviada” indica que deu certo; quem finaliza a conferência é o computador.',
         'Sem internet, a contagem fica PENDENTE e é enviada quando a conexão voltar, com o app aberto.',
         'Se o app pedir conexão, abra o link de conexão que o administrador enviou.'
@@ -85,6 +87,13 @@ window.AJUDA = {
         'No Bar da piscina, cada item mostra quanto foi contado em cada ponto (Restaurante, Bar piscina e Bar molhado).',
         'Relatório por dia: botão no alto da tela. Escolha a empresa, o dia e um ou mais setores. Salvar imagem guarda a lista inteira para enviar no WhatsApp.',
         'A tela depende de o computador estar conectado ao Google e de o seu usuário ter permissão.'
+      ]],
+      ['Inventário cíclico', [
+        'No Início, “Inventário cíclico”: escolha a empresa, o grupo do Almoxarifado e quantos itens quer conferir hoje. Toque em “Gerar agora” quando puder fazer; não há dia marcado.',
+        'O app escolhe quem ainda não foi contado. Um item só volta depois que todos os outros do grupo passarem.'
+      ]],
+      ['Perdas', [
+        'A tela Perdas mostra, por mês, o que saiu por perda ou quebra, vencido, congelada e choca. Só entra o que teve o motivo informado na contagem.'
       ]],
       ['O que foi apagado', [
         'Em Configurações, “O que foi apagado” mostra as quantidades que saíram da contagem: quanto era, por quê, quem e em qual aparelho.'

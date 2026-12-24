@@ -42,9 +42,9 @@
 
   /* ---------------------------------------------------------- os grupos */
   const GRUPOS = {
-    extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais'],
+    extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais', 'ordens', 'salvarOrdem'],
     conferencias: ['criarConferencia', 'concluirConferencia', 'excluirConferencia',
-      'enviarConferencias', 'atualizarSaldoConferencia'],
+      'enviarConferencias', 'atualizarSaldoConferencia', 'ultimasContagens'],
     dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
     agenda: ['salvarAgendamento', 'excluirAgendamento'],
     tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao'],
@@ -145,7 +145,7 @@
     const e = (estadoApp().empresas || []).find(x => C().nomeArq(x.nome) === conf.empresa);
     if (!e) return null;
     const itens = {};
-    for (const x of Q().itens(e, conf.local, conf.grupo)) {
+    for (const x of Q().itensDa(e, conf)) {
       const q = (x.s.sys || {})[x.it.id];
       if (typeof q === 'number') itens[K().chave(x.it)] = q;
     }
@@ -197,6 +197,8 @@
       if (!numero) throw new Error('O banco não deu o número da conferência.');
       const obj = { id: numero, empresa: d.empresa, local: d.local, grupo: x.grupo, data: d.data,
         responsavel: d.responsavel || '', criadaPor: usuario(), criadaEm: agora() };
+      /* Inventário cíclico: a conferência é só destes itens. */
+      if (Array.isArray(d.itens) && d.itens.length) { obj.itens = d.itens.slice(0, 500); obj.ciclico = d.ciclico || {}; }
       linhas.push({ numero: numero, empresa_id: empresaId, local_id: localId, familia_id: x.familiaId,
         data: d.data, responsavel: d.responsavel || '', situacao: 'aberta', criada_por: usuario(),
         extra: obj, espelhada_em: agora() });
@@ -625,6 +627,23 @@
     return { ok: true };
   }
 
+  /* A ordem da prateleira de quem está usando: a regra do banco só entrega e só aceita a própria. */
+  async function ordens() {
+    const m = await BA().carregar(), porId = {};
+    for (const k of Object.keys(m.empresas)) porId[m.empresas[k]] = k;
+    const l = await rest('/ordens?select=empresa_id,local,lugares&limit=500');
+    return { ok: true, ordens: (l || []).filter(x => porId[x.empresa_id]).map(x => ({ empresa: porId[x.empresa_id], local: x.local, lugares: x.lugares })) };
+  }
+  async function salvarOrdem(d) {
+    await inserir('ordens', [{ empresa_id: await empresaDoPedido(d), local: d.local, lugares: d.lugares || [], atualizada_em: agora() }], 'usuario_id,empresa_id,local');
+    return { ok: true };
+  }
+  /* Quando cada item do grupo foi contado pela última vez (39-ordem-da-prateleira-e-ciclico.sql). */
+  async function ultimasContagens(d) {
+    const l = await rest('/rpc/ultimas_contagens', { method: 'POST', body: JSON.stringify({ emp: d.empresa, setor: d.local, grupo: d.grupo }) });
+    return { ok: true, itens: l || [] };
+  }
+
   /* Só leitura. A tabela é enchida pela cópia de quando o Google ainda
      respondia (espelharIdeais, abaixo). */
   async function ideais(d) {
@@ -756,7 +775,7 @@
   /* ==================================================================== */
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
-    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista,
+    salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista, ordens, salvarOrdem, ultimasContagens,
     marcacoes, marcar, comparacoes, salvarComparacao,
     requisicoes, salvarRequisicao, salvarQuantidades, excluirRequisicao };
 

@@ -155,7 +155,7 @@
   function temSaldo(c) {
     const e = A.emp(), quando = A.saldoEm()[[e.id, c.local, c.grupo].join('|')];
     const desde = [c.data, String(c.quando || '').slice(0, 10) || c.data].sort()[0];
-    return !!quando && quando >= desde && Q.itens(e, c.local, c.grupo).some(x => x.s.sys[x.it.id] !== undefined);
+    return !!quando && quando >= desde && Q.itensDa(e, c).some(x => x.s.sys[x.it.id] !== undefined);
   }
 
   function cabeca(titulo, ...nos) {
@@ -327,6 +327,7 @@
       const bEnviar = botao('Enviar para o celular', () => enviar(bEnviar), 'btn p');
       bEnviar.id = 'pcEnviar';
       acoes.append(bNova, bEnviar);
+      if (doAlmox().length) acoes.append(botao('Inventário cíclico', inventario, 'btn'));
       const mo = motelAqui(), bAptos = mo && botaoAptos(mo);
       if (bAptos) acoes.append(bAptos);
     }
@@ -342,9 +343,9 @@
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
         celula(tr, Q.idTxt(c.id), 'id');
-        celula(tr, c.local, 'neg'); celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); { const td = celula(tr, diaCurto(c.data), 'sem-quebra'); if (!c.concluida && c.data < A.hoje()) { tr.classList.add('atrasada'); td.append(el('div', 'semSaldo', atraso(c.data))); } }
+        celula(tr, c.local, 'neg'); { const g = celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); if (c.ciclico) g.append(el('small', 'nota tagCiclo', 'Inventário cíclico')); } { const td = celula(tr, diaCurto(c.data), 'sem-quebra'); if (!c.concluida && c.data < A.hoje()) { tr.classList.add('atrasada'); td.append(el('div', 'semSaldo', atraso(c.data))); } }
         celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
-        celula(tr, Q.itens(e, c.local, c.grupo).length, 'n');
+        celula(tr, Q.itensDa(e, c).length, 'n');
         celula(tr, ultima(c));
         { const sp = el('span', 'sit pilula ' + s.cls, s.texto); if (s.dica) sp.title = 'Motivo: ' + s.dica; celula(tr, sp); }
         const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
@@ -434,6 +435,63 @@
     $('nRespEu').hidden = !souEu;
     $('nData').value = dia || A.hoje(); $('nMsg').textContent = ''; $('nOk').disabled = false;
     $('dNova').showModal();
+  }
+  /* ---------- Inventário cíclico (sugestão nº 26) ----------
+     Sem agendamento, a pedido do usuário: ele gera quando consegue fazer. O app escolhe os itens do Almoxarifado que ainda
+     não foram conferidos nesta volta (Q.ciclo). A volta fica guardada na própria conferência, em c.ciclico. */
+  const doAlmox = () => A.empresas().filter(e => Q.itens(e, C.ALMOX).length);
+  function inventario() {
+    const d = el('dialog', 'dCiclo'), emp = el('select'), gr = el('select'), qt = el('select'), trilho = el('div', 'trilhoCiclo'), i = el('i'), info = el('p', 'nota'), msg = el('p', 'nota'), rol = el('div', 'rolar'), pe = el('div', 'row');
+    emp.setAttribute('aria-label', 'Empresa'); gr.setAttribute('aria-label', 'Grupo'); qt.setAttribute('aria-label', 'Quantos itens hoje'); msg.setAttribute('role', 'status'); trilho.append(i);
+    const por = (s, l, v) => { s.replaceChildren(...l.map(([a, b]) => { const o = el('option', '', b); o.value = a; return o; })); if (l.some(x => x[0] === v)) s.value = v; };
+    const rot = (t, s) => { const l = el('label', '', t); l.append(s); return l; };
+    const e = () => A.empresas().find(x => x.id === emp.value);
+    let vez = 0, atual = null;
+    const fechar = () => { vez++; d.close(); d.remove(); };
+    const escolhidos = () => atual ? atual.c.fila.slice(0, +qt.value) : [];
+    function pintar() {
+      const l = escolhidos(), c = atual && atual.c;
+      gerar.disabled = !l.length || !!atual.aberta;
+      rol.replaceChildren(); i.style.width = c ? 100 * c.feitos / c.total + '%' : '0';
+      if (!c) return;
+      const n = Math.ceil(c.fila.length / +qt.value);
+      info.textContent = 'Volta ' + c.volta + ': ' + c.feitos + ' de ' + c.total + ' conferidos. ' + (n === 1 ? 'Este inventário completa o grupo.' : 'Faltam ' + n + ' inventários deste tamanho.');
+      msg.textContent = atual.aberta ? 'A conferência ' + Q.idTxt(atual.aberta.id) + ' deste grupo ainda está aberta. Finalize ou encerre antes de gerar outra.' : '';
+      rol.append(tabela(['Itens que vão entrar (' + l.length + ')', 'Última contagem'], l.map(x => { const tr = el('tr'); celula(tr, x.nome, 'semi'); celula(tr, x.quando ? dataBR(x.quando.slice(0, 10)) : 'Nunca contado'); return tr; })));
+    }
+    async function buscar() {
+      const v = ++vez, em = e(), g = gr.value; atual = null; pintar(); info.textContent = ''; msg.textContent = 'Vendo o que já foi conferido…'; gerar.disabled = true;
+      try {
+        const r = await A.chamar('ultimasContagens', { auth: A.auth(), empresa: C.nomeArq(em.nome), local: C.ALMOX, grupo: g }), por = new Map();
+        const lista = (await listaConferencias(A.auth())).conferencias || [];
+        if (v !== vez) return;
+        for (const x of r.itens || []) por.set(C.chaveCod(x.cod) + '|' + C.norm(x.nome), x.quando);
+        const itens = Q.itens(em, C.ALMOX, g).map(x => ({ chave: K.chave(x.it), nome: x.it.nome, quando: por.get(C.chaveCod(x.it.cod) + '|' + C.norm(x.it.nome)) || '' }));
+        const minhas = lista.filter(c => c.empresa === C.nomeArq(em.nome) && c.local === C.ALMOX && c.grupo === g), ultimo = minhas.filter(c => c.ciclico).sort((a, b) => b.id - a.id)[0];
+        atual = { c: Q.ciclo(itens, new Map(itens.filter(x => x.quando).map(x => [x.chave, x.quando])), ultimo && ultimo.ciclico, A.hoje() + ' ' + A.agora()), aberta: minhas.find(c => !c.concluida) };
+        pintar();
+      } catch (x) { if (v === vez) msg.textContent = 'Não consegui ver o que já foi conferido. ' + recusa(x); }
+    }
+    const gerar = botao('Gerar agora', async () => {
+      const l = escolhidos(), em = e(), g = gr.value, c = atual.c;
+      gerar.disabled = true; msg.textContent = 'Gerando…';
+      try {
+        const r = await A.chamar('criarConferencia', { auth: A.auth(), empresa: C.nomeArq(em.nome), local: C.ALMOX, grupos: [g], data: A.hoje(), responsavel: '', itens: l.map(x => x.chave), ciclico: { volta: c.volta, inicio: c.inicio } });
+        guardarLista(r.conferencias); copiarConf(r.conferencias); dia = A.hoje(); fechar();
+        if (em.id !== A.emp().id) A.irPara(em.id, C.ALMOX);
+        const nova = dados.conferencias.find(x => (r.ids || []).map(Number).includes(Number(x.id)));
+        avisoInicio = 'Inventário ' + (nova ? Q.idTxt(nova.id) : '') + ' criado com ' + l.length + (l.length === 1 ? ' item.' : ' itens.'); P.pintar();
+        if (nova) { const antes = avisoInicio; await enviar(null, nova); avisoInicio = avisoInicio && avisoInicio !== antes ? antes + ' ' + avisoInicio.trim() : antes + ' Ainda não foi enviado: use ⋮ › Enviar esta para o celular.'; P.pintar(); }
+      } catch (x) { msg.textContent = recusa(x); gerar.disabled = false; }
+    }, 'btn p');
+    const grupos = () => por(gr, Q.gruposDoLocal(e(), C.ALMOX).map(g => [g, Q.nomeGrupo(e(), g) + ' (' + Q.itens(e(), C.ALMOX, g).length + ')']));
+    por(emp, doAlmox().map(x => [x.id, x.nome]), A.emp().id); por(qt, [5, 10, 15, 20, 30].map(n => [String(n), String(n)]), '10'); grupos();
+    emp.onchange = () => { grupos(); buscar(); }; gr.onchange = buscar; qt.onchange = pintar;
+    const linha = el('div', 'linhaCiclo'); linha.append(rot('Empresa', emp), rot('Grupo do Almoxarifado', gr), rot('Quantos itens hoje', qt));
+    pe.append(gerar, botao('Fechar', fechar, 'btn'));
+    d.append(el('h3', '', 'Inventário cíclico'), el('p', 'nota', 'O app escolhe quem ainda não foi conferido. Um item só volta depois que todos os outros do grupo passarem.'), linha, trilho, info, msg, rol, pe);
+    d.addEventListener('close', () => { vez++; d.remove(); });
+    document.body.append(d); d.showModal(); buscar();
   }
   $('nEmp').onchange = () => locaisDaNova($('nLoc').value);
   $('nLoc').onchange = gruposDaNova;

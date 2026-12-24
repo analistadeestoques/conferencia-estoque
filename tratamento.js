@@ -885,9 +885,8 @@
   function semGravar(linhas, ids, podeGravar) {
     return new Promise(responder => {
       const d = el('dialog'), n = linhas.filter(l => (l.tipo === 'falta' || l.tipo === 'sobra') && K.etapa(l) !== 'recontagem').length, uma = ids.length === 1;
-      let r = null;
-      const sair = v => { r = v; d.close(); }, pe = el('div', 'linha');
-      d.addEventListener('close', () => { d.remove(); responder(r); });
+      const sair = v => { d.close(); d.remove(); responder(v); }, pe = el('div', 'linha');
+      d.addEventListener('close', () => { d.remove(); responder(null); });
       pe.style.cssText = 'justify-content:flex-end;margin-top:14px';
       pe.append(botao('Cancelar', () => sair(null)), botao('Finalizar sem gravar', () => sair('sem')), ...(podeGravar ? [botao('Gravar e finalizar', () => sair('gravar'), 'p')] : []));
       d.append(el('h3', '', 'Finalizar ' + (uma ? 'a ' + ids[0] : ids.join(', ')) + ' sem gravar na planilha?'),
@@ -1017,7 +1016,7 @@
 
   /* ---------- Almoxarifado: gerar uma planilha nova ---------- */
   function abrirAlmox() {
-    const a = F.almox($('emp').value, conf.grupo, conf.data);
+    const a = F.almox($('emp').value, conf.grupo, conf.data, !!conf.ciclico);
     $('aTit').textContent = 'Finalizar conferência ' + Q.idTxt(conf.id) + ' · ' + dataBR(conf.data);
     $('aSub').textContent = Q.nomeGrupo(empresa(), conf.grupo) + ' · ' + conf.local;
     $('aPasta').textContent = a.ano + '_ALMOXARIFADO / ' + a.mes;
@@ -1039,7 +1038,7 @@
     $('aGerar').disabled = $('aSo').disabled = $('aCancelar').disabled = true;
     barra('aMsg', etapas, 0, 'Gerando a planilha…', false, Date.now());
     let g;
-    try { g = await chamar('gerarPlanilhaAlmox', Object.assign(F.almox($('emp').value, conf.grupo, conf.data), { linhas: F.linhasAlmox(atual.linhas, C.textoMotivos) }), 90000); }
+    try { g = await chamar('gerarPlanilhaAlmox', Object.assign(F.almox($('emp').value, conf.grupo, conf.data, !!conf.ciclico), { linhas: F.linhasAlmox(atual.linhas, C.textoMotivos) }), 90000); }
     catch (e) {
       semBarra('aMsg'); soltar(); $('aGerar').disabled = false;
       return ($('aMsg').textContent = e.semResposta ? 'O Google não respondeu. Veja na pasta se a planilha foi criada antes de gerar de novo.' : e.message);
@@ -1293,7 +1292,7 @@
   /* Na lista do alto ficam só as abertas (e a que estiver sendo vista); as outras vão para o Histórico. */
   function listarIds() {
     const lista = doId().filter(c => !finalizada(c) || (conf && conf.id === c.id));
-    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + ' ' + dataBR(c.data).slice(0, 5) + (finalizada(c) ? (cancelada(c) ? ' (encerrada)' : ' (concluída)') : '')])]
+    $('fId').replaceChildren(...[['', 'Sem ID (por data)'], ...lista.map(c => [String(c.id), Q.idTxt(c.id) + ' ' + c.local + ' · ' + Q.nomeGrupo(empresa(), c.grupo) + (c.ciclico ? ' (cíclico)' : '') + ' ' + dataBR(c.data).slice(0, 5) + (finalizada(c) ? (cancelada(c) ? ' (encerrada)' : ' (concluída)') : '')])]
       .map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; }));
     $('fId').value = conf && lista.some(c => c.id === conf.id) ? String(conf.id) : '';
     $('fId').hidden = !conferencias.length || modoSetores;
@@ -1333,7 +1332,7 @@
       const tr = el('tr'), ver = el('button', 'mini', 'Ver'), sit = el('span', cancelada(c) ? 'pil cancelada' : 'pil', cancelada(c) ? 'Cancelada' : 'Concluída');
       ver.type = 'button'; ver.setAttribute('aria-label', 'Ver a conferência ' + Q.idTxt(c.id));
       ver.onclick = () => { verHist = false; escolher(c); buscar(); };
-      const grupo = el('span', '', Q.nomeGrupo(empresa(), c.grupo));
+      const grupo = el('span', '', Q.nomeGrupo(empresa(), c.grupo) + (c.ciclico ? ' · cíclico, ' + (c.itens || []).length + ' itens' : ''));
       grupo.append(el('small', 'soCel', c.local));
       if (cancelada(c)) sit.title = 'Motivo: ' + (c.motivoEncerramento || c.motivo || '');
       const d = cancelada(c) ? null : difsDe(c), so = !d && !cancelada(c) && c.diferencas ? c.diferencas + ' no total' : '';
