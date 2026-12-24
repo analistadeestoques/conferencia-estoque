@@ -55,14 +55,19 @@
 
   /* Só cuida da ação quando o aparelho está conectado, com passe, com a
      chavinha de gravar ligada (as cópias do banco.js que este arquivo
-     reaproveita dependem dela) e com o grupo daquela ação ligado aqui. Em
-     qualquer dúvida: Google. */
+     reaproveita dependem dela) e com o grupo daquela ação ligado aqui.
+     Sem passe, a ação continua sendo do banco e falha dizendo "entre de novo":
+     ir ao Google mostrava dados parados em 22/12/2026 como se fossem os de
+     hoje. Duas exceções: a contagem enviada (`arquivo`), que pode ir ao Google
+     porque a ponte a traz para cá, e o aparelho com a chavinha do login
+     desligada, que nunca teria passe. */
   function cuidaDe(acao) {
     try {
       const g = grupoDa(acao);
       if (!g || !window.Supa || !window.Banco) return false;
       const c = SB().cfg();
-      return !!(c && c.url && c.chave && c.gravar && SB().passe() && ligados().indexOf(g) >= 0);
+      if (!(c && c.url && c.chave && c.gravar && ligados().indexOf(g) >= 0)) return false;
+      return !!SB().passe() || (!!c.login && acao !== 'arquivo');
     } catch (e) { return false; }
   }
 

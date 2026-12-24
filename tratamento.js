@@ -546,7 +546,7 @@
     for (const d of r.soNoGoogle.slice(0, 20)) corpo.append(el('p', 'nota', '#' + d.conf + ' · ' + d.nome + ': ' + d.motivo));
     for (const n of g.semItem.slice(0, 20)) corpo.append(el('p', 'nota', 'sem par no banco: ' + n));
     for (const x of (g.erros || []).concat(r.erros || []).slice(0, 10)) corpo.append(el('p', 'nota', '⚠ ' + x));
-    const falhou = (g.erros || []).concat(r.erros || []).some(x => /não respondeu|Entre de novo|permission|JWT/i.test(x));
+    const falhou = (g.erros || []).concat(r.erros || []).some(x => /não respondeu|entre de novo|permission|JWT/i.test(x));
     $('bcMsg').textContent = g.desligado ? 'Não deu para copiar, então não há o que comparar.'
       : falhou ? 'O banco não respondeu: nada foi copiado nem comparado. A planilha continua valendo.'
       : nadaParaComparar ? 'Nenhuma contagem com conferência neste dia: não há o que comparar.'

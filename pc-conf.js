@@ -1012,7 +1012,7 @@
     }
 
     const itens = itensDaReq(r), saldo = rq.saldos[r.id] || saldoDoApp(r);
-    /* Sugestão nº 27: ver um grupo por vez. Só muda o que aparece; vale para esta requisição, enquanto a tela está aberta. */
+    /* Sugestão nº 31: ver um grupo por vez. Só muda o que aparece; vale para esta requisição, enquanto a tela está aberta. */
     const doGrupo = g => itensDaReq(Object.assign({}, r, { grupos: [g] })), nomeG = g => Q.nomeGrupo(empDe(r), g);
     const gruposReq = r.grupos.map(g => [g, doGrupo(g).length]).filter(x => x[1]);
     const grupo = rq.grupo && rq.grupo.id === r.id && gruposReq.length > 1 && gruposReq.some(x => x[0] === rq.grupo.g) ? rq.grupo.g : '';

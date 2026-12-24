@@ -843,6 +843,8 @@
     if (dela && dela.id !== estado.sel.emp) estado.sel = { emp: dela.id, set: '' };
     /* Redesenha já com a pessoa identificada: sem conferência, o celular mostra o robô sem precisar atualizar. */
     salvar(); tudo(); $('dUser').close();
+    /* Quem acabou de entrar recebe já o que o banco tem, sem esperar a próxima volta. */
+    if (servidor()) sincronizarLista();
     /* Quem abriu a Conferência sem ter entrado volta para ela. */
     let voltar = '';
     try { voltar = sessionStorage.getItem(KEY + '-voltar') || ''; sessionStorage.removeItem(KEY + '-voltar'); } catch (e) { /* sem sessão */ }
@@ -1780,7 +1782,14 @@
   }
   /* Digitação ainda não somada: não mexe na tela agora. */
   const digitando = () => [...document.querySelectorAll('.it .valor')].some(i => i.value.trim());
-  let sincLista = null;
+  let sincLista = null, avisouAcesso = false;
+  /* O passe do banco caiu: diz na tela, porque nada chega nem sai até a pessoa entrar de novo. */
+  function semAcesso(sim) {
+    if (sim && !identificado()) return;
+    if (sim) aviso('Sem acesso ao banco: a tela pode estar desatualizada. Saia e entre de novo no app.');
+    else if (avisouAcesso) aviso('');
+    avisouAcesso = sim;
+  }
   function sincronizarLista() {
     relerSeMudou();
     if (!sincLista) sincLista = (async () => {
@@ -1840,7 +1849,7 @@
       saldoEmDia = true;
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
-    })().catch(() => { /* sem internet ou script antigo: tenta de novo depois */ })
+    })().then(() => semAcesso(false)).catch(e => { semAcesso(!!(e && e.semPasse)); /* sem internet ou script antigo: tenta de novo depois */ })
       .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco)
       .finally(() => { sincLista = null; });
     return sincLista;

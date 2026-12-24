@@ -62,7 +62,7 @@
 
   const comPasse = async (caminho, opc, p) => {
     const t = p || await token();
-    if (!t) throw Object.assign(new Error('Entre de novo.'), { semPasse: true });
+    if (!t) throw Object.assign(new Error('Sem acesso ao banco. Saia e entre de novo no app.'), { semPasse: true });
     return pedir(caminho, Object.assign({}, opc, { headers: Object.assign({ Authorization: 'Bearer ' + t }, (opc && opc.headers) || {}) }));
   };
 
@@ -74,19 +74,27 @@
     return guardarPasse(r);
   }
 
-  /* Renova o passe. Sem internet, devolve null e o app segue com o que tem. */
-  async function renovar() {
-    const p = passe();
-    if (!p || !p.refresh_token) return null;
-    try {
-      return guardarPasse(await pedir('/auth/v1/token?grant_type=refresh_token', {
-        method: 'POST', body: JSON.stringify({ refresh_token: p.refresh_token })
-      }));
-    } catch (e) {
-      /* Passe recusado de vez (não é falta de internet): some com ele. */
-      if (!e.semRede && e.status && e.status < 500) limparPasse();
-      return null;
-    }
+  /* Renova o passe. Sem internet, devolve null e o app segue com o que tem. Cada passe só renova uma vez: com duas
+     janelas abertas, a segunda era recusada e apagava o passe novo que a primeira acabara de guardar. Por isso é um
+     pedido por vez, e a recusa só apaga o passe que foi recusado. */
+  let renovando = null;
+  function renovar() {
+    if (!renovando) renovando = (async () => {
+      const p = passe();
+      if (!p || !p.refresh_token) return null;
+      try {
+        return guardarPasse(await pedir('/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST', body: JSON.stringify({ refresh_token: p.refresh_token })
+        }));
+      } catch (e) {
+        const agora = passe();
+        if (agora && agora.refresh_token !== p.refresh_token) return agora;
+        /* Passe recusado de vez (não é falta de internet): some com ele. */
+        if (!e.semRede && e.status && e.status < 500) limparPasse();
+        return null;
+      }
+    })().finally(() => { renovando = null; });
+    return renovando;
   }
 
   /* O passe válido de agora. Renova sozinho quando falta pouco (5 minutos). */
