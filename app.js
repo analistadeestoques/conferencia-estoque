@@ -418,6 +418,24 @@
     }
 
     function num(box, rotulo, v) { box.replaceChildren(el('small', '', rotulo), document.createTextNode(v)); }
+    /* Situação da última pintura, para animar só quando ela muda de verdade. */
+    let tipoAnterior = null;
+    function animarMudanca(tipo) {
+      /* Modo cego esconde saldo e diferença: acender a cor entregaria o que não se deve ver. */
+      if (s.cego) return (tipoAnterior = null);
+      const antes = tipoAnterior;
+      tipoAnterior = tipo;
+      if (antes === null || antes === tipo || tipo === 'sem_saldo') return;
+      const marca = (e, cls, ms) => { if (!e) return; e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), ms); };
+      marca(d.querySelector('input:focus, input.tecCampo'), 'acende-' + tipo, 900);
+      marca(dif, 'troca', 350);
+      if (tipo !== 'ok') return;
+      marca(d, 'selo', 700);
+      const v = el('span', 'visto');
+      v.innerHTML = '<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27"/><path d="M18 31l8 8 16-17"/></svg>';
+      d.append(v);
+      setTimeout(() => v.remove(), 1500);
+    }
     function pintar() {
       const x = situacao(s, it), r = x.recebida;
       /* Só o que pede decisão ocupa espaço no cartão: contagens diferentes entre aparelhos. */
@@ -445,9 +463,11 @@
       if (campos) {
         pintarPontos();
         pintarFisico(x);
+        animarMudanca(x.tipo);
         return;
       }
       pintarFisico(x);
+      animarMudanca(x.tipo);
     }
     function somar() {
       if (!inp.value.trim()) return true;

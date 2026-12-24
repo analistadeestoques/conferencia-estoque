@@ -710,6 +710,30 @@ footer:has(button:not([hidden])){animation:sobeRodape .42s cubic-bezier(.2,.9,.2
 #lista.filtrou .it:nth-child(2){animation-delay:45ms}
 #lista.filtrou .it:nth-child(3){animation-delay:90ms}
 #lista.filtrou .it:nth-child(4){animation-delay:135ms}
+
+/* 1 · lancou a quantidade: a caixa acende na cor do resultado e a diferenca entra subindo.
+   Os tons sao o valor ja calculado (a cor misturada ao fundo a 16%): color-mix nao e usado
+   em lugar nenhum do app e o tablet pode ser antigo. */
+@keyframes acendeFalta{0%{background:var(--card)}22%{background:#fdf0ea}100%{background:var(--card)}}
+@keyframes acendeOk{0%{background:var(--card)}22%{background:#e8f3ef}100%{background:var(--card)}}
+@keyframes acendeSobra{0%{background:var(--card)}22%{background:#f8f1e2}100%{background:var(--card)}}
+.acende-falta{animation:acendeFalta .85s ease-out}
+.acende-ok{animation:acendeOk .85s ease-out}
+.acende-sobra{animation:acendeSobra .85s ease-out}
+@keyframes sobeNum{from{transform:translateY(7px);opacity:0}to{transform:none;opacity:1}}
+.num.dif.troca{animation:sobeNum .3s ease-out}
+
+/* 2 · o item confere: um visto verde se desenha por cima do cartao e some. */
+.it{position:relative}
+@keyframes seloOk{0%{box-shadow:0 0 0 0 rgba(4,120,87,.45)}100%{box-shadow:0 0 0 13px transparent}}
+.it.selo{animation:seloOk .65s ease-out}
+.visto{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2;
+animation:someVisto .25s 1.15s forwards}
+.visto svg{width:76px;height:76px;fill:none;stroke:var(--ok);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.visto circle{stroke-dasharray:170;stroke-dashoffset:170;animation:tracar .42s ease-out forwards}
+.visto path{stroke-dasharray:40;stroke-dashoffset:40;animation:tracar .3s .26s ease-out forwards}
+@keyframes tracar{to{stroke-dashoffset:0}}
+@keyframes someVisto{to{opacity:0;transform:scale(1.12)}}
 </style>
 <script src="modo.js"></script>
 </head>

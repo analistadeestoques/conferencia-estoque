@@ -29,8 +29,12 @@
   }
   function destacar() {
     document.querySelectorAll('#lista .tecAtual').forEach(e => e.classList.remove('tecAtual'));
+    /* tecCampo marca a caixa que está recebendo os números: aqui o campo não ganha foco,
+       e sem essa marca a animação do lançamento não saberia qual caixa acender. */
+    document.querySelectorAll('#lista .tecCampo').forEach(e => e.classList.remove('tecCampo'));
     const it = campo && campo.closest('.it');
     if (it) it.classList.add('tecAtual');
+    if (campo) campo.classList.add('tecCampo');
   }
   function abrir(c) {
     campo = c;
