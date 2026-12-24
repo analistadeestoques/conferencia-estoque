@@ -346,25 +346,14 @@
     return { ok: true, pedido: pedido };
   }
 
-  /* O saldo que o computador manda aos outros aparelhos. No Google ele ia
-     para o arquivo da lista; aqui vai para `saldos_sistema`, com a data de
-     hoje, e a lista pronta é recopiada pelo caminho de sempre. */
+  /* O saldo informado num aparelho que não é o dono da lista. Quem grava é o banco (informar_saldo,
+     36-saldo-informado-vale-para-todos.sql): em `listas`, de onde todos leem, e em `saldos_sistema`, de uma vez.
+     Antes ia só para a segunda, e ninguém recebia. */
   async function salvarSaldo(d) {
-    const m = await BA().carregar(), itens = d.itens || [];
-    const linhas = [], hojeStr = hoje();
-    let fora = 0;
-    for (const x of itens) {
-      const empresaId = m.empresas[C().nomeArq(x.e || '')];
-      if (!empresaId) { fora++; continue; }
-      const local = C().chaveLocal(String(x.cat || '').replace(/^(Hotel|A&B) - /, '') || 'Almoxarifado');
-      const item = BA().idDeItem(m, empresaId, local, x);
-      if (!item) { fora++; continue; }
-      if (!Number.isFinite(x.sys)) continue;     /* saldo apagado: fica como está */
-      linhas.push({ item_id: item, data: hojeStr, quantidade: x.sys, origem: 'app', importado_em: agora() });
-    }
-    if (linhas.length) await inserir('saldos_sistema', linhas, 'item_id,data');
-    try { await congelar(); } catch (e) { /* o congelamento tenta de novo na próxima */ }
-    return { ok: true, fora: fora };
+    const itens = d.itens || [];
+    if (!itens.length) return { ok: true, fora: 0 };
+    const r = await rest('/rpc/informar_saldo', { method: 'POST', body: JSON.stringify({ entradas: itens }) });
+    return { ok: true, fora: (r && r.fora) || 0 };
   }
 
   /* Congela, uma vez por dia, o saldo das conferências abertas de dias

@@ -662,7 +662,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 180;
+  const VERSAO = 181;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1688,7 +1688,9 @@
     if (vindos) carimbarSaldo(vindos);
     const novas = enviaSaldo() ? C.mudancasSaldo(antes, C.fotoSaldo(estado), vindos) : [];
     if (novas.length) {
-      for (const x of novas) fila[C.chaveSaldo(x)] = x;
+      /* A hora vai junto: saldo que esperou a internet não passa por cima de um mais novo. */
+      const em = hoje() + new Date().toTimeString().slice(0, 5);
+      for (const x of novas) fila[C.chaveSaldo(x)] = Object.assign({}, x, { em });
       try { localStorage.setItem(KSALDO, JSON.stringify(fila)); } catch (e) { alert('Sem espaço no aparelho: o saldo não será enviado aos outros.'); }
     }
     return () => { if (novas.length) enviarSaldoAgora(); };
@@ -1723,30 +1725,48 @@
     try { await enviarLista(infoLista().origem === true); }
     catch (e) { m.liberado = antes; salvar(); throw e; }
   }
-  /* Computador dono da lista: é ele quem a escreve, então nunca a recebia de volta — nem o saldo que o e-mail do
-     OMIE grava nela às 5h. A tela só carimbava a data, e o saldo de ontem ia por cima do de hoje (24/12/2026).
-     Versão diferente da última que este computador viu = o servidor gravou saldo: traz só os grupos do carimbo,
-     menos os que foram informados aqui depois dele. Devolve false quando não dá para trazer agora; aí nada pode
-     ser enviado. */
+  /* Computador dono da lista: é ele quem a escreve, então nunca a recebia de volta — nem o saldo do e-mail do OMIE,
+     nem o que outra pessoa informou —, e o dele, mais velho, ia por cima (24/12/2026). Versão diferente da última que
+     este computador viu = alguém gravou saldo: traz os grupos do carimbo do OMIE e os itens marcados com `saldoEm`
+     (informar_saldo, no banco), menos os grupos informados aqui depois. Devolve false quando não dá para trazer agora;
+     aí nada pode ser enviado. */
   let saldoEmDia = false;
+  /* Dia e hora do saldo que este aparelho tem para o grupo, para comparar com o que chega. */
+  const lerSaldoInfo = () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } };
+  const marcaDaqui = (k, m, info) => m[k] ? m[k] + (info[k] && info[k].dia === m[k] ? info[k].hora || '' : '') : '';
+  const daMarca = i => i.saldoEm && /^\d{4}-\d{2}-\d{2}$/.test(i.saldoEm.dia) ? i.saldoEm.dia + String(i.saldoEm.hora || '') : '';
   function receberSaldo(r) {
-    const x = r.saldoEm;
-    if (!r.versao || r.versao === infoLista().versao || !r.lista || !x || !Array.isArray(x.grupos)) return true;
+    if (!r.versao || r.versao === infoLista().versao || !r.lista) return true;
     if (digitando()) return false;
-    const de = r.lista.empresas.find(e => C.norm(e.nome) === C.norm(x.empresa)), daqui = estado.empresas.find(e => C.norm(e.nome) === C.norm(x.empresa));
-    if (de && daqui) {
-      const m = saldoEm(), entradas = [];
-      let info = {};
-      try { info = JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { /* sem hora: vale só o dia */ }
-      const vale = new Set(x.grupos.map(([local, grupo]) => chaveGrupo(daqui.id, local, C.nomeArq(grupo)))
-        .filter(k => !(m[k] && m[k] + (info[k] && info[k].dia === m[k] ? info[k].hora || '' : '') > x.dia + String(x.hora || ''))));
+    const x = r.saldoEm, m = saldoEm(), info = lerSaldoInfo(), entradas = [];
+    for (const de of r.lista.empresas) {
+      const daqui = estado.empresas.find(e => C.norm(e.nome) === C.norm(de.nome));
+      if (!daqui) continue;
+      const doOmie = new Set(x && Array.isArray(x.grupos) && C.norm(x.empresa) === C.norm(de.nome)
+        ? x.grupos.map(([local, grupo]) => chaveGrupo(daqui.id, local, C.nomeArq(grupo))).filter(k => marcaDaqui(k, m, info) <= x.dia + String(x.hora || '')) : []);
       for (const s of de.setores) for (const i of s.itens) {
-        if (Number.isFinite(i.sys) && vale.has(chaveGrupo(daqui.id, C.localItem(i), C.nomeArq(s.nome)))) entradas.push({ e: daqui.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome, sys: i.sys });
+        const k = chaveGrupo(daqui.id, C.localItem(i), C.nomeArq(s.nome)), quando = daMarca(i);
+        if (quando ? marcaDaqui(k, m, info) <= quando : doOmie.has(k) && Number.isFinite(i.sys)) entradas.push({ e: daqui.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome, sys: i.sys });
       }
-      if (C.aplicarSaldo(estado, entradas)) { salvar(); tudo(); }
     }
+    if (C.aplicarSaldo(estado, entradas)) { salvar(); tudo(); }
+    carimbarItens(r.lista);
     gravarInfo({ versao: r.versao });
     return true;
+  }
+  /* Saldo informado em outro computador: a tela passa a dizer quando foi e por quem. */
+  function carimbarItens(lista) {
+    const m = saldoEm(), info = lerSaldoInfo();
+    let mudou = false;
+    for (const de of lista.empresas) {
+      const daqui = estado.empresas.find(e => C.norm(e.nome) === C.norm(de.nome));
+      if (daqui) for (const s of de.setores) for (const i of s.itens) {
+        const quando = daMarca(i), k = chaveGrupo(daqui.id, C.localItem(i), C.nomeArq(s.nome));
+        if (!quando || !Number.isFinite(i.sys) || marcaDaqui(k, m, info) >= quando) continue;
+        m[k] = i.saldoEm.dia; info[k] = { dia: i.saldoEm.dia, hora: String(i.saldoEm.hora || ''), por: String(i.saldoEm.por || '') }; mudou = true;
+      }
+    }
+    if (mudou) try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); localStorage.setItem(KSALDOEM + '-info', JSON.stringify(info)); } catch (e) { /* só afeta o que a tela diz */ }
   }
   async function enviarLista(auto) {
     /* Antes de escrever por cima, vê se o servidor não gravou saldo novo enquanto este computador estava fechado. */
@@ -1806,7 +1826,7 @@
       if (digitando()) return;
       gravarInfo({ quando: r.quando || '' });
       let mudou = false;
-      if (r.lista) { estado = C.aplicarLista(estado, r.lista); R.porque('Saiu com a lista de itens nova'); R.conferir(estado); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
+      if (r.lista) { estado = C.aplicarLista(estado, r.lista); R.porque('Saiu com a lista de itens nova'); R.conferir(estado); carimbarItens(r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
       if (carimbarImportado(r.saldoEm)) mudou = true;
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       /* Sem o campo na resposta, a leitura dos pedidos falhou: não é "nenhum pedido". Tratar como vazio
