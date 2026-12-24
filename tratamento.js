@@ -217,6 +217,13 @@
     if (motivos.length && l.motPor) balao.append(el('p', '', 'Informado por ' + l.motPor));
     for (const t of obs) balao.append(el('p', '', 'Obs. ' + t));
     caixa.append(b, balao); td.append(caixa);
+    /* Solto na janela: dentro da tabela, que rola, o balão saía cortado quando havia poucas linhas. */
+    const abrirBalao = () => {
+      const r = b.getBoundingClientRect();
+      Object.assign(balao.style, { position: 'fixed', right: Math.max(8, innerWidth - r.left + 8) + 'px', top: '0px' });
+      balao.style.top = Math.max(8, Math.min(r.top - 10, innerHeight - balao.offsetHeight - 8)) + 'px';
+    };
+    caixa.addEventListener('mouseenter', abrirBalao); caixa.addEventListener('focusin', abrirBalao);
     const resto = l.dif ? C.semMotivo(motivos, l.dif) : 0;
     if (motivos.length && resto) td.append(el('small', '', resto > 0 ? 'Sem motivo: ' + C.fmt(resto) : 'Motivos passam da diferença'));
     return td;

@@ -132,7 +132,9 @@ window.AJUDA = {
   const bAjuda = $('bAjuda');
   if (bAjuda) bAjuda.onclick = () => {
     const corpo = $('ajudaCorpo');
-    corpo.replaceChildren(guia(window.AJUDA.cel, false));
+    const ap = document.createElement('section'), t = document.createElement('h2');
+    t.textContent = 'Aparência'; ap.append(t, window.Aparencia.painel());
+    corpo.replaceChildren(ap, guia(window.AJUDA.cel, false));
     $('dAjuda').showModal();
   };
 

@@ -29,7 +29,7 @@
     $('relResumo').replaceChildren(...[['Faltas', 'falta', 'f'], ['Sobras', 'sobra', 's']].map(([t, k, cls]) => { const e = el('span', '', t + ' '); e.append(el('strong', cls, String(quantos(d, k)))); return e; }));
     const nos = cheias(d).flatMap(s => [...(s.titulo ? [el('h4', '', s.titulo)] : []), ...s.itens.map(i => {
       const l = el('div', 'relL'), q = el('b', '', valor(i));
-      q.style.color = CORES[i.tipo];
+      q.style.color = i.tipo === 'falta' ? 'var(--erro-tx)' : 'var(--tx-ok)'; /* na tela segue o tema; CORES é só da imagem salva */
       const x = el('button', 'relX', '✕');
       x.type = 'button'; x.title = 'Não mostrar este item no relatório';
       x.setAttribute('aria-label', 'Ocultar ' + i.nome + ' do relatório');

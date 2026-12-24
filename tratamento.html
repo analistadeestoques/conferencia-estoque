@@ -19,18 +19,38 @@
 --alerta:#fbe6da;--alerta-tx:#9A3412;
 --realce:#DD6B0A;--erro:#A81F18;--urgente:#B4302B;
 --raio:14px;--sombra:0 1px 2px rgba(15,23,36,.06),0 4px 14px rgba(15,23,36,.05);
+/* papéis que o modo noturno separa: no claro, os mesmos valores de sempre */
+--topo:#14243d;--ac-tx:#14243d;--ac-bd:#14243d;--folha:#fff;--linha:#e6eaef;--suave:#eef1f5;
+--at-tx:#8a5200;--aviso-bd:#d9a441;--aviso-leve:#fdf6ec;--erro-fundo:#fde8e8;--erro-tx:#9b1c1c;--ok-fundo:#e3f4e8;
+--falta-luz:#fdf0ea;--ok-luz:#e8f3ef;--sobra-luz:#f8f1e2;--veu:rgba(15,23,36,.5);
 }
+/* Modo noturno e cor de destaque: ligados pelo modo.js, em <html>. Igual em index.html e tratamento.html. */
+html[data-tema=noite]{color-scheme:dark;
+--bg:#0d141f;--card:#16202e;--tx:#e6ecf5;--mut:#9aa8bb;--bd:#2a384b;--bd-2:#233042;--bd-forte:#3b4c64;--superficie:#1b2737;
+--folha:#0d141f;--linha:#263447;--suave:#223044;
+--topo:#121d2e;--ac:#294a78;--ac-escuro:#0a111c;--ac-fundo:#0a111c;--ac-tx:#a9c6f2;--ac-bd:#5f83b8;
+--destaque:#3a2e17;--destaque-tx:#f1cf8e;
+--falta:#ea6d30;--ok:#22a67c;--sobra:#cf9f35;--tx-falta:#ff9f70;--tx-ok:#63d4a8;--tx-sobra:#e8bf66;
+--aviso:#3a2c12;--aviso-tx:#ffdf9e;--aviso-bd:#8a6a2a;--aviso-leve:#241f17;--at-tx:#f0b860;
+--alerta:#40241a;--alerta-tx:#ffb08a;--realce:#f08a3c;--erro:#ff8a80;--urgente:#c9403a;
+--erro-fundo:#40201f;--erro-tx:#ff9e96;--ok-fundo:#143528;
+--falta-luz:#3a2318;--ok-luz:#14332a;--sobra-luz:#33290f;--veu:rgba(0,0,0,.65);
+--sombra:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+}
+html[data-tema=noite] #aviso{background:#a8421a}
+html[data-cor=azul]{--ouro:#6ea8e0}html[data-cor=turquesa]{--ouro:#4db6ac}html[data-cor=lilas]{--ouro:#a99be0}
+
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#fff;color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
-a{color:var(--ac);text-decoration:none}
-#lado{flex:1 0 200px;max-width:100%;background:#fff;border-right:1px solid var(--bd-2);padding:20px 12px 64px;display:flex;flex-direction:column;gap:4px}
+body{margin:0;background:var(--folha);color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
+a{color:var(--ac-tx);text-decoration:none}
+#lado{flex:1 0 200px;max-width:100%;background:var(--card);border-right:1px solid var(--bd-2);padding:20px 12px 64px;display:flex;flex-direction:column;gap:4px}
 #lado b{padding:0 12px 16px}#lado button[data-para]{width:100%;border:0;background:none;padding:12px;border-radius:8px;text-align:left;font-weight:400;color:var(--tx)}#lado button.grupo{margin:18px 0 14px}#lado button[aria-current]{background:var(--destaque);font-weight:600}
 #quem{padding:12px 12px 0;color:var(--mut);font-size:15px;font-weight:700}
 main{flex:999 1 640px;min-width:0;padding:24px 32px}
 .miolo{width:100%;display:flex;flex-direction:column;gap:12px}
 input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd-2);border-radius:10px;padding:8px 14px;min-height:44px}
 .filtros select,.filtros input[type=date]{background:var(--bg);border-color:transparent;font-weight:600}
-button{cursor:pointer;font-weight:600;border-radius:23px;padding:8px 20px}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.45;cursor:default}
+button{cursor:pointer;font-weight:600;border-radius:23px;padding:8px 20px}button.p{background:var(--ac);border-color:var(--ac-bd);color:#fff}button:disabled{opacity:.45;cursor:default}
 input[type=checkbox]{min-height:0;width:20px;height:20px}
 .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .entre{justify-content:space-between}.fim{margin-left:auto}
@@ -38,50 +58,50 @@ header h1{font-size:24px;margin:0;margin-right:auto}
 #passos{display:flex;gap:8px}
 #passos button{flex:1;display:flex;align-items:center;gap:10px;border:0;border-bottom:4px solid var(--bd-2);border-radius:0;padding:8px 2px;color:var(--mut);font-weight:500;text-align:left}
 #passos button i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:13px}
-#passos button.feito{border-bottom-color:var(--ac)}
-#passos button[aria-current]{border-bottom-color:var(--ac);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
-.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--tx-falta)}.resumo .s{color:var(--ac)}
+#passos button.feito{border-bottom-color:var(--ac-bd)}
+#passos button[aria-current]{border-bottom-color:var(--ac-bd);color:var(--tx);font-weight:700}#passos button[aria-current] i{background:var(--ac);color:#fff}
+.resumo{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--mut)}.resumo strong{color:var(--tx)}.resumo .f{color:var(--tx-falta)}.resumo .s{color:var(--ac-tx)}
 /* Filtros de cima (ID, empresa, data, setor, grupo, Atualizar) numa linha só; em tela estreita voltam a quebrar. */
 .uma{flex-wrap:nowrap}.uma select,.uma input[type=date]{flex:1 1 0;min-width:0;text-overflow:ellipsis}.uma #fId{flex-grow:2}.uma button{flex:none}.icone{width:44px;padding:0;display:grid;place-items:center;border-radius:50%}
 @media(max-width:760px){.uma{flex-wrap:wrap}.uma select,.uma input[type=date]{flex:1 1 150px}}
-dialog{border:1px solid var(--bd-2);border-radius:14px;padding:20px;width:min(440px,94vw);color:var(--tx)}dialog::backdrop{background:var(--tx)66}
+dialog{border:1px solid var(--bd-2);border-radius:14px;padding:20px;width:min(440px,94vw);color:var(--tx)}dialog::backdrop{background:var(--veu)}
 dialog h3{margin:0 0 6px}dialog .mot2{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd-2);border-radius:10px;margin:0 0 8px;cursor:pointer}
 dialog textarea{width:100%;min-height:64px;border:1px solid var(--bd-2);border-radius:10px;padding:8px 12px;font:inherit}
-.cab2{font-size:12px;color:var(--mut);text-align:center;font-weight:700;border-bottom:2px solid var(--bd-2)}.cab2.b{border-bottom-color:var(--ac);color:var(--ac)}
-tr.transf td{background:#fff7e0}
+.cab2{font-size:12px;color:var(--mut);text-align:center;font-weight:700;border-bottom:2px solid var(--bd-2)}.cab2.b{border-bottom-color:var(--ac-bd);color:var(--ac-tx)}
+tr.transf td{background:var(--aviso-leve)}
 /* Relatório para print: colunas no lugar da rolagem. */
-#dRel{max-height:98vh;padding:16px 20px}#relDif{margin:10px 0;column-gap:24px}#relDif h4{margin:8px 0 2px;break-after:avoid;color:var(--ac);font-size:1.05em}#relNotas p{margin:0 0 4px;font-size:13px}
+#dRel{max-height:98vh;padding:16px 20px}#relDif{margin:10px 0;column-gap:24px}#relDif h4{margin:8px 0 2px;break-after:avoid;color:var(--ac-tx);font-size:1.05em}#relNotas p{margin:0 0 4px;font-size:13px}
 .relL{display:flex;justify-content:space-between;gap:10px;padding:.32em 0;border-bottom:1px solid var(--bd-2);break-inside:avoid}
-.relL .relX{border:0;background:none;min-height:0;padding:0 2px 0 8px;font-size:13px;line-height:1;color:#98a2b0;cursor:pointer}.relL .relX:hover{color:#b00020}
-#relNotas button{border:0;background:none;padding:0;min-height:0;font-size:13px;color:var(--ac);font-weight:600;text-decoration:underline;cursor:pointer}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
+.relL .relX{border:0;background:none;min-height:0;padding:0 2px 0 8px;font-size:13px;line-height:1;color:var(--mut);cursor:pointer}.relL .relX:hover{color:var(--erro-tx)}
+#relNotas button{border:0;background:none;padding:0;min-height:0;font-size:13px;color:var(--ac-tx);font-weight:600;text-decoration:underline;cursor:pointer}.relL b{white-space:nowrap}.justo .relL{padding:.16em 0}
 .tip{position:relative;display:inline-block;cursor:help}
-.tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px var(--tx)29;padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
-.tip:hover .bal,.tip:focus .bal,.tip:focus-within .bal{display:block}.bal.velho{background:#fff7e0;border-color:#e0c060;color:#6b4a00}.bal p{margin:2px 0}
+.tip .bal{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 8px);z-index:5;width:270px;text-align:left;background:var(--card);color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,36,.18);padding:10px 14px;font-size:13px;font-weight:400;line-height:1.5;white-space:normal}
+.tip:hover .bal,.tip:focus .bal,.tip:focus-within .bal{display:block}.bal.velho{background:var(--aviso-leve);border-color:var(--aviso-bd);color:var(--aviso-tx)}.bal p{margin:2px 0}
 .rolar{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid #e6eaef;text-align:left;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:10px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:middle}
 th{font-size:13px;border-bottom-color:var(--bd-2);white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}
 td small{display:block;color:var(--mut);font-size:12px;font-weight:400}
-tr.falta td{color:var(--tx-falta)}tr.sobra td{color:var(--ac)}
-td.falta{color:var(--tx-falta);font-weight:700}td.sobra{color:var(--ac);font-weight:700}
-tr.abre td{background:#f4f6f8;color:var(--tx)}
+tr.falta td{color:var(--tx-falta)}tr.sobra td{color:var(--ac-tx)}
+td.falta{color:var(--tx-falta);font-weight:700}td.sobra{color:var(--ac-tx);font-weight:700}
+tr.abre td{background:var(--superficie);color:var(--tx)}
 button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;border-radius:0;color:inherit}
 .mini{min-height:32px;padding:2px 12px;font-size:13px;font-weight:500;white-space:nowrap}
-.informar{border:1px dashed var(--ac);color:var(--ac)}
+.informar{border:1px dashed var(--ac-bd);color:var(--ac-tx)}
 .mot{position:relative;display:inline-block}
-.mot .balao{display:none;position:absolute;right:calc(100% + 8px);top:-10px;z-index:5;width:250px;background:#fff;color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px var(--tx)29;padding:12px 14px;font-size:13px}
+.mot .balao{display:none;position:absolute;right:calc(100% + 8px);top:-10px;z-index:5;width:250px;background:var(--card);color:var(--tx);border:1px solid var(--bd-forte);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,36,.18);padding:12px 14px;font-size:13px}
 .mot:hover .balao,.mot:focus-within .balao{display:block}.balao p{margin:3px 0}
 .mots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px;margin-bottom:8px}.mots label{display:flex;gap:8px;align-items:center;justify-content:space-between}.mots input{width:6em}
 .abre .linha{margin-bottom:8px}
-#copia{border:1px dashed #b9c6d3;border-radius:12px;background:var(--superficie);padding:14px 16px;max-width:520px}
-#copia b{display:block;font-size:12px;color:#667282;padding-bottom:8px}
+#copia{border:1px dashed var(--bd-forte);border-radius:12px;background:var(--superficie);padding:14px 16px;max-width:520px}
+#copia b{display:block;font-size:12px;color:var(--mut);padding-bottom:8px}
 #copia textarea{width:100%;border:0;background:none;resize:vertical;font:15px/1.7 ui-monospace,monospace;color:var(--tx)}
 .nota{font-size:14px;color:var(--mut);margin:0}
 .rodape{padding-top:8px}
-#msg:not(:empty){background:#fff7e0;border:1px solid #e0c060;border-radius:8px;padding:8px 12px}
+#msg:not(:empty){background:var(--aviso-leve);border:1px solid var(--aviso-bd);border-radius:8px;padding:8px 12px}
 /* Histórico: finalizadas e encerradas, no lugar da conferência enquanto está aberto. */
-#bHist{border:0;background:none;padding:0;min-height:32px;border-radius:0;color:var(--ac);text-decoration:underline}
+#bHist{border:0;background:none;padding:0;min-height:32px;border-radius:0;color:var(--ac-tx);text-decoration:underline}
 #hist table{font-size:14px}#hist th{background:var(--superficie);font-size:12px;color:var(--mut)}#hist td{white-space:nowrap}#hist td.quebra{white-space:normal}
-#hist .pil{border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;background:#e3f4e8;color:#1b6b3a}#hist .pil.cancelada{background:#fde8e8;color:#9b1c1c}
+#hist .pil{border-radius:20px;padding:4px 10px;font-size:13px;font-weight:600;background:var(--ok-fundo);color:var(--tx-ok)}#hist .pil.cancelada{background:var(--erro-fundo);color:var(--erro-tx)}
 .comHist #msg,.comHist #corpo,.comHist #encerrarSem{display:none!important}
 #hist .soCel{display:none}
 @media(max-width:760px){#hist th:nth-child(2),#hist td:nth-child(2){display:none}#hist .soCel{display:block}#hist .mini{padding:2px 8px}#hist th,#hist td{padding:8px 4px}#hist table{font-size:13px}#hist .pil{padding:3px 6px;font-size:12px}}
@@ -90,8 +110,8 @@ button.nome{border:0;background:none;padding:0;min-height:0;text-align:left;bord
    versao) mora nesse canto, a linha da versao sumia e voltava e o pe parecia piscar.
    Nenhuma pagina apaga essa faixa: o jeito e nao deixar conteudo embaixo dela. */
 /* Barra lateral igual à das outras telas. */
-#lado{background:linear-gradient(180deg,var(--ac),#0a1424);border:0;color:#fff}
-#lado button[data-para]{color:#fff}#lado button[aria-current]{background:var(--ouro);color:#10203a}
+#lado{background:linear-gradient(180deg,var(--topo),var(--ac-fundo));border:0;color:#fff}
+#lado button[data-para]{color:#fff}#lado button[aria-current]{background:var(--ouro);color:var(--ouro-tx)}
 /* Mesmas medidas do menu do Início. */
 #lado button[data-para]{display:flex;align-items:center;min-height:46px;font-size:16px;line-height:normal}#rodape{font-size:13px;line-height:normal}
 #quem{color:#d6deea}#rodape{margin-top:auto;color:#d6deea}#rodape #quem{margin:0}
@@ -215,9 +235,9 @@ main{padding:16px 14px}
 </main>
 <dialog id="dPla" aria-labelledby="pTit" style="width:min(560px,94vw)">
   <h3 id="pTit">Finalizar conferência</h3>
-  <div id="pVirada" role="status" hidden style="background:#fdf0d5;color:#6b4a00;border-radius:8px;padding:10px;margin-bottom:10px"></div>
+  <div id="pVirada" role="status" hidden style="background:var(--aviso);color:var(--aviso-tx);border-radius:8px;padding:10px;margin-bottom:10px"></div>
   <p class="nota">Os resultados vão para esta planilha:</p>
-  <div style="border:1px solid #ccc;border-radius:8px;padding:10px;overflow-wrap:anywhere"><b id="pNome"></b><div class="nota" id="pInfo"></div></div>
+  <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;overflow-wrap:anywhere"><b id="pNome"></b><div class="nota" id="pInfo"></div></div>
   <div id="pLote" style="margin-top:10px"></div>
   <div id="pDif" style="margin-top:10px;max-height:30vh;overflow:auto"></div>
   <p><a id="pAbrir" target="_blank" rel="noopener">Abrir planilha</a> · <a href="#" id="pTrocar" role="button">Trocar planilha</a></p>

@@ -480,6 +480,11 @@
       s2.append(det);
       return s2;
     };
+    const blocoAparencia = () => {
+      const s2 = el('section', 'bloco'), c = el('div', 'caixa');
+      c.append(window.Aparencia.painel(), el('small', 'aparNota', 'Vale só para este computador.'));
+      s2.append(el('h2', '', 'APARÊNCIA'), c); return s2;
+    };
     const a = el('div'), b = el('div');
     a.append(bloco('PESSOAS E APARELHOS', [
       ['mSouAdm', 'Definir-me como administrador', 'Libera o cadastro de usuários', 'Definir'],
@@ -491,6 +496,7 @@
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],
       ['mRs', 'Restaurar backup', 'Substitui os dados deste computador', 'Restaurar']]),
+    blocoAparencia(),
     bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]),
     bloco('ZERAR DADOS', [
       ['mNova', 'Zerar um grupo', 'Apaga contagens, saldo e observações do grupo', 'Zerar'],
