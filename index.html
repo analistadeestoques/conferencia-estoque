@@ -734,6 +734,21 @@ animation:someVisto .25s 1.15s forwards}
 .visto path{stroke-dasharray:40;stroke-dashoffset:40;animation:tracar .3s .26s ease-out forwards}
 @keyframes tracar{to{stroke-dashoffset:0}}
 @keyframes someVisto{to{opacity:0;transform:scale(1.12)}}
+
+/* 7 · enquanto o app carrega uma lista: barrinha cinza com um brilho passando.
+   So onde o app de fato esta buscando algo. O "–" do item sem saldo continua parado:
+   ali o numero nao esta vindo, e uma barrinha girando faria esperar a toa. */
+@keyframes brilhoFaixa{to{background-position:-220% 0}}
+.carregando{display:inline-block;width:38px;height:19px;border-radius:5px;vertical-align:-2px;
+background:linear-gradient(90deg,var(--bd) 25%,var(--superficie) 50%,var(--bd) 75%);
+background-size:220% 100%;animation:brilhoFaixa 1.15s linear infinite}
+
+/* 8 · chegou pedido de recontagem: os itens pedidos tremem uma vez.
+   Entra no lugar da entrada escalonada, nao junto. */
+@keyframes treme{0%,100%{transform:none}18%{transform:translateX(-5px)}38%{transform:translateX(4px)}
+58%{transform:translateX(-3px)}78%{transform:translateX(2px)}}
+#lista.chegouRecont .it{animation:treme .45s ease-in-out}
+#lista.chegouRecont .it{animation-delay:0ms}
 </style>
 <script src="modo.js"></script>
 </head>

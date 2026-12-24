@@ -545,6 +545,7 @@
     }
     /* Recontagem que chega (ou é aberta) mostra só os itens pedidos; o ícone laranja volta a todos. */
     const rec = recontando(), recChave = rec ? loc() + '|' + setor().id + '|' + rec.join('|') : '';
+    const chegouRecont = !!(recChave && recontVista && recChave !== recontVista);
     if (recChave && recChave !== recontVista) { $('filtro').value = 'recont'; $('q').value = ''; }
     recontVista = recChave;
     const s = setor(), q = C.norm($('q').value), f = $('filtro').value, aqui = noLocal().itens;
@@ -559,7 +560,8 @@
     if (!nos.length) nos.push(el('div', 'vazio', !grupos().length ? 'Nenhum grupo neste setor. Os grupos aparecem quando têm produtos, ou quando marcados em Menu → Setores.'
       : aqui.length ? 'Nenhum item com esses filtros.' : 'Este grupo ainda não tem itens neste setor. Use Menu → Cadastrar itens.'));
     $('lista').replaceChildren(...nos);
-    marcarTroca(loc() + '|' + s.id + '|' + f);
+    if (chegouRecont) chamarAtencao();
+    else marcarTroca(loc() + '|' + s.id + '|' + f);
     ajustarTitulos();
     status();
     avisos();
@@ -568,7 +570,18 @@
   /* A lista e redesenhada a cada tecla digitada. A animacao de entrada dos cartoes
      so vale quando a pessoa trocou de filtro, de setor ou de local — senao a lista
      inteira piscaria a cada digito. */
-  let vistaAnterior = null, tempoFiltrou = null;
+  let vistaAnterior = null, tempoFiltrou = null, tempoRecont = null;
+  /* Chegou pedido de recontagem: os itens pedidos tremem uma vez, no lugar da
+     entrada escalonada — as duas juntas brigariam pelo mesmo transform. */
+  function chamarAtencao() {
+    const l = $('lista');
+    vistaAnterior = loc() + '|' + setor().id + '|' + $('filtro').value;
+    l.classList.remove('filtrou');
+    l.classList.add('chegouRecont');
+    clearTimeout(tempoRecont);
+    tempoRecont = setTimeout(() => l.classList.remove('chegouRecont'), 600);
+  }
+
   function marcarTroca(vista) {
     if (vistaAnterior === null) return (vistaAnterior = vista);
     if (vista === vistaAnterior) return;
@@ -1932,7 +1945,9 @@
   /* A lista de aparelhos que se anunciaram, com o que cada um está usando. */
   async function mostrarAparelhos() {
     const alvo = $('sbAparelhosLista');
-    alvo.textContent = 'Carregando…';
+    /* Barrinha com brilho passando, em vez do texto parado. */
+    alvo.replaceChildren(Object.assign(el('span', 'carregando'), { title: 'Carregando' }));
+    alvo.setAttribute('aria-label', 'Carregando');
     let lista = null;
     try { lista = await window.Virada.listarAparelhos(); } catch (e) { lista = null; }
     if (!lista) return (alvo.textContent = 'Não consegui ler a lista de aparelhos agora.');
