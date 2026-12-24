@@ -66,7 +66,7 @@ window.AJUDA = {
         'Depois de cadastrar ou excluir, aparece a opção Desfazer.',
         'O administrador altera setores, grupos e itens em qualquer computador. O que muda é salvo para todos sozinho; sem internet, fica “Falta enviar” ao lado do título e vai quando ela voltar.',
         'Empresa ou grupo usado em conferência, agendamento, requisição ou na importação do OMIE não pode ser renomeado.',
-        'Itens desativados ficam no botão “Itens inativos”, na aba Itens. Ali dá para ativar de novo ou excluir.',
+        'Itens desativados ficam no botão “Itens inativos”, na aba Itens: mostra a empresa inteira, com Ativar e a lixeira em cada item.',
         'Motéis: na aba Apartamentos, informe o número de apartamentos, marque no funil os grupos que ficam no apartamento, preencha a quantidade por apartamento e salve. Os itens vêm do setor PDV e vão sozinhos para os celulares. Na Início do computador, o botão “Liberar aptos para conferência” (ao lado de “Enviar para o celular”) libera a conferência: a partir daí, “Conferir apartamentos” aparece na lista de “trocar empresa” do celular. Marque OK ou Incompleto e envie. Quando os apartamentos chegarem, a conferência do PDV (Conferir) mostra o contado de cada item como Apartamentos + Cozinha. A Cozinha é contada na conferência do setor Cozinha.'
       ]],
       ['3. Informar saldo', [

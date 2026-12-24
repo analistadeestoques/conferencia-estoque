@@ -2429,21 +2429,24 @@
     opcoes($('iGrupo'), [['', 'Todos'], ...grupos.map(g => [g, g])], grupos.includes($('iGrupo').value) ? $('iGrupo').value : '');
     const grupo = $('iGrupo').value;
     const serve = (i, g) => (!q || semAcento(i.nome + ' ' + i.cod).includes(q)) && (!local || C.localItem(i) === local) && (!grupo || g === grupo);
-    const linha = (chave, nome, detalhe, rotulo, fazer) => {
-      const lin = el('div', 'prod'), cx = el('input'), txt = el('span', '', nome), bt = el('button', '', rotulo);
-      cx.type = 'checkbox'; cx.checked = marcados.has(chave); cx.setAttribute('aria-label', 'Marcar ' + nome);
-      cx.onchange = () => { if (cx.checked) marcados.add(chave); else marcados.delete(chave); barra(); };
-      txt.append(el('small', '', detalhe)); bt.type = 'button'; bt.onclick = fazer;
-      lin.append(cx, txt, bt);
-      return lin;
-    };
-    const detalhe = (i, setorNome) => [i.cod && 'Cód. ' + i.cod, C.localItem(i), setorNome].filter(Boolean).join(' · ');
-    const fora = (e.desligados || []).map((d, k) => ({ d, k })).filter(x => serve(x.d, x.d.setor));
-    resumo = !fora.length ? 'Nenhum item inativo.' : fora.length > 80 ? 'Mostrando 80 de ' + fora.length + '. Use a busca, o setor ou o grupo.' : fora.length + (fora.length === 1 ? ' item inativo' : ' itens inativos');
-    const nos = fora.slice(0, 80).map(({ d, k }) => linha(d, d.nome, detalhe(d, d.setor), 'Ativar', () => { C.reativarItem(e, k); gravar(); marcados.clear(); listaDeItens(); }));
-    /* "Marcar todos" vale para tudo o que os filtros mostram, inclusive além dos 80 da tela. */
-    visiveisNaBusca = fora.map(x => x.d);
-    $('iLista').replaceChildren(...nos);
+    const fora = (e.desligados || []).filter(d => serve(d, d.setor));
+    visiveisNaBusca = fora;
+    /* Uma linha por produto, com os setores em que ele está inativo. */
+    const porProduto = new Map();
+    for (const d of fora) { const k = [C.chaveCod(d.cod), C.norm(d.nome), d.setor].join('|'); if (!porProduto.has(k)) porProduto.set(k, []); porProduto.get(k).push(d); }
+    const LIXO = $('iRetirar').innerHTML;
+    $('iLista').replaceChildren(...[...porProduto.values()].sort((a, b) => a[0].nome.localeCompare(b[0].nome, 'pt-BR')).map(l => {
+      const d = l[0], lin = el('div', 'inat'), txt = el('span', '', d.nome), at = el('button', 'at', 'Ativar'), ex = el('button', 'ic');
+      txt.append(el('small', '', [d.cod, l.map(C.localItem).join(', ')].filter(Boolean).join(' · ')));
+      at.type = ex.type = 'button'; ex.innerHTML = LIXO; ex.title = 'Excluir'; ex.setAttribute('aria-label', 'Excluir ' + d.nome); at.setAttribute('aria-label', 'Ativar ' + d.nome);
+      /* Procura de novo na hora: uma lista chegada do banco troca os registros por outros iguais. */
+      const atual = x => (emp().desligados || []).find(y => C.localItem(y) === C.localItem(x) && y.setor === x.setor && (y.cod || '') === (x.cod || '') && y.nome === x.nome);
+      const agir = (texto, fazer) => { comDesfazer('Item ' + texto + '.', () => l.map(atual).filter(Boolean).forEach(fazer)); inativos('✓ ' + d.nome + ' ' + texto + '.'); };
+      at.onclick = () => agir('ativado', x => C.reativarItem(emp(), emp().desligados.indexOf(x)));
+      ex.onclick = () => { if (confirm('Excluir “' + d.nome + '” de vez?\n\nEle não volta nem pela importação.')) agir('excluído', x => C.excluirDesligado(emp(), x)); };
+      lin.append(txt, at, ex); return lin;
+    }));
+    if (!fora.length) $('iLista').append(el('p', 'nota', q ? 'Nenhum item inativo com essa busca.' : 'Nenhum item inativo nesta empresa.'));
     barra();
   }
   const marcados = new Set();
@@ -2532,14 +2535,19 @@
     telaDeItens(true);
   }
   const fimDaEdicao = () => { if (deFora) { deFora = false; $('dItens').close(); return tudo(); } telaDeItens(false); filtrar(); };
-  const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; opcoes($('iLocal'), [[loc(), loc()]], loc()); $('iGrupo').replaceChildren(); };
-  $('mItensEd').onclick = () => { deFora = false; fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); listaDeItens(); }); telaDeItens(false); listaDeItens(); $('dItens').showModal(); };
+  const limparFiltrosDeItens = () => { marcados.clear(); $('iQ').value = ''; $('iLocal').replaceChildren(); $('iGrupo').replaceChildren(); };
+  function inativos(diz) {
+    listaDeItens();
+    $('iDiz').textContent = diz || 'Estão fora da contagem. Ativar traz o item de volta.'; $('iDiz').classList.toggle('bom', !!diz);
+    /* Quantos há em cada empresa, para não procurar uma por uma. */
+    for (const o of $('iEmp').options) { const x = estado.empresas.find(y => y.id === o.value), n = x ? new Set((x.desligados || []).map(d => C.chaveCod(d.cod) + '|' + C.norm(d.nome) + '|' + d.setor)).size : 0; if (x) o.textContent = x.nome + (n ? ' (' + n + ')' : ''); }
+  }
+  $('mItensEd').onclick = () => { deFora = false; fechar(); limparFiltrosDeItens(); onde('iEmp', null, null, () => { limparFiltrosDeItens(); inativos(); }); telaDeItens(false); inativos(); $('dItens').showModal(); };
   /* Mudou o filtro: desmarca, para nada escondido ser apagado sem querer. */
   const filtrar = () => { marcados.clear(); listaDeItens(); };
   $('iQ').oninput = filtrar;
   $('iLocal').onchange = filtrar;
   $('iGrupo').onchange = filtrar;
-  $('iVoltar').onclick = () => { if (!$('iForm').hidden) return fimDaEdicao(); $('dItens').close(); $('bMenu').onclick(); };
   $('iForm').onsubmit = ev => {
     ev.preventDefault();
     const caixas = [...$('iSetoresL').querySelectorAll('input')], marcados_ = caixas.filter(x => x.checked).map(x => x.value), tirar = caixas.filter(x => x.dataset.tinha && !x.checked).map(x => x.value);
