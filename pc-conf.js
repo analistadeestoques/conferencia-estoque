@@ -69,7 +69,7 @@
      apagar a marca de TODAS e a tela ficar vazia. */
   const copiarConf = l => { try { if (window.Banco && l && !noBanco('criarConferencia')) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
-  const copiarReq = l => { try { if (window.Banco && l) window.Banco.espelharRequisicoes(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  const copiarReq = l => { try { if (window.Banco && l && !noBanco('requisicoes')) window.Banco.espelharRequisicoes(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
     const lidas = [];
     await Promise.all(Q.dias(conf.data, A.hoje()).map(async d => {
@@ -639,9 +639,16 @@
     if (rq.quem && rq.quem !== quem) { rq.saldos = {}; rq.colar = null; }
     Object.assign(rq, { buscando: true, quem, quando: Date.now() });
     try {
-      /* Etapa 10: a lista pode vir do banco; criar e digitar continuam no Google. */
+      /* Etapa 10: a lista vem do banco. Com o grupo `requisicoes` ligado, o
+         banco também grava, e aí a cópia do banco.js não serve mais: ela só
+         é refeita quando o Google responde, e por isso escondia a quantidade
+         recém-digitada e trazia de volta a requisição excluída
+         (SUPABASE/DESENHO-ETAPA10-FECHAMENTO.md). Ligado o grupo, quem
+         responde é o próprio `chamar`, e um erro do banco sobe para a tela em
+         vez de virar lista velha. */
+      const original = noBanco('requisicoes');
       let doBanco = null;
-      try { if (window.Banco) doBanco = await window.Banco.lerRequisicoes(); } catch (e) { doBanco = null; }
+      if (!original) { try { if (window.Banco) doBanco = await window.Banco.lerRequisicoes(); } catch (e) { doBanco = null; } }
       const lista = doBanco || (await A.chamar('requisicoes', { auth: A.auth() })).requisicoes;
       if (!doBanco) copiarReq(lista);
       receber(lista); rq.antigo = false; rq.erro = '';

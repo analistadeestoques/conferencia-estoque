@@ -47,7 +47,8 @@
       'enviarConferencias', 'atualizarSaldoConferencia'],
     dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
     agenda: ['salvarAgendamento', 'excluirAgendamento'],
-    tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao']
+    tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao'],
+    requisicoes: ['requisicoes', 'salvarRequisicao', 'salvarQuantidades', 'excluirRequisicao']
   };
   const grupoDa = acao => Object.keys(GRUPOS).find(g => GRUPOS[g].indexOf(acao) >= 0) || '';
   const ligados = () => { const c = SB().cfg(); return (c && Array.isArray(c.virada) && c.virada) || []; };
@@ -482,6 +483,85 @@
   }
 
   /* ====================================================================
+     AS REQUISIÇÕES
+     ==================================================================== */
+  /* Fechamento da Etapa 10, em 23/12/2026
+     (SUPABASE/DESENHO-ETAPA10-FECHAMENTO.md). A lista já vinha do banco
+     desde a versão 151; gravar continuava no Google, e isso fazia dois
+     defeitos na tela: a quantidade digitada voltava ao que era, e a
+     requisição excluída reaparecia. Os dois somem quando o banco é também
+     quem grava.
+
+     O objeto inteiro mora em `extra`, como nas outras tabelas. As colunas
+     `local` e `grupos` existem só para dar para procurar. */
+  const listaRequisicoes = async () =>
+    ((await rest('/requisicoes?select=numero,extra&order=numero.asc&limit=2000')) || [])
+      .map(l => l.extra).filter(Boolean);
+  const requisicoes = async () => ({ ok: true, requisicoes: await listaRequisicoes() });
+
+  const umaRequisicao = async numero => {
+    const l = await rest('/requisicoes?select=extra&numero=eq.' + Number(numero) + '&limit=1');
+    return (l && l[0] && l[0].extra) || null;
+  };
+  /* Grava o objeto e devolve a lista relida, para a tela ver também o que
+     foi criado em outro computador. */
+  const gravarRequisicao = async (numero, empresaId, obj) => {
+    await inserir('requisicoes', [{ numero: numero, empresa_id: empresaId,
+      local: obj.local || '', grupos: (obj.grupos || []).map(g => C().nomeArq(g)),
+      extra: obj, espelhada_em: agora() }], 'numero');
+  };
+
+  /* A tela manda a definição (empresa, setor, grupos e colunas). Ela manda
+     `valores` só ao criar: ao editar vem sem, e aí os valores que já estão
+     guardados TÊM de ficar. */
+  async function salvarRequisicao(d) {
+    const r = d.requisicao || {};
+    if (!r.empresa || !r.local) throw new Error('Escolha a empresa e o setor.');
+    if (!r.grupos || !r.grupos.length) throw new Error('Marque pelo menos um grupo.');
+    const empresaId = await empresaDoPedido({ empresa: r.empresa });
+    let numero = Number(r.id) || 0;
+    const antes = numero ? await umaRequisicao(numero) : null;
+    if (!numero) numero = Number(await numeroNovo('requisicao'));
+    const colunas = r.colunas || [];
+    /* Coluna excluída leva junto as quantidades dela — é o que a pergunta
+       na tela promete ("e as quantidades dela?"). */
+    const ids = colunas.map(c => c.id), valores = {};
+    const guardados = d.valores || (antes && antes.valores) || {};
+    for (const chave of Object.keys(guardados)) {
+      const antigo = guardados[chave] || {}, novo = {};
+      for (const c of ids) if (typeof antigo[c] === 'number') novo[c] = antigo[c];
+      if (Object.keys(novo).length) valores[chave] = novo;
+    }
+    const obj = { id: numero, empresa: r.empresa, local: r.local,
+      grupos: r.grupos, colunas: colunas, valores: valores };
+    await gravarRequisicao(numero, empresaId, obj);
+    return { ok: true, id: numero, requisicoes: await listaRequisicoes() };
+  }
+
+  /* A fila de digitação. A tela manda só os itens que mudaram, e é por isso
+     que aqui é ler-juntar-gravar: duas pessoas digitando itens diferentes da
+     mesma requisição não podem apagar o número uma da outra. Item com `null`
+     é campo esvaziado. */
+  async function salvarQuantidades(d) {
+    const numero = Number(d.id);
+    const obj = await umaRequisicao(numero);
+    if (!obj) throw new Error('A requisição #' + numero + ' não está no banco.');
+    const empresaId = await empresaDoPedido({ empresa: obj.empresa });
+    const valores = Object.assign({}, obj.valores);
+    for (const [chave, v] of Object.entries(d.itens || {})) {
+      if (v) valores[chave] = v; else delete valores[chave];
+    }
+    obj.valores = valores;
+    await gravarRequisicao(numero, empresaId, obj);
+    return { ok: true };
+  }
+
+  async function excluirRequisicao(d) {
+    await apagar('requisicoes', 'numero=eq.' + Number(d.id));
+    return { ok: true, requisicoes: await listaRequisicoes() };
+  }
+
+  /* ====================================================================
      AS REGRAS DE AGENDAMENTO
      ==================================================================== */
   async function salvarAgendamento(d) {
@@ -669,7 +749,8 @@
   const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
     salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista,
-    marcacoes, marcar, comparacoes, salvarComparacao };
+    marcacoes, marcar, comparacoes, salvarComparacao,
+    requisicoes, salvarRequisicao, salvarQuantidades, excluirRequisicao };
 
   /* `google` é a função que faria o pedido ao Google. Só a ponte das
      contagens a usa; as outras ações não falam mais com ele. */

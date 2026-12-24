@@ -564,7 +564,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 175;
+  const VERSAO = 176;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1879,7 +1879,7 @@
      tabelas têm regra de acesso. A chavinha é deste aparelho, não da rede. */
   /* Os grupos da virada (virada.js): cada um é uma chavinha deste
      aparelho, e tirar a marca devolve aquele grupo ao Google na hora. */
-  const GRUPOS_VIRADA = ['extras', 'conferencias', 'dia', 'agenda', 'tratamento'];
+  const GRUPOS_VIRADA = ['extras', 'conferencias', 'dia', 'agenda', 'tratamento', 'requisicoes'];
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
