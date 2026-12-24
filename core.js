@@ -910,6 +910,11 @@
     }) })) };
     if (e.locais) r.locais = e.locais.slice();
     if (e.vinculos) r.vinculos = JSON.parse(JSON.stringify(e.vinculos));
+    /* Inativos, excluídos e ajustes de nome vão junto: sem eles, o item tirado num computador voltava pela importação feita no outro. */
+    const so = d => Object.assign({ cod: d.cod || '', nome: d.nome, un: d.un || '', cat: d.cat || '', setor: d.setor || '' }, d.tudo ? { tudo: true } : {});
+    r.desligados = (e.desligados || []).map(so);
+    r.excluidos = (e.excluidos || []).map(so);
+    r.ajustes = (e.ajustes || []).map(a => ({ de: so(a.de), para: so(a.para) }));
     /* Motel: o kit por apartamento acompanha a lista; o Sismotel não. */
     const m = estado.motel && estado.motel[nomeArq(e.nome)];
     /* liberado: dia (aaaa-mm-dd) em que o computador liberou "Conferir apartamentos" nos celulares. */
@@ -917,6 +922,48 @@
     return r;
   }) });
   const contarItens = l => l.empresas.reduce((t, e) => t + e.setores.reduce((n, s) => n + s.itens.length, 0), 0);
+  /* A lista sem o saldo: diz se o cadastro mudou. */
+  const soCadastro = l => JSON.stringify(l, (k, v) => k === 'sys' || k === 'saldoEm' || k === 'saldo' ? undefined : v);
+  /* Dois computadores mudaram o cadastro: junta as duas mudanças. base = a última lista que este computador viu;
+     minha = a dele agora; deles = a do banco. Vale a do banco, com o que foi posto e tirado aqui. O saldo é o do banco. */
+  function juntarListas(base, minha, deles) {
+    const juntar = (b, m, d, chave) => {
+      const B = new Set((b || []).map(chave)), M = new Set((m || []).map(chave)), D = new Set((d || []).map(chave));
+      return (d || []).filter(x => M.has(chave(x)) || !B.has(chave(x))).concat((m || []).filter(x => !B.has(chave(x)) && !D.has(chave(x))));
+    };
+    const igual = x => x, porNome = x => norm(x.nome), texto = JSON.stringify;
+    const nomeIgual = (l, x) => (l || []).find(y => norm(y.nome) === norm(x.nome));
+    const mudou = (a, b) => texto(a) !== texto(b);
+    return { saldo: true, empresas: juntar(base.empresas, minha.empresas, deles.empresas, porNome).map(x => {
+      const b = nomeIgual(base.empresas, x), m = nomeIgual(minha.empresas, x), d = nomeIgual(deles.empresas, x);
+      if (!m || !d) return m || d;
+      const v = b || { nome: x.nome, setores: [] };
+      const r = Object.assign({}, d, { nome: b && b.nome !== m.nome ? m.nome : d.nome });
+      const plano = e => e.setores.flatMap(s => s.itens.map(i => ({ g: s.nome, i })));
+      const chave = z => [norm(z.g), z.i.cat || '', z.i.cod || '', z.i.nome, z.i.un || ''].join('|');
+      const codigo = z => chaveCod(z.i.cod) ? (z.i.cat || '') + '|' + chaveCod(z.i.cod) : '';
+      const meus = plano(m), noB = new Set(plano(v).map(chave)), noM = new Set(meus.map(chave));
+      const postos = new Set(meus.filter(z => !noB.has(chave(z))).map(codigo).filter(Boolean));
+      /* O mesmo item mudado nos dois lados: fica como está aqui, sem aparecer duas vezes. */
+      const itens = juntar(plano(v), meus, plano(d), chave).filter(z => noM.has(chave(z)) || !postos.has(codigo(z)));
+      const grupos = juntar(v.setores, m.setores, d.setores, porNome).map(s => (nomeIgual(m.setores, s) || s).nome);
+      for (const z of itens) if (!grupos.some(g => norm(g) === norm(z.g))) grupos.push(z.g);
+      r.setores = grupos.map(g => ({ nome: g, itens: itens.filter(z => norm(z.g) === norm(g)).map(z => z.i) }));
+      if (m.locais || d.locais) r.locais = juntar(v.locais, m.locais, d.locais, igual);
+      if (m.vinculos || d.vinculos) {
+        const V = v.vinculos || {}, N = m.vinculos || {}, E = d.vinculos || {};
+        r.vinculos = {};
+        for (const l of juntar(Object.keys(V), Object.keys(N), Object.keys(E), igual)) r.vinculos[l] = juntar(V[l], N[l], E[l], igual);
+      }
+      if (m.motel && (!d.motel || mudou(v.motel, m.motel))) r.motel = m.motel;
+      const ativo = z => itens.some(y => mesmoItem(Object.assign({ setor: y.g }, y.i), z));
+      for (const k of ['desligados', 'excluidos']) r[k] = juntar(v[k], m[k], d[k], texto).filter(z => z.tudo || !ativo(z));
+      r.ajustes = juntar(v.ajustes, m.ajustes, d.ajustes, texto);
+      const meusDe = new Set((m.ajustes || []).filter(a => !(v.ajustes || []).some(y => !mudou(y, a))).map(a => texto(a.de)));
+      r.ajustes = r.ajustes.filter(a => !meusDe.has(texto(a.de)) || (m.ajustes || []).some(y => !mudou(y, a)));
+      return r;
+    }) };
+  }
   /* Devolve um novo estado com os itens da lista. O que já foi contado neste aparelho não se perde. */
   function aplicarLista(estado, lista) {
     const nomeado = x => x && typeof x.nome === 'string';
@@ -958,7 +1005,7 @@
       }
       if (!setores.length) setores.push(novoSetor('Geral'));
       const nova = { id: velha ? velha.id : novoId(), nome: le.nome, setores };
-      for (const k of ['desligados', 'ajustes', 'excluidos']) if (velha && velha[k]) nova[k] = velha[k];
+      for (const k of ['desligados', 'ajustes', 'excluidos']) if (Array.isArray(le[k])) nova[k] = JSON.parse(JSON.stringify(le[k])); else if (velha && velha[k]) nova[k] = velha[k];
       for (const k of ['locais', 'vinculos']) if (le[k]) nova[k] = JSON.parse(JSON.stringify(le[k]));
       return nova;
     });
@@ -1092,6 +1139,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

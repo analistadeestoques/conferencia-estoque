@@ -260,11 +260,11 @@
       const mandar = () => A.mandarSaldos().then(r => !!r, e => { erroSaldo = recusa(e); return false; });
       let saldoFoi = await mandar();
       await A.sincronizar();
-      if (A.podeEnviar() && A.infoLista().origem !== false) saldoFoi = (await A.enviarLista(A.infoLista().origem === true)).assumida || saldoFoi;
+      if (A.podeEditar() && A.pendente()) await A.enviarLista(true);
       if (!saldoFoi) saldoFoi = await mandar();
       if (novas.length) guardarLista((await A.chamar('enviarConferencias', { auth: A.auth(), ids: novas.map(c => c.id) })).conferencias);
       avisoInicio = (novas.length ? novas.length + (novas.length === 1 ? ' conferência enviada.' : ' conferências enviadas.') : '') +
-        (erroSaldo ? ' O saldo NÃO foi: ' + erroSaldo : saldoFoi ? ' Saldo enviado.' : ' O saldo deste computador não mudou os aparelhos.');
+        (erroSaldo ? ' O saldo NÃO foi: ' + erroSaldo : saldoFoi ? ' Saldo enviado.' : '');
     } catch (e) { avisoInicio = 'Não foi possível enviar. ' + recusa(e); }
     P.pintar();
   }

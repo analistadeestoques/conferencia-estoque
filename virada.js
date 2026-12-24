@@ -378,17 +378,16 @@
   /* A lista de itens que os celulares recebem. Já existe no banco desde a
      Etapa 6 (tabela `listas`, cópia pronta); aqui ela deixa de ser cópia e
      passa a ser o original. */
+  let espelhando = Promise.resolve();
   async function salvarLista(d) {
     if (!d.lista) throw new Error('Lista vazia.');
-    try { await congelar(); } catch (e) { /* segue */ }
-    const versao = String(Date.now());
-    const r = await BA().espelharListaPronta(d.lista, versao);
-    /* Quem mandou a lista passa a ser o dono dela: e por isso que o
-       computador do administrador nao fica lendo a propria lista. */
-    try { await mudar('listas', 'versao=eq.' + versao, { origem: d.aparelho || '' }); } catch (e) { /* sem dono, todos leem */ }
-    if (!r || r.erros && r.erros.length) throw new Error('A lista não foi gravada. ' + ((r && r.erros || []).join(' ')));
-    try { await BA().espelharLista(); } catch (e) { /* as tabelas de itens entram na próxima */ }
-    return { ok: true, versao: versao, assumida: true };
+    /* salvar_lista (SQL 40): grava tudo de uma vez, e só se este aparelho já viu a versão que está lá. */
+    const r = await rest('/rpc/salvar_lista', { method: 'POST', body: JSON.stringify({ lista: d.lista, vista: String(d.vista || ''), aparelho: d.aparelho || '' }) });
+    if (r && r.conflito) return { ok: true, conflito: true };
+    if (!r || !r.versao) throw new Error('A lista não foi gravada.');
+    /* As tabelas de itens (painéis e contagens) vêm atrás, uma cópia por vez, sem segurar a tela. */
+    espelhando = espelhando.then(() => BA().espelharLista()).catch(() => { /* entram na próxima */ });
+    return { ok: true, versao: r.versao, assumida: true, fora: r.fora || [] };
   }
 
   /* O pedido que todo aparelho faz a cada 20 segundos: a lista de itens,
@@ -399,7 +398,8 @@
     /* Sem passe o banco.js devolve nada, e o desvio abaixo traria a lista parada do Google. */
     if (!SB().passe()) throw Object.assign(new Error('Sem acesso ao banco. Saia e entre de novo no app.'), { semPasse: true });
     const r = await BA().lerLista(String(d.versao || ''));
-    if (!r) { if (google) return google(); throw new Error('O banco nao respondeu a lista.'); }
+    /* A lista do Google parou em 22/12/2026: só serve a quem não lê do banco. Falhou aqui, tenta de novo na próxima volta. */
+    if (!r) { if (google && !SB().cfg().lerLista) return google(); throw new Error('O banco nao respondeu a lista.'); }
     const saida = { ok: true, versao: r.versao, origem: r.origem || '', quando: r.quando || '' };
     if (r.saldoEm) saida.saldoEm = r.saldoEm;
     if (!r.mesma && r.lista) saida.lista = r.lista;

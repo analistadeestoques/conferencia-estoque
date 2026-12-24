@@ -493,11 +493,9 @@
     for (const l of linhas) {
       const e = l.conteudo;
       if (!e || typeof e.nome !== 'string' || !Array.isArray(e.setores)) return null;
-      const velha = (estado.empresas || []).find(x => C.norm(x.nome) === C.norm(e.nome));
-      /* TRAVA: menos itens do que este aparelho já tem para a empresa é sinal
-         de cópia incompleta, e item sumido da tela de quem conta é o pior
-         erro possível. Na dúvida, Google. */
-      if (velha && contaItens(e) < contaItens(velha)) return null;
+      /* TRAVA contra cópia incompleta: a conta de itens gravada junto tem de bater. Antes comparava com os itens deste
+         aparelho, e um item tirado no computador fazia o celular recusar a lista certa. */
+      if (!contaItens(e) || (l.itens && contaItens(e) !== Number(l.itens))) return null;
       empresas.push(e);
     }
     /* Empresa que este aparelho tem e o banco não trouxe (a regra de acesso

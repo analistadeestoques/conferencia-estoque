@@ -243,20 +243,17 @@
     const doLocal = todos.filter(x => C.localItem(x.it) === l);
     const grupos = C.gruposNoLocal(e, l);
     if (grupo && !grupos.some(g => g.nome === grupo)) grupo = '';
-    const titulo = () => el('h1', 'cadTitulo', 'Cadastros');
+    const titulo = () => {
+      const h = el('h1', 'cadTitulo', 'Cadastros');
+      if (!A.podeEditar()) return h;
+      const l = el('div', 'cadTopo'), s = el('span'); s.id = 'cadSit'; s.setAttribute('role', 'status'); A.pintarSituacao(s);
+      l.append(h, s); return l;
+    };
     const itensDe = (n, s) => n + (n === 1 ? ' item' : ' itens') + (s ? ' · ' + s : '');
 
     /* Barra dos passos + Novo cadastro */
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
     const comAptos = ehMotel(e) && A.podeVerResultado() && !A.soRecebe();
-    /* Computador que só recebe a lista: cadastro feito aqui se perderia na próxima lista recebida. */
-    /* Dois casos diferentes: a lista é de outro computador (aqui só se consulta) ou ninguém está
-       marcado como dono dela (dá para editar, mas é preciso enviar para os outros receberem). */
-    const avisoRecebe = A.souAdmin() && A.soRecebe()
-      ? [el('p', 'avisoCad', 'Neste computador os cadastros são só para consulta. Empresas, setores, grupos e itens se alteram no computador que envia a lista. Para usar este no lugar dele: Configurações › Enviar lista de itens.')]
-      : A.souAdmin() && A.semDonoDaLista()
-        ? [el('p', 'avisoCad', 'Nenhum computador está marcado como o que envia a lista de itens. Você pode editar aqui, mas o que mudar só chega aos celulares e aos outros computadores depois de Configurações › Enviar lista de itens.')]
-        : [];
     if (passoCad === 4 && !comAptos) passoCad = 3;
     /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
     const comReq = A.identificado() && A.pode('conferir');
@@ -350,7 +347,7 @@
           lista.append(r);
         });
       }
-      raiz.replaceChildren(titulo(), barra, ...avisoRecebe, ...(passoCad ? [topo] : []), lista);
+      raiz.replaceChildren(titulo(), barra, ...(passoCad ? [topo] : []), lista);
       return;
     }
 
@@ -395,7 +392,7 @@
       caixa.replaceChildren(...nos);
     }
     tabela();
-    raiz.replaceChildren(titulo(), barra, ...avisoRecebe, topo, caixa);
+    raiz.replaceChildren(titulo(), barra, topo, caixa);
   }
 
   /* ---------- Configurações ---------- */
@@ -419,9 +416,7 @@
     if (id === 'mLista') {
       const i = A2.infoLista(), q = i.quando ? new Date(i.quando) : null;
       const quando = q && !isNaN(q) ? ' · ' + (faz(i.quando) === 'hoje' ? 'hoje às ' + q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : faz(i.quando)) : '';
-      if (i.origem === true) return ['Este computador é o dono da lista' + quando, ''];
-      if (A2.semDonoDaLista()) return ['Nenhum computador está marcado como dono da lista', 'at'];
-      return ['A lista vem de outro computador' + quando, 'at'];
+      return A2.pendente() ? ['Há mudança neste computador esperando para ser salva', 'at'] : ['Vai sozinha quando você muda um cadastro' + quando, ''];
     }
     if (id === 'mServ') return A.servidor() ? ['Conectado', ''] : ['Não conectado — as contagens não saem daqui', 'at'];
     if (id === 'mSupa') {

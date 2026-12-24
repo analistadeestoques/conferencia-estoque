@@ -170,10 +170,11 @@
   let tempoDesfazer = 0;
   function oferecerDesfazer(texto, voltar) {
     clearTimeout(tempoDesfazer);
+    $('desfBt').hidden = !voltar;
     $('desfTxt').textContent = texto;
     $('desfazer').hidden = false;
     $('desfBt').onclick = () => { $('desfazer').hidden = true; voltar(); };
-    tempoDesfazer = setTimeout(() => { $('desfazer').hidden = true; }, 8000);
+    tempoDesfazer = setTimeout(() => { $('desfazer').hidden = true; }, voltar ? 8000 : 3500);
   }
 
   function gravarMotivos(id, l) {
@@ -701,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 185;
+  const VERSAO = 186;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1223,12 +1224,10 @@
   /* O computador comanda: celular ou tablet que recebe a lista de outro aparelho só confere. */
   const soConfere = () => !!servidor() && infoLista().origem === false && matchMedia('(pointer: coarse)').matches;
 
-  /* A lista vem de outro computador: empresas, setores, grupos e itens mudados aqui se perderiam.
-     Quando NINGUÉM está marcado como dono da lista (semDono), não há lista de outra máquina para
-     apagar nada, e travar o administrador só atrapalha: ele edita e depois envia. Achado em
-     23/12/2026, com a lista já morando no banco e a coluna do dono vazia. */
-  const semDonoDaLista = () => !!infoLista().semDono;
-  const soRecebe = () => !!servidor() && infoLista().origem === false && !(semDonoDaLista() && podeEnviar());
+  /* Desde a 1.8.6 qualquer computador do administrador edita os cadastros e salva para todos (ver enviarLista).
+     Celular e outras pessoas só recebem. */
+  const podeEditar = () => podeEnviar() && (!toque() || infoLista().origem === true);
+  const soRecebe = () => !!servidor() && infoLista().origem === false && !podeEditar();
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
@@ -1242,7 +1241,7 @@
     $('mComp').hidden = !identificado() || !servidor() || !pode('conferir');
     $('mTrat').hidden = !identificado() || !servidor() || !pode('consulta') || matchMedia('(pointer: coarse)').matches;
     $('mUsuarios').hidden = !souAdmin();
-    /* Itens se editam só no computador que envia a lista; nos outros, a mudança se perderia. */
+    /* Itens se editam só no computador do administrador; nos outros aparelhos, a mudança se perderia. */
     $('mItensEd').hidden = soRecebe();
     $('gRel').hidden = $('mComp').hidden && $('mTrat').hidden;
     $('mAdmTxt').textContent = !estado.admin ? 'Este aparelho ainda não tem administrador.' : souAdmin() ? 'Você é o administrador deste aparelho.' : '';
@@ -1521,7 +1520,10 @@
     $('impX').value = t;
   };
   /* Aviso de para onde vai o saldo gravado aqui. */
-  const avisoSaldo = () => !servidor() || (podeEnviar() && infoLista().origem) ? ''
+  /* A empresa é a raiz de tudo no banco (contagens, painéis): trocar o nome ou excluir só aqui deixaria os aparelhos com listas diferentes. */
+  const SO_DEV = 'Esta empresa tem contagens e painéis no banco. Para renomear ou excluir, peça ao DEV.';
+  const empresaNoBanco = e => !!window.Virada && window.Virada.cuidaDe('lista') && !(infoLista().foraDoBanco || []).includes(e.nome);
+  const avisoSaldo = () => !servidor() ? ''
     : enviaSaldo() ? '\n\nEste saldo vai para os outros aparelhos.'
     : '\n\nAtenção: este saldo ficou só neste aparelho, até chegar uma lista nova do computador do administrador.';
   const bloco = (titulo, l) => l.length ? '\n\n' + titulo + ' (' + l.length + '):\n' + l.slice(0, 30).join('\n') + (l.length > 30 ? '\n…' : '') : '';
@@ -1748,10 +1750,10 @@
     return id;
   }
   const podeEnviar = () => !!servidor() && !bloqueado && !!estado.admin && estado.usuario === estado.admin && identificado();
-  /* Fora o administrador no computador de origem (que manda a lista inteira), todos mandam só o saldo; sem internet, fica na fila. */
+  /* O saldo vai sempre à parte da lista, pela fila; sem internet, espera nela. */
   const KSALDO = KEY + '-saldo-fila';
   const lerSaldoFila = () => { try { return JSON.parse(localStorage.getItem(KSALDO)) || {}; } catch (e) { return {}; } };
-  function enviaSaldo() { return !!servidor() && !!estado.admin && identificado() && !(podeEnviar() && infoLista().origem !== false); }
+  function enviaSaldo() { return !!servidor() && !!estado.admin && identificado(); }
   /* Roda a importação numa cópia sem saldo nenhum, para saber o que ela traz. */
   function saldoVindo(importar) {
     const b = JSON.parse(JSON.stringify(estado));
@@ -1774,8 +1776,10 @@
     return () => { if (novas.length) enviarSaldoAgora(); };
   }
   async function mandarSaldos() {
+    if (!Object.keys(lerSaldoFila()).length || !enviaSaldo()) return null;
+    /* Item novo primeiro, senão o banco não o conhece e o saldo dele fica de fora. */
+    if (podeEditar() && faltaSalvar()) await enviarLista(true);
     const fila = lerSaldoFila(), itens = Object.values(fila);
-    if (!itens.length || !enviaSaldo()) return null;
     const r = await chamar('salvarSaldo', { auth: auth_(), aparelho: idAparelho(), itens });
     /* Só sai da fila o que não mudou de novo enquanto enviava. */
     const agora = lerSaldoFila();
@@ -1796,40 +1800,39 @@
   async function liberarApartamentos(nomeArq, liberar) {
     const m = estado.motel && estado.motel[nomeArq];
     if (!m) throw new Error('Esta empresa não tem apartamentos cadastrados (Cadastros › Apartamentos).');
-    if (!podeEnviar() || soRecebe()) throw new Error('Só o computador que envia a lista de itens pode liberar os apartamentos.');
+    if (!podeEnviar() || soRecebe()) throw new Error('Só o computador do administrador pode liberar os apartamentos.');
     const antes = m.liberado || '';
     m.liberado = liberar ? hoje() : '';
     salvar();
     try { await enviarLista(infoLista().origem === true); }
     catch (e) { m.liberado = antes; salvar(); throw e; }
   }
-  /* Computador dono da lista: é ele quem a escreve, então nunca a recebia de volta — nem o saldo do e-mail do OMIE,
-     nem o que outra pessoa informou —, e o dele, mais velho, ia por cima (24/12/2026). Versão diferente da última que
-     este computador viu = alguém gravou saldo: traz os grupos do carimbo do OMIE e os itens marcados com `saldoEm`
-     (informar_saldo, no banco), menos os grupos informados aqui depois. Devolve false quando não dá para trazer agora;
-     aí nada pode ser enviado. */
   let saldoEmDia = false;
   /* Dia e hora do saldo que este aparelho tem para o grupo, para comparar com o que chega. */
   const lerSaldoInfo = () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } };
   const marcaDaqui = (k, m, info) => m[k] ? m[k] + (info[k] && info[k].dia === m[k] ? info[k].hora || '' : '') : '';
   const daMarca = i => i.saldoEm && /^\d{4}-\d{2}-\d{2}$/.test(i.saldoEm.dia) ? i.saldoEm.dia + String(i.saldoEm.hora || '') : '';
-  function receberSaldo(r) {
-    if (!r.versao || r.versao === infoLista().versao || !r.lista) return true;
-    if (digitando()) return false;
-    const x = r.saldoEm, m = saldoEm(), info = lerSaldoInfo(), entradas = [];
-    for (const de of r.lista.empresas) {
-      const daqui = estado.empresas.find(e => C.norm(e.nome) === C.norm(de.nome));
-      if (!daqui) continue;
-      const doOmie = new Set(x && Array.isArray(x.grupos) && C.norm(x.empresa) === C.norm(de.nome)
-        ? x.grupos.map(([local, grupo]) => chaveGrupo(daqui.id, local, C.nomeArq(grupo))).filter(k => marcaDaqui(k, m, info) <= x.dia + String(x.hora || '')) : []);
-      for (const s of de.setores) for (const i of s.itens) {
-        const k = chaveGrupo(daqui.id, C.localItem(i), C.nomeArq(s.nome)), quando = daMarca(i);
-        if (quando ? marcaDaqui(k, m, info) <= quando : doOmie.has(k) && Number.isFinite(i.sys)) entradas.push({ e: daqui.nome, s: s.nome, cat: i.cat || '', cod: i.cod || '', nome: i.nome, sys: i.sys });
-      }
+  /* `base` = a lista como este computador a viu pela última vez, no banco. O que está diferente dela foi mudado aqui
+     e ainda não foi salvo para todos. */
+  const lerBase = () => { try { return JSON.parse(infoLista().base) || null; } catch (e) { return null; } };
+  const guardarBase = l => gravarInfo({ base: C.soCadastro(l) });
+  const faltaSalvar = () => { const b = infoLista().base; return !!b && b !== C.soCadastro(C.listaItens(estado)); };
+  /* Lista nova do banco. Mudança feita aqui e ainda não salva é juntada à nova, nunca apagada por ela. */
+  function receberLista(r) {
+    if (!r.lista) return false;
+    const base = podeEditar() ? lerBase() : null, minha = C.listaItens(estado);
+    const puro = C.aplicarLista(estado, r.lista), nova = base && C.soCadastro(base) !== C.soCadastro(minha) ? C.juntarListas(base, minha, r.lista) : null;
+    estado = nova ? C.aplicarLista(estado, nova) : puro;
+    R.porque('Saiu com a lista de itens nova'); R.conferir(estado); carimbarItens(r.lista);
+    gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 });
+    if (podeEditar()) {
+      const vista = C.listaItens(puro);
+      /* Lista gravada antes da 1.8.6, sem os inativos: os que estão aqui contam como mudança e sobem. */
+      vista.empresas.forEach(e => { const de = r.lista.empresas.find(x => C.norm(x.nome) === C.norm(e.nome)); for (const k of ['desligados', 'excluidos', 'ajustes']) if (de && !Array.isArray(de[k])) e[k] = []; });
+      guardarBase(vista);
     }
-    if (C.aplicarSaldo(estado, entradas)) { salvar(); tudo(); }
-    carimbarItens(r.lista);
-    gravarInfo({ versao: r.versao });
+    /* Desfazer agora voltaria também o que o outro computador mudou. */
+    $('desfazer').hidden = true;
     return true;
   }
   /* Saldo informado em outro computador: a tela passa a dizer quando foi e por quem. */
@@ -1846,18 +1849,50 @@
     }
     if (mudou) try { localStorage.setItem(KSALDOEM, JSON.stringify(m)); localStorage.setItem(KSALDOEM + '-info', JSON.stringify(info)); } catch (e) { /* só afeta o que a tela diz */ }
   }
-  async function enviarLista(auto) {
-    /* Antes de escrever por cima, vê se o servidor não gravou saldo novo enquanto este computador estava fechado. */
-    if (window.Virada && window.Virada.cuidaDe('lista') && !receberSaldo(await chamar('lista', { versao: infoLista().versao || '' }))) throw new Error('Termine de digitar a quantidade e tente de novo.');
-    const lista = C.listaItens(estado), texto = JSON.stringify(lista);
-    const r = await chamar('salvarLista', { auth: auth_(), aparelho: idAparelho(), auto, lista, saldoVisto: infoLista().saldoVisto || 0 });
-    if (r.assumida) localStorage.removeItem(KSALDO);
-    gravarInfo(r.assumida ? { origem: true, semDono: false, versao: r.versao, enviado: texto, quando: new Date().toISOString() } : { origem: false });
-    avisos();
-    return r;
+  /* Salva o cadastro para todos. O banco só aceita de quem já viu a versão atual: se outro computador salvou antes,
+     traz a dele, junta e tenta de novo. */
+  let salvandoCad = null;
+  function enviarLista(auto) {
+    if (!salvandoCad) salvandoCad = salvarParaTodos(auto).finally(() => { salvandoCad = null; situacaoCad(); });
+    situacaoCad();
+    return salvandoCad;
+  }
+  async function salvarParaTodos(auto) {
+    for (let vez = 0; vez < 4; vez++) {
+      const info = infoLista(), nova = await chamar('lista', { versao: info.base ? info.versao || '' : '' });
+      if (nova.lista && nova.versao && (nova.versao !== info.versao || !info.base)) {
+        if (digitando()) throw new Error('Termine de digitar a quantidade e tente de novo.');
+        receberLista(nova); salvar(); tudo();
+      }
+      const lista = C.listaItens(estado), tinha = faltaSalvar();
+      const r = await chamar('salvarLista', { auth: auth_(), aparelho: idAparelho(), auto, lista, vista: infoLista().versao || '', saldoVisto: infoLista().saldoVisto || 0 });
+      if (r.conflito) continue;
+      if (r.assumida) { gravarInfo({ origem: true, semDono: false, versao: r.versao, foraDoBanco: r.fora || [], quando: new Date().toISOString() }); guardarBase(lista); if (tinha) salvoParaTodos(r.fora || []); }
+      else gravarInfo({ origem: false });
+      avisos();
+      return r;
+    }
+    throw new Error('Outro computador está salvando ao mesmo tempo. O app tenta de novo sozinho.');
+  }
+  /* O aviso pequeno, no lugar da faixa: some sozinho. Com o Desfazer na tela, vai nele. */
+  function salvoParaTodos(fora) {
+    if (toque()) return;
+    if (fora.length) return alert('Salvo para todos, menos a empresa ' + fora.join(', ') + ': ela ainda não existe no banco e ficou só neste computador.');
+    const t = $('desfTxt'), aberto = !$('desfazer').hidden;
+    if (aberto) { if (!t.textContent.startsWith('✓')) t.textContent = '✓ ' + t.textContent.replace(/\.$/, '') + ' e salvo para todos.'; return; }
+    oferecerDesfazer('✓ Salvo para todos.', null);
+  }
+  const situacaoCad = () => { const s = document.getElementById('cadSit'); if (s) pintarSituacao(s); };
+  function pintarSituacao(s) {
+    const falta = faltaSalvar();
+    s.className = falta && !salvandoCad ? 'falta' : '';
+    s.textContent = salvandoCad && falta ? 'Salvando…' : falta ? '↑ Falta enviar' : '✓ Salvo para todos';
+    s.title = falta && !salvandoCad ? 'A mudança está guardada neste computador e vai sozinha quando a internet voltar.' : '';
   }
   /* Digitação ainda não somada: não mexe na tela agora. */
   const digitando = () => [...document.querySelectorAll('.it .valor')].some(i => i.value.trim());
+  /* Janela aberta ou campo do Cadastros em uso: a lista nova espera, para não apagar o que a pessoa está escrevendo. */
+  const editandoCadastro = () => podeEditar() && (!!document.querySelector('dialog[open]') || !!(document.activeElement && document.activeElement.matches('#pc input,#pc textarea') && document.activeElement.value));
   let sincLista = null, avisouAcesso = false;
   /* O passe do banco caiu: diz na tela, porque nada chega nem sai até a pessoa entrar de novo. */
   function semAcesso(sim) {
@@ -1874,7 +1909,12 @@
       if (!cfg || bloqueado) return;
       /* formato 2 = lista com saldo; quem tem a antiga busca de novo. */
       await mandarSaldos().catch(() => { /* fica na fila */ });
-      const info = infoLista(), mesmo = info.url === cfg.url && info.formato === 2;
+      let info = infoLista();
+      /* Vindo da 1.8.5: o computador que mandava a lista já sabe qual foi a última; os outros buscam de novo. */
+      if (!info.base && podeEditar() && info.origem === true && info.enviado) try { guardarBase(JSON.parse(info.enviado)); } catch (e) { /* busca inteira */ }
+      if (info.enviado) gravarInfo({ enviado: undefined });
+      info = infoLista();
+      const mesmo = info.url === cfg.url && info.formato !== 1 && (!!info.base || !podeEditar());
       const r = await chamar('lista', { versao: mesmo ? info.versao : '', saldoVisto: mesmo ? info.saldoVisto || 0 : 0 });
       gravarInfo({ url: cfg.url });
       if (r.conferencias) {
@@ -1887,31 +1927,13 @@
         if (mudouConf) setTimeout(() => { if (!digitando()) avisos(); mostrarRecebidas(); });
       }
       if (!r.versao) return;
-      if (r.origem === idAparelho()) {
-        gravarInfo({ quando: r.quando || '', origem: true, semDono: false, recontagens: r.recontagens || infoLista().recontagens || {} });
-        avisos();
-        /* Saldo que outra pessoa enviou entra aqui também, antes de o computador reenviar a lista. */
-        if (r.saldo && r.saldo.itens.length && !digitando()) {
-          const mudou = C.aplicarSaldo(estado, r.saldo.itens);
-          gravarInfo({ saldoVisto: r.saldo.seq });
-          if (mudou) { salvar(); tudo(); salvar(); }
-        }
-        if (!receberSaldo(r)) return;
-        saldoEmDia = true;
-        if (!digitando() && carimbarImportado(r.saldoEm)) tudo();
-        if (podeEnviar() && infoLista().enviado !== JSON.stringify(C.listaItens(estado))) {
-          const env = await enviarLista(true);
-          await copiarLista((env && env.versao) || '');
-        } else await copiarLista(r.versao || '');
-        return;
-      }
-      /* Servidor sem dono nenhum ('' ou ausente) é diferente de "o dono é outro aparelho". */
-      gravarInfo({ origem: false, semDono: !r.origem });
+      const daqui = r.origem === idAparelho();
+      gravarInfo({ origem: daqui, semDono: false });
       /* Número digitado e ainda não gravado: tenta depois. O horário do saldo só muda quando ele é aplicado. */
-      if (digitando()) return;
+      if (digitando() || editandoCadastro()) return;
       gravarInfo({ quando: r.quando || '' });
       let mudou = false;
-      if (r.lista) { estado = C.aplicarLista(estado, r.lista); R.porque('Saiu com a lista de itens nova'); R.conferir(estado); carimbarItens(r.lista); gravarInfo({ versao: r.versao, formato: r.lista.saldo ? 2 : 1, saldoVisto: r.saldo ? r.saldo.seq : 0 }); mudou = true; }
+      if (receberLista(r)) mudou = true;
       if (carimbarImportado(r.saldoEm)) mudou = true;
       /* Recontagem nova: apaga a contagem anterior dos itens pedidos, uma vez só. */
       /* Sem o campo na resposta, a leitura dos pedidos falhou: não é "nenhum pedido". Tratar como vazio
@@ -1919,12 +1941,14 @@
       const antes = infoLista().recontagens || {}, agoraPedidos = r.recontagens || antes;
       for (const nome in agoraPedidos) {
         const novos = K.novosPedidos(antes[nome], agoraPedidos[nome]);
-        if (novos.length && K.limparParaRecontar(estado, nome, novos)) { mudou = true; R.porque('Limpo por pedido de recontagem'); }
+        /* No computador que salvou a lista por último a contagem fica, como sempre foi. */
+        if (!daqui && novos.length && K.limparParaRecontar(estado, nome, novos)) { mudou = true; R.porque('Limpo por pedido de recontagem'); }
       }
       gravarInfo({ recontagens: agoraPedidos });
       saldoEmDia = true;
       if (mudou) { salvar(); tudo(); salvar(); } else avisos();
       setTimeout(mostrarRecebidas);
+      if (podeEditar() && faltaSalvar()) await enviarLista(true); else situacaoCad();
     })().then(() => { semAcesso(false); mandarOrdem(); }).catch(e => { semAcesso(!!(e && e.semPasse)); /* sem internet ou script antigo: tenta de novo depois */ })
       .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco)
       .finally(() => { sincLista = null; });
@@ -1950,23 +1974,6 @@
     if (!saldoEmDia || Date.now() - cadastroEm < 3600000) return;
     cadastroEm = Date.now();
     try { await window.Banco.espelharLista(); } catch (e) { cadastroEm = 0; }
-  }
-  /* Etapa 6: a CÓPIA da lista pronta, para o celular ler rápido. Sai na hora
-     quando a lista muda de versão (senão o item novo demoraria até uma hora
-     para aparecer no celular); quando nada mudou, no máximo de hora em hora.
-     Só o computador do administrador, só em segundo plano, e qualquer falha
-     deixa tudo como estava — o Google continua sendo a verdade. */
-  let listaEm = 0, listaNoBanco = '';
-  async function copiarLista(versao) {
-    if (toque() || !souAdmin() || !window.Banco || !SB.gravaContagens() || !SB.passe()) return;
-    if (!versao) return;
-    if (versao === listaNoBanco && Date.now() - listaEm < 3600000) return;
-    const versaoAntes = listaNoBanco, quandoAntes = listaEm;
-    listaNoBanco = versao; listaEm = Date.now();
-    try {
-      const r = await window.Banco.espelharListaPronta(C.listaItens(estado), versao);
-      if (!r || !r.empresas) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
-    } catch (e) { listaNoBanco = versaoAntes; listaEm = quandoAntes; }
   }
   /* Etapa 7: as conferências no banco. Quem copia é só o computador do
      administrador. A lista INTEIRA (com o histórico) vem de um pedido ao
@@ -1999,7 +2006,7 @@
     if (!window.Banco || !identificado() || !SB.passe()) return;
     const c = SB.cfg();
     if (!c || !c.lerLista) return;
-    if (infoLista().origem === true || digitando()) return;
+    if (podeEditar() || digitando()) return;
     let r = null;
     try { r = await window.Banco.lerLista(infoLista().versao || ''); } catch (e) { return; }
     if (!r || r.mesma || !r.lista) return;
@@ -2007,7 +2014,7 @@
     try { novo = C.aplicarLista(estado, r.lista); } catch (e) { return; }
     /* Entre o pedido e a resposta alguém pode ter começado a digitar, ou este
        aparelho pode ter virado a origem da lista. */
-    if (!novo || digitando() || infoLista().origem === true) return;
+    if (!novo || digitando() || podeEditar()) return;
     estado = novo; R.porque('Saiu com a lista de itens nova');
     gravarInfo({ versao: r.versao, formato: 2 });
     salvar(); tudo(); salvar();
@@ -2015,16 +2022,16 @@
   agendarLista = () => {
     clearTimeout(esperaLista);
     esperaLista = setTimeout(() => {
-      const info = infoLista();
-      if (info.origem && podeEnviar() && info.enviado !== JSON.stringify(C.listaItens(estado))) enviarLista(true).catch(() => {});
-    }, 3000);
+      if (podeEditar() && faltaSalvar()) enviarLista(true).catch(() => { /* vai na próxima volta, a cada 20 segundos */ });
+    }, 1200);
+    situacaoCad();
   };
   $('mLista').onclick = async () => {
     if (!souAdmin() || !servidor()) return;
     $('dMenu').close();
     const n = C.contarItens(C.listaItens(estado));
     if (!n) return alert('Este aparelho não tem itens para enviar.');
-    if (!confirm('Enviar a lista deste aparelho (' + n + ' itens, com o saldo do sistema)? Ela passa a valer para todos os aparelhos.')) return;
+    if (!confirm('Enviar a lista deste aparelho (' + n + ' itens, com o saldo do sistema)? O que foi mudado aqui passa a valer para todos os aparelhos.')) return;
     try {
       await enviarLista(false);
       alert('Lista enviada. Os outros aparelhos recebem ao abrir o app com internet. As próximas mudanças feitas aqui vão sozinhas.');
@@ -2241,7 +2248,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, semDonoDaLista,
+    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, podeEditar, pendente: faltaSalvar, pintarSituacao,
     saldoInfo: () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } },
     empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo,
     apelido, renomearAparelho, backupEm, temAdmin: () => !!estado.admin, quantosUsuarios: () => (estado.usuarios || []).length };
@@ -2304,8 +2311,9 @@
       titulo: () => 'Empresas', novo: '+ Nova empresa',
       criar: () => { const n = pedir('Nome da nova empresa'); if (!n) return false; const e = C.novaEmpresa(n, ['Geral']); C.vincular(e, C.ALMOX, 'Geral', true); estado.empresas.push(e); estado.sel = { emp: e.id, set: e.setores[0].id }; return true; },
       linhas: () => minhas().map(e => [e.nome, [
-        ['Renomear', () => renomear(e, 'Novo nome da empresa')],
+        ['Renomear', () => empresaNoBanco(e) ? (alert(SO_DEV), false) : renomear(e, 'Novo nome da empresa')],
         ['Excluir', () => {
+          if (empresaNoBanco(e)) { alert(SO_DEV); return false; }
           if (estado.empresas.length < 2) { alert('É preciso manter pelo menos uma empresa.'); return false; }
           if (!confirm('Excluir a empresa “' + e.nome + '” com todos os grupos, setores e ' + itensDe(e.setores.reduce((n, s) => n + s.itens.length, 0)) + '?\n\nVale para todos os aparelhos. Um backup é baixado antes.')) return false;
           baixar('backup_antes_de_excluir_' + hoje() + '.json', C.backup(estado), 'application/json');
@@ -2557,11 +2565,11 @@
     if (!f) return;
     let novo;
     try { novo = C.lerBackup(await f.text()); } catch (e) { return alert('Arquivo de backup inválido.'); }
-    const itensDoBackup = C.contarItens(C.listaItens(novo)), principal = podeEnviar() && infoLista().origem;
-    if (!confirm('Substituir TODOS os dados deste aparelho pelo backup (' + itensDe(itensDoBackup) + ')?' + (principal ? '\n\nATENÇÃO: este é o computador que envia a lista. Os itens e os SALDOS do backup passam a valer para TODOS os aparelhos em segundos.' : '') + '\n\nUm backup do que está aqui agora é baixado antes.')) return;
+    const itensDoBackup = C.contarItens(C.listaItens(novo)), principal = podeEditar();
+    if (!confirm('Substituir TODOS os dados deste aparelho pelo backup (' + itensDe(itensDoBackup) + ')?' + (principal ? '\n\nATENÇÃO: os ITENS do backup passam a valer para TODOS os aparelhos em segundos. O saldo continua sendo o do banco.' : '') + '\n\nUm backup do que está aqui agora é baixado antes.')) return;
     if (!bloqueado) baixar('backup_antes_de_restaurar_' + hoje() + '.json', C.backup(estado), 'application/json');
     if (estado.admin || !novo.usuarios) for (const k of ['usuarios', 'pins', 'sais', 'admin', 'recuperacao', 'logins', 'definida', 'permissoes', 'visiveis', 'usuario', 'chaves']) novo[k] = estado[k];
-    estado = novo; R.porque('Backup restaurado'); bloqueado = false; aviso(''); converter(); mudou();
+    estado = novo; R.porque('Backup restaurado'); bloqueado = false; aviso(''); converter(); if (principal && lerBase()) gravarInfo({ versao: '' }); mudou();
   };
 
   /* Outra janela gravou: passa a usar os dados dela, senão esta apagaria o trabalho ao salvar. */
@@ -2770,7 +2778,7 @@
     renomearEmpresa: async (id, n) => {
       const e = empPor(id); n = limpo(n);
       if (estado.empresas.some(x => x !== e && C.norm(x.nome) === C.norm(n))) return { erro: 'Já existe a empresa “' + n + '”.' };
-      if (C.nomeArq(n) !== C.nomeArq(e.nome)) { const uso = await usoDoNome(e); if (uso) return { erro: uso }; }
+      if (C.nomeArq(n) !== C.nomeArq(e.nome)) { if (empresaNoBanco(e)) return { erro: SO_DEV }; const uso = await usoDoNome(e); if (uso) return { erro: uso }; }
       return comDesfazer('Empresa renomeada.', () => { e.nome = n; });
     },
     renomearSetorPara: (empId, local, n) => comDesfazer('Setor renomeado.', () => { C.renomearLocal(empPor(empId), local, n); estado.sel = { emp: empId, set: '', loc: limpo(n) }; }),
