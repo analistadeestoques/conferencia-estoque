@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 187;
+  const VERSAO = 188;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -746,7 +746,9 @@
   const semUsuarios = () => !(estado.usuarios || []).length;
   /* Servidor (script no Google). Endereço e chave ficam só neste aparelho, fora dos backups. */
   const KSERV = KEY + '-servidor';
-  const servidor = () => { try { return JSON.parse(localStorage.getItem(KSERV)); } catch (e) { return null; } };
+  /* Com as pessoas no banco (grupo `pessoas`), o aparelho está ligado mesmo sem Google: aí o endereço vem vazio. */
+  const pessoasNoBanco = () => !!(window.Virada && window.Virada.pessoasNoBanco());
+  const servidor = () => { let s = null; try { s = JSON.parse(localStorage.getItem(KSERV)); } catch (e) { /* sem conexão */ } return s || (pessoasNoBanco() ? { url: '', chave: '' } : null); };
   /* O abort() do fetch deveria bastar sozinho, mas já se viu na prática a tela passar do prazo
      e nunca desistir: por segurança, uma segunda contagem (prazo + 2s) também desiste, mesmo
      que o fetch/abort não tenha resolvido ainda (igual ao chamar() de tratamento.js). */
@@ -762,6 +764,12 @@
   }
   async function chamarGoogle(acao, dados, cfg) {
     const c = cfg || servidor(), limite = 30000;
+    if (!c || !c.url) throw new Error('Este aparelho não está conectado ao Google. Só as planilhas precisam dele: conecte em Configurações.');
+    if (!cfg && pessoasNoBanco()) {
+      const t = await SB.token();
+      if (!t) throw Object.assign(new Error('Sem acesso ao banco. Saia e entre de novo no app.'), { semPasse: true });
+      dados = Object.assign({}, dados, { auth: 'sb:' + t });
+    }
     if (['usuarios', 'iniciar', 'salvar', 'senha', 'excluir', 'codigo', 'recuperar'].includes(acao)) dados = Object.assign({ v: 2 }, dados);
     const corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
     const pedido = fetch(c.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: c.chave }, dados)), signal: corta.signal }).then(res => res.json());
@@ -803,16 +811,17 @@
   }
   async function sincronizar() {
     if (!servidor() || recPendente) return;
-    try { aplicarUsuarios(await chamar('usuarios')); } catch (e) { return; }
+    /* No banco, sem passe não há lista a pedir: quem traz a equipe é a própria entrada. */
+    if (!pessoasNoBanco() || SB.passe()) try { aplicarUsuarios(await chamar('usuarios')); } catch (e) { return; }
     if (!$('dUser').open) { if (!identificado()) pedirUsuario(); return; }
-    if (modoEntrada === 'inicio' && !semUsuarios()) mostrar('entrar');
+    if (modoEntrada === 'inicio' && (!semUsuarios() || pessoasNoBanco())) mostrar('entrar');
     $('uCancelar').hidden = !identificado();
   }
 
   const logins = () => C.loginsDe(estado.usuarios, estado.logins);
   const comLogin = l => { const m = logins(); return (estado.usuarios || []).find(n => m[n] === l); };
   function mostrar(m) {
-    if (m === 'entrar' && semUsuarios()) m = 'inicio';
+    if (m === 'entrar' && semUsuarios() && !pessoasNoBanco()) m = 'inicio';
     modoEntrada = m;
     if (m !== 'trocar') trocando = null;
     /* Só dá para criar usuário aqui enquanto o aparelho não tem administrador nem Google. */
@@ -948,6 +957,45 @@
     concluir(nome);
     return 'pronto';
   }
+  /* As pessoas moram no banco (24/12/2026): uma senha só, conferida lá. O aparelho guarda a senha embaralhada de quem
+     entrou para a mesma pessoa conseguir abrir o app sem internet, como sempre foi. */
+  async function entrarSoPeloBanco(login, senha, recusa, erro) {
+    erro('Entrando…');
+    try { await SB.entrar(login, senha); }
+    catch (e) {
+      const nome = comLogin(login);
+      if (e.semRede) {
+        if (nome && await confere((estado.pins || {})[nome], await resumoPin(nome, senha))) { guardarChave(nome, await resumoPin(nome, senha)); return concluir(nome); }
+        return erro('O banco não respondeu. Sem internet, só entra quem já entrou neste aparelho, com a mesma senha.');
+      }
+      if (/api key/i.test(e.message)) return erro('O banco recusou a chave deste aparelho. Peça um link novo ao administrador.');
+      if (e.status === 429) return erro('Muitas tentativas. Espere um pouco e tente de novo.');
+      /* O código de recuperação do administrador: quem confere é a função do banco, ao salvar a senha nova. */
+      if (/^\d{8}$/.test(senha) && (!nome || nome === estado.admin)) {
+        pedirNovaSenha(nome || login, ''); recPendente = { login, codigo: senha };
+        return erro('Se este é o código de recuperação, crie a nova senha. O código é conferido ao salvar.');
+      }
+      return recusa();
+    }
+    return concluirPeloBanco(login, senha, erro);
+  }
+  async function concluirPeloBanco(login, senha, erro) {
+    try { aplicarUsuarios(await chamar('usuarios')); }
+    catch (e) { SB.limparPasse(); return erro(e.message); }
+    const nome = comLogin(login);
+    if (!nome) { SB.sair(); return erro('Este cadastro está inativo ou não tem acesso ao app.'); }
+    if (!(estado.definida || {})[nome]) { pedirNovaSenha(nome, ''); return erro('Senha provisória aceita. Agora crie a sua.'); }
+    guardarSenha(nome, await resumoPin(nome, senha));
+    aviso(''); concluir(nome);
+  }
+  async function trocarNoBanco(nome, senha, erro) {
+    const rec = recPendente && recPendente.login ? recPendente : null, login = rec ? rec.login : logins()[nome];
+    try {
+      if (rec) { await chamar('recuperar', { login, codigo: rec.codigo, senha }); recPendente = ''; await SB.entrar(login, senha); }
+      else { await SB.trocarSenha(senha); await SB.marcarSenhaDefinida(login); }
+    } catch (e) { return erro(e.semRede ? 'Para criar a senha é preciso internet.' : 'A senha não foi criada: ' + e.message); }
+    return concluirPeloBanco(login, senha, erro);
+  }
   async function entrar() {
     const erro = t => { $('uErro').textContent = t; };
     const senha = $('uPin').value, repetida = $('uPin2').value;
@@ -957,6 +1005,7 @@
     const login = C.normLogin($('uLogin').value);
     if (!login || !senha) return erro('Digite o login e a senha.');
     const recusa = () => { $('uPin').value = ''; erro('Login ou senha incorretos.'); };
+    if (pessoasNoBanco()) return entrarSoPeloBanco(login, senha, recusa, erro);
     /* Usuário criado ou alterado em outro aparelho: busca a lista antes de recusar. */
     if (!comLogin(login) && servidor()) await sincronizar();
     let nome = comLogin(login);
@@ -981,6 +1030,7 @@
     const { nome, antigo, supa } = trocando;
     if (senha.length < 6) return erro(SENHA_CURTA);
     if (senha !== repetida) return erro('As duas senhas precisam ser iguais.');
+    if (pessoasNoBanco()) return trocarNoBanco(nome, senha, erro);
     const hash = await resumoPin(nome, senha);
     /* Criando a senha depois da provisória do Supabase: ela passa a ser a senha
        do cofre, e tem de ser a mesma que o app já usa, porque é essa que
@@ -1235,7 +1285,7 @@
   function ajustarMenu() {
     $('mSouAdm').hidden = !!estado.admin || !identificado();
     $('mServ').hidden = !!estado.admin && !souAdmin();
-    $('mServ').querySelector('b').textContent = servidor() ? '✔ Conectado ao Google' : 'Conectar ao Google';
+    $('mServ').querySelector('b').textContent = servidor() && servidor().url ? '✔ Conectado ao Google' : 'Conectar ao Google';
     $('mLink').hidden = !souAdmin();
     $('mLista').hidden = !souAdmin() || !servidor();
     $('mComp').hidden = !identificado() || !servidor() || !pode('conferir');
@@ -1264,7 +1314,7 @@
     const codigo = String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
     const rec = await resumoPin(estado.admin, codigo);
     if (servidor()) {
-      try { await chamar('codigo', { auth: auth_(), recuperacao: rec }); }
+      try { await chamar('codigo', pessoasNoBanco() ? { codigo } : { auth: auth_(), recuperacao: rec }); }
       catch (e) { return alert('O código não foi trocado. ' + e.message); }
     }
     estado.recuperacao = rec; salvar();
@@ -1359,7 +1409,7 @@
         x.onclick = async () => {
           if (!confirm('Excluir o usuário “' + n + '”? As contagens já feitas continuam com o nome dele.')) return;
           if (servidor()) {
-            try { await chamar('excluir', { auth: auth_(), nome: n }); }
+            try { await chamar('excluir', { auth: auth_(), nome: n, login: logins()[n] }); }
             catch (e) { $('aMsg').textContent = e.message; return; }
           }
           estado.usuarios = estado.usuarios.filter(u => u !== n);
@@ -1400,7 +1450,9 @@
     let semScript = false, semEmpresas = false;
     if (servidor()) {
       try {
-        const r = await chamar('salvar', { auth: auth_(), antigo, nome: novo, login, hash, permissoes, visiveis });
+        /* A senha em si só vai para o banco, que precisa dela para o cofre; ao Google continua indo só a embaralhada. */
+        const r = await chamar('salvar', pessoasNoBanco() ? { loginAntigo: antigo ? atual[antigo] : '', nome: novo, login, senha, permissoes, visiveis }
+          : { auth: auth_(), antigo, nome: novo, login, hash, permissoes, visiveis });
         semScript = !!permissoes && !r.permissoes;
         semEmpresas = !!visiveis && !r.visiveis;
       } catch (e) { return erro(e.message); }
@@ -1427,10 +1479,10 @@
   async function atualizarUsuarios() {
     const diz = t => { $('aEstado').textContent = t; };
     if (!servidor()) return diz('Lista só deste aparelho. Conecte ao Google para ver os cadastros dos outros.');
-    diz('Buscando a lista no Google…');
+    diz('Buscando a lista…');
     try { aplicarUsuarios(await chamar('usuarios')); } catch (e) { return diz('Sem conexão: esta é a última lista salva neste aparelho.'); }
     listaUsuarios();
-    diz('Lista do Google, a mesma para todos os aparelhos conectados.');
+    diz('Lista ' + (pessoasNoBanco() ? 'do banco' : 'do Google') + ', a mesma para todos os aparelhos conectados.');
   }
   $('mUsuarios').onclick = () => { if (!souAdmin()) return; $('dMenu').close(); listaUsuarios(); fecharForm(); $('dAdm').showModal(); atualizarUsuarios(); };
   $('aForm').onsubmit = e => { e.preventDefault(); salvarUsuario(); };
@@ -1996,6 +2048,20 @@
       if (!x || !x.gravadas) confEm = 0;
     } catch (e) { confEm = 0; }
   }
+  /* O saldo guardado das conferências de até 22/12 que só o Google tem vem para o banco uma vez, pelo computador do
+     administrador. Sem resposta, tenta de novo dali a uma hora. */
+  const KSALDOS = KEY + '-saldos-antigos';
+  let saldosEm = 0;
+  async function saldosAntigos() {
+    const s = servidor();
+    if (toque() || !souAdmin() || !s || !s.url || !SB.gravaContagens() || !SB.passe() || !window.Virada || !window.Virada.cuidaDe('saldosGuardados')) return;
+    if (localStorage.getItem(KSALDOS) || Date.now() - saldosEm < 3600000) return;
+    saldosEm = Date.now();
+    try {
+      const r = await window.Virada.copiarSaldosAntigos(async (empresa, datas) => (await chamarGoogle('saldosGuardados', { auth: auth_(), empresa, datas })).saldos || {});
+      if (!r.erros.length) localStorage.setItem(KSALDOS, JSON.stringify(Object.assign({ quando: new Date().toISOString() }, r)));
+    } catch (e) { /* tenta de novo mais tarde */ }
+  }
   /* Etapa 6: a lista de itens vinda do banco, pedida AO MESMO TEMPO que a do
      Google. A que chegar primeiro enche a tela; o Google continua chegando
      atrás e corrige qualquer diferença. Em qualquer dúvida (banco mudo,
@@ -2041,14 +2107,20 @@
   /* Conexão com o Google */
   function abrirServidor() {
     const c = servidor();
-    $('sUrl').value = c ? c.url : ''; $('sChave').value = c ? c.chave : '';
-    $('sEstado').textContent = c ? 'Este aparelho está conectado.' : 'Informe o endereço do script e a chave de acesso.';
-    $('sSair').hidden = !c; $('sMsg').textContent = '';
+    $('sUrl').value = c ? c.url : ''; const ligado = !!(c && c.url); $('sChave').value = c ? c.chave : '';
+    $('sEstado').textContent = ligado ? 'Este aparelho está conectado.' : 'Informe o endereço do script e a chave de acesso.';
+    $('sSair').hidden = !ligado; $('sMsg').textContent = '';
     $('dServ').showModal();
   }
   /* Devolve false se a pessoa desistir; lança erro se não der para conectar. */
   async function conectar(cfg) {
     let r = await chamar('usuarios', {}, cfg);
+    /* Pessoas no banco: o Google só serve às planilhas, e a lista de usuários dele não entra mais aqui. */
+    if (pessoasNoBanco()) {
+      localStorage.setItem(KSERV, JSON.stringify(cfg)); $('dServ').close(); cabecalho();
+      alert('Pronto. Este computador já pode gravar nas planilhas do Google.');
+      return true;
+    }
     if (!r.usuarios.length) {
       if (!estado.admin) throw new Error('O servidor ainda está vazio. Conecte primeiro o aparelho do administrador (Menu → Definir-me como administrador).');
       if (!confirm('Enviar os usuários deste aparelho para o Google? “' + estado.admin + '” será o administrador de todos.')) return false;
@@ -2097,7 +2169,13 @@
     const cfg = C.lerLink(location.hash);
     history.replaceState(null, '', location.pathname + location.search); // tira a chave da barra de endereço
     if (!cfg) return alert('Link de conexão inválido. Peça outro ao administrador.');
-    const atual = servidor();
+    const atual = servidor(), comPessoas = !!cfg.supa && (cfg.supa.virada || []).includes('pessoas');
+    /* Pessoas no banco: não há lista a buscar no Google. O endereço dele só é guardado, para as planilhas. */
+    if (comPessoas) {
+      if (await ligarBancoDoLink(cfg.supa, true) && cfg.url) localStorage.setItem(KSERV, JSON.stringify({ url: cfg.url, chave: cfg.chave }));
+      cabecalho();
+      return;
+    }
     /* Já conectado ao mesmo Google: o que o link pode trazer de novo é o banco. */
     if (atual && atual.url === cfg.url && atual.chave === cfg.chave) return ligarBancoDoLink(cfg.supa, true);
     if (atual && lerFila().length) return alert('Há contagens pendentes. Envie-as antes de abrir o link de novo.');
@@ -2114,22 +2192,32 @@
     const c = SB.cfg() || {};
     const temAVirada = !supa || (supa.virada || []).every(g => (c.virada || []).indexOf(g) >= 0);
     const jaEstá = supa && c.url === supa.url && c.chave === supa.chave && c.login && c.lerLista && (!supa.contagem || c.contagem) && temAVirada;
-    if (!supa || jaEstá) { if (soBanco) alert('Este aparelho já está conectado.'); return; }
+    const comPessoas = !!supa && (supa.virada || []).includes('pessoas');
+    if (!supa || jaEstá) { if (soBanco) alert('Este aparelho já está conectado.'); return !!supa; }
     if (lerFila().length) return alert('Há contagens pendentes. Envie-as antes de ligar este aparelho ao banco.');
-    if (!confirm('Ligar este aparelho ao banco novo?\n\nA entrada passa a ser pelo banco, a lista de itens vem de lá (o app abre mais rápido) e a contagem finalizada passa a ser gravada também no banco, além do Google. ' +
+    if (!confirm(comPessoas ? 'Conectar este aparelho? Só aceite se o link veio do seu administrador.\n\nNa primeira entrada é preciso internet.' : 'Ligar este aparelho ao banco novo?\n\nA entrada passa a ser pelo banco, a lista de itens vem de lá (o app abre mais rápido) e a contagem finalizada passa a ser gravada também no banco, além do Google. ' +
       'Na PRIMEIRA entrada é preciso internet, e o administrador passa uma senha provisória.\n\nDá para desfazer em Configurações a qualquer momento.')) return;
     const antes = SB.cfg();
     /* A virada que o link traz entra junto: sem ela o aparelho continuaria
        pedindo tudo ao Google, que ja nao e mais quem guarda. */
     const viradaDoLink = [...new Set((supa.virada || []).concat(c.virada || []))];
     SB.gravarCfg(Object.assign({}, c, { url: supa.url, chave: supa.chave, login: true, lerLista: true,
-      contagem: !!supa.contagem || !!c.contagem, virada: viradaDoLink }));
+      contagem: !!supa.contagem || !!c.contagem, virada: viradaDoLink, gravar: !!c.gravar || comPessoas }));
     try { await SB.testar(); }
     catch (e) {
       SB.gravarCfg(antes);
       return alert('Não consegui falar com o banco. ' + (e.semRede ? 'Verifique a internet e abra o link de novo.' : e.message) + ' Nada mudou neste aparelho.');
     }
     cabecalho();
+    if (comPessoas) {
+      /* Quem estava dentro entra de novo: agora é o banco que diz quem é quem. */
+      alert('Pronto. Este aparelho está conectado. Entre com o seu login e a sua senha.');
+      if (SB.passe()) return true;
+      try { sessionStorage.removeItem(SESSAO); } catch (e) { /* sem sessão */ }
+      cabecalho();
+      if ($('dUser').open) mostrar('entrar'); else pedirUsuario();
+      return true;
+    }
     alert('Pronto. Este aparelho está ligado ao banco. Na próxima entrada use a senha provisória que o administrador passou e crie a sua senha — que tem de ser a mesma que você usa hoje.');
   }
   window.addEventListener('hashchange', abrirLink);
@@ -2146,7 +2234,7 @@
      tabelas têm regra de acesso. A chavinha é deste aparelho, não da rede. */
   /* Os grupos da virada (virada.js): cada um é uma chavinha deste
      aparelho, e tirar a marca devolve aquele grupo ao Google na hora. */
-  const GRUPOS_VIRADA = ['extras', 'conferencias', 'dia', 'agenda', 'tratamento', 'requisicoes'];
+  const GRUPOS_VIRADA = ['extras', 'conferencias', 'dia', 'agenda', 'tratamento', 'requisicoes', 'pessoas'];
   function abrirSupabase() {
     const c = SB.cfg() || {};
     $('sbUrl').value = c.url || ''; $('sbChave').value = c.chave || '';
@@ -2209,16 +2297,44 @@
     if (cfg.login && lerFila().length) return msg('Há contagens pendentes. Envie-as antes de virar a chavinha.');
     const antes = SB.cfg();
     msg('Conferindo…');
-    SB.gravarCfg(cfg);
+    /* "Pessoas" só entra depois de conferida: antes disso, o sincronismo trocaria a lista do Google que ainda vai ser comparada. */
+    const novaPessoas = cfg.virada.includes('pessoas') && !((antes || {}).virada || []).includes('pessoas');
+    SB.gravarCfg(novaPessoas ? Object.assign({}, cfg, { virada: cfg.virada.filter(g => g !== 'pessoas') }) : cfg);
     try { await SB.testar(); }
     catch (ex) {
       SB.gravarCfg(antes);
       return msg(ex.semRede ? 'O Supabase não respondeu. Verifique a internet e o endereço.' : 'O Supabase recusou a chave. ' + ex.message);
     }
+    if (novaPessoas) {
+      const nao = await ligarPessoas(cfg);
+      if (nao) { SB.gravarCfg(antes); return msg(nao); }
+      SB.gravarCfg(cfg);
+      $('dSb').close(); sincronizar();
+      return alert('Pronto. As pessoas estão no banco.\n\nFalta agora, em menos de um minuto: abra esta tela de novo e toque em “Usar estas chavinhas em todos os aparelhos”. Sem isso, a configuração geral desliga esta parte sozinha.');
+    }
     $('dSb').close();
     alert(cfg.login ? 'Pronto. Este aparelho passa a entrar pelo Supabase, com a mesma senha de hoje. Se o banco não responder, a entrada volta sozinha pelo Google.'
       : 'Pronto. A chavinha está desligada: este aparelho continua entrando pelo Google.');
   };
+  /* Ligar "Pessoas" só com tudo pronto: a função no ar, o cadastro igual dos dois lados e ninguém esquecido.
+     Devolve o motivo para não ligar, ou '' quando pode. */
+  async function ligarPessoas(cfg) {
+    if (!souAdmin() || !cfg.login || !SB.passe()) return 'Para levar as pessoas para o banco, entre como administrador pelo banco.';
+    if (GRUPOS_VIRADA.some(g => !cfg.virada.includes(g)) || !cfg.gravar) return 'Ligue primeiro as outras partes: Pessoas é a última.';
+    let x;
+    try { x = await window.Virada.conferirPessoas(estado); }
+    catch (e) { return 'O banco ainda não está pronto para as pessoas: ' + e.message; }
+    if (x.fora.length) return 'Só existem no Google: ' + x.fora.join(', ') + '. Exclua quem não usa mais; os outros precisam entrar no banco antes.';
+    const t = ['Levar usuários, senhas e permissões para o banco?'];
+    if (x.semSenha.length) t.push('ATENÇÃO: ' + x.semSenha.join(', ') + ' ainda não criou a senha do banco. Vai precisar da senha provisória para entrar.');
+    if (x.mudar.length) t.push('O cadastro do Google será copiado por cima do banco para: ' + x.mudar.map(m => m.nome).join(', ') + '.');
+    if (x.sobram.length) t.push('Só existem no banco, e passam a aparecer aqui: ' + x.sobram.join(', ') + '.');
+    t.push('Depois de ligar, gere um código de recuperação novo: o antigo deixa de valer.');
+    if (!confirm(t.join('\n\n'))) return 'Nada mudou.';
+    try { for (const m of x.mudar) await window.Virada.salvarPessoa(m); }
+    catch (e) { return 'Não consegui copiar o cadastro: ' + e.message; }
+    return '';
+  }
   $('sbSair').onclick = async () => {
     if (!confirm('Desconectar este aparelho do Supabase? A entrada volta a ser só pelo Google.')) return;
     await SB.sair(); SB.gravarCfg(null); $('dSb').close(); cabecalho();

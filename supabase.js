@@ -146,9 +146,16 @@
     return cfg().url.replace(/\/+$/, '') + '/storage/v1' + r.signedURL;
   }
 
+  /* Uma função do Supabase (Edge Function). Vai com o passe de quem está logado; sem passe, só com a chave
+     pública: é o caso da recuperação do administrador, que a própria função confere pelo código. */
+  async function funcao(nome, dados) {
+    const t = await token();
+    return pedir('/functions/v1/' + nome, { method: 'POST', body: JSON.stringify(dados), headers: t ? { Authorization: 'Bearer ' + t } : {} });
+  }
+
   /* Confere se o endereço e a chave servem, sem precisar de login. */
   const testar = () => pedir('/auth/v1/settings', {});
 
   window.Supa = { cfg, gravarCfg, configurado, ligado, emailDe, entrar, renovar, token, passe,
-    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar, rest, gravaContagens, subirFoto, linkFoto };
+    limparPasse, trocarSenha, meuCadastro, marcarSenhaDefinida, sair, testar, rest, funcao, gravaContagens, subirFoto, linkFoto };
 })();

@@ -19,9 +19,9 @@
    O QUE NÃO ESTÁ AQUI, de propósito:
    - as planilhas do Drive (faltas, motéis, almoxarifado) e o e-mail: são do
      Google por natureza;
-   - o cadastro de pessoas (salvar, excluir, senha, usuarios): enquanto um
-     celular da equipe ainda entrar pelo Google, a lista de usuários tem de
-     continuar sendo a de lá, senão a pessoa fica de fora;
+   - o cadastro de pessoas ENTROU em 24/12/2026, no grupo `pessoas`. Ele só
+     pode ser ligado quando todos já entram pelo banco, e por isso é também
+     ele que desliga as sobras do Google (a ponte e o envio sem passe);
    - gravar requisição: não existe nenhuma cadastrada, então eu nunca vi o
      objeto de verdade. A lição das Etapas 6 a 10 é não desenhar sem ver. */
 (function () {
@@ -43,12 +43,13 @@
   /* ---------------------------------------------------------- os grupos */
   const GRUPOS = {
     extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais', 'ordens', 'salvarOrdem'],
-    conferencias: ['criarConferencia', 'concluirConferencia', 'excluirConferencia',
+    conferencias: ['conferencias', 'saldosGuardados', 'criarConferencia', 'concluirConferencia', 'excluirConferencia',
       'enviarConferencias', 'atualizarSaldoConferencia', 'ultimasContagens'],
     dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
-    agenda: ['salvarAgendamento', 'excluirAgendamento'],
+    agenda: ['agendamentos', 'salvarAgendamento', 'excluirAgendamento'],
     tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao'],
-    requisicoes: ['requisicoes', 'salvarRequisicao', 'salvarQuantidades', 'excluirRequisicao']
+    requisicoes: ['requisicoes', 'salvarRequisicao', 'salvarQuantidades', 'excluirRequisicao'],
+    pessoas: ['usuarios', 'salvar', 'excluir', 'codigo', 'recuperar']
   };
   const grupoDa = acao => Object.keys(GRUPOS).find(g => GRUPOS[g].indexOf(acao) >= 0) || '';
   const ligados = () => { const c = SB().cfg(); return (c && Array.isArray(c.virada) && c.virada) || []; };
@@ -61,13 +62,20 @@
      hoje. Duas exceções: a contagem enviada (`arquivo`), que pode ir ao Google
      porque a ponte a traz para cá, e o aparelho com a chavinha do login
      desligada, que nunca teria passe. */
+  /* Com o grupo `pessoas` ligado, quem diz quem é quem é só o banco, e vale
+     já na tela de entrada, antes de haver passe. */
+  function pessoasNoBanco() {
+    try { const c = SB().cfg(); return !!(c && c.url && c.chave && c.login && ligados().indexOf('pessoas') >= 0); }
+    catch (e) { return false; }
+  }
   function cuidaDe(acao) {
     try {
       const g = grupoDa(acao);
       if (!g || !window.Supa || !window.Banco) return false;
+      if (g === 'pessoas') return pessoasNoBanco();
       const c = SB().cfg();
       if (!(c && c.url && c.chave && c.gravar && ligados().indexOf(g) >= 0)) return false;
-      return !!SB().passe() || (!!c.login && acao !== 'arquivo');
+      return !!SB().passe() || (!!c.login && (acao !== 'arquivo' || pessoasNoBanco()));
     } catch (e) { return false; }
   }
 
@@ -286,7 +294,7 @@
      todos os aparelhos estiverem no banco. */
   const ponteFeita = {};
   async function ponte(d, google) {
-    if (!google) return;
+    if (!google || pessoasNoBanco()) return;   /* todos no banco: não há mais o que buscar lá */
     const k = d.empresa + '|' + d.data + '|' + (d.soDia ? '1' : '0');
     if (Date.now() - (ponteFeita[k] || 0) < 60000) return;
     ponteFeita[k] = Date.now();
@@ -586,6 +594,7 @@
       numero = ((ultimas && ultimas[0] && Number(ultimas[0].numero)) || 0) + 1;
     }
     const obj = Object.assign({}, a, { id: numero, dono: a.dono || usuario() });
+    delete obj.auth;   /* a senha embaralhada de quem salvou era para o gatilho do Google; não se guarda no banco */
     await inserir('agendamentos', [{ numero: numero, empresa_id: empresaId, local_id: localId,
       responsavel: a.responsavel || '', grupos: a.grupos || [], dias: (a.dias || []).map(Number),
       horario: a.horario || '06:00', ativo: a.ativo !== false, extra: obj, espelhada_em: agora() }], 'numero');
@@ -595,6 +604,7 @@
     await apagar('agendamentos', 'numero=eq.' + Number(d.id));
     return { ok: true, agendamentos: await listaAgendamentos() };
   }
+  const agendamentos = async () => ({ ok: true, agendamentos: await listaAgendamentos() });
   const listaAgendamentos = async () =>
     ((await rest('/agendamentos?select=numero,extra&order=numero.asc&limit=500')) || [])
       .map(l => l.extra).filter(Boolean);
@@ -772,8 +782,103 @@
   }
   const lerConfigGravada = () => rest('/configuracao?select=aparelho,ajustes,atualizada_em,atualizada_por');
 
+  /* ====================================================================
+     O SALDO GUARDADO DE CADA CONFERÊNCIA (24/12/2026)
+     ====================================================================
+     O banco é o dono. Só as conferências de até 22/12/2026, dia da virada,
+     podem ter o saldo guardado apenas no Google: para elas, e só enquanto
+     não vieram, ainda se pergunta lá, e o que vem fica gravado aqui. */
+  const DIA_DA_VIRADA = '2026-12-22', PRIMEIRO_SALDO = '2026-12-14';
+  const conferencias = async () => ({ ok: true, conferencias: await todasConf() });
+  async function saldosGuardados(d, google) {
+    const saldos = {}, faltam = new Set(), datas = [];
+    for (const data of d.datas || []) {
+      const r = await BA().lerGuardados(d.empresa, data, true);
+      Object.assign(saldos, r.saldos);
+      if (r.faltam.length && data >= PRIMEIRO_SALDO && data <= DIA_DA_VIRADA) { datas.push(data); r.faltam.forEach(n => faltam.add(n)); }
+    }
+    if (faltam.size && google && !pessoasNoBanco()) {
+      const antigos = {}, vindos = (await google()).saldos || {};
+      for (const n of Object.keys(vindos)) if (faltam.has(Number(n))) antigos[n] = saldos[n] = vindos[n];
+      if (Object.keys(antigos).length) BA().espelharGuardados(d.empresa, antigos).catch(() => {});
+    }
+    return { ok: true, saldos: saldos };
+  }
+  /* Traz de uma vez o saldo guardado que só o Google tem. Chamado pelo
+     computador do administrador; `pedir(empresa, datas)` fala com o Google.
+     Devolve quantas vieram e quantas o Google também não tem. */
+  async function copiarSaldosAntigos(pedir) {
+    const m = await BA().carregar(), chaveDe = {};
+    for (const k of Object.keys(m.empresas)) chaveDe[m.empresas[k]] = k;
+    const linhas = (await rest('/conferencias?select=numero,data,empresa_id,saldo_data&data=gte.' + PRIMEIRO_SALDO +
+      '&data=lte.' + DIA_DA_VIRADA + '&limit=1000')) || [];
+    const porEmpresa = {}, r = { copiadas: 0, semSaldo: 0, erros: [] };
+    for (const l of linhas) if (!l.saldo_data && chaveDe[l.empresa_id]) (porEmpresa[chaveDe[l.empresa_id]] = porEmpresa[chaveDe[l.empresa_id]] || []).push(l);
+    for (const emp of Object.keys(porEmpresa)) {
+      const vindos = await pedir(emp, [...new Set(porEmpresa[emp].map(l => l.data))].sort()), so = {};
+      for (const l of porEmpresa[emp]) if (vindos[l.numero]) so[l.numero] = vindos[l.numero]; else r.semSaldo++;
+      if (!Object.keys(so).length) continue;
+      const s = await BA().espelharGuardados(emp, so);
+      if (s.desligado) throw new Error('A gravação no banco está desligada.');
+      r.copiadas += s.conferencias; r.erros.push(...s.erros);
+    }
+    return r;
+  }
+
+  /* ====================================================================
+     AS PESSOAS (24/12/2026)
+     ====================================================================
+     Ler a equipe é uma função do banco (41-pessoas-no-banco.sql). Criar,
+     excluir e trocar a senha de OUTRA pessoa exige a chave secreta, que
+     nunca pode estar no app: quem faz é a função `pessoas` do Supabase, que
+     confere no banco se quem pediu é o administrador. */
+  async function usuarios() {
+    const l = (await rest('/rpc/equipe', { method: 'POST', body: '{}' })) || [];
+    if (!l.length) throw new Error('Este cadastro está inativo ou não tem acesso ao app.');
+    const r = { ok: true, usuarios: [], logins: {}, definida: {}, permissoes: {}, visiveis: {}, admin: '' };
+    for (const p of l) {
+      r.usuarios.push(p.nome); r.logins[p.nome] = p.login; r.definida[p.nome] = !!p.senha_definida;
+      if (p.admin) r.admin = p.nome;
+      if ((p.permissoes || []).length) r.permissoes[p.nome] = p.permissoes;
+      if ((p.empresas || []).length) r.visiveis[p.nome] = p.empresas;
+    }
+    return r;
+  }
+  const funcao = dados => SB().funcao('pessoas', dados);
+  async function salvar(d) {
+    if (d.permissoes && !d.permissoes.length) throw new Error('Marque pelo menos uma permissão. Para tirar todo o acesso, exclua o usuário.');
+    await funcao({ acao: 'salvar', loginAntigo: d.loginAntigo || '', nome: d.nome, login: d.login, senha: d.senha || '',
+      permissoes: d.permissoes, empresas: d.visiveis && d.visiveis.map(n => C().nomeArq(n)) });
+    return usuarios();
+  }
+  async function excluir(d) { await funcao({ acao: 'excluir', login: d.login }); return usuarios(); }
+  const codigo = async d => { await funcao({ acao: 'codigo', codigo: d.codigo }); return { ok: true }; };
+  const recuperar = async d => { await funcao({ acao: 'recuperar', login: d.login, codigo: d.codigo, senha: d.senha }); return { ok: true }; };
+
+  /* Antes de ligar o grupo: o que o cadastro do Google tem de diferente do
+     banco, e quem ainda não criou a senha. Nada é mudado aqui. */
+  async function conferirPessoas(e) {
+    await funcao({ acao: 'ola' });
+    const b = await usuarios(), logins = C().loginsDe(e.usuarios || [], e.logins || {}), porLogin = {};
+    for (const n of b.usuarios) porLogin[b.logins[n]] = n;
+    const r = { fora: [], semSenha: [], mudar: [], sobram: [] }, junto = l => (l || []).map(x => C().norm(x)).sort().join('|');
+    for (const n of e.usuarios || []) {
+      const nb = porLogin[logins[n]];
+      if (!nb) { r.fora.push(n); continue; }
+      delete porLogin[logins[n]];
+      if (!b.definida[nb]) r.semSenha.push(n);
+      if (n === e.admin) continue;
+      const p = (e.permissoes || {})[n], v = (e.visiveis || {})[n] || [];
+      const difP = !!p && junto(p) !== junto(b.permissoes[nb] || C().PADRAO), difV = junto(v) !== junto(b.visiveis[nb]);
+      if (nb !== n || difP || difV) r.mudar.push({ loginAntigo: logins[n], nome: n, login: logins[n], permissoes: difP ? p : undefined, visiveis: difV ? v : undefined });
+    }
+    r.sobram = Object.keys(porLogin).map(l => porLogin[l]);
+    return r;
+  }
+
   /* ==================================================================== */
-  const ACOES = { criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
+  const ACOES = { conferencias, saldosGuardados, agendamentos, usuarios, salvar, excluir, codigo, recuperar,
+    criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
     atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
     salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista, ordens, salvarOrdem, ultimasContagens,
     marcacoes, marcar, comparacoes, salvarComparacao,
@@ -786,7 +891,7 @@
     return ACOES[nome](dados || {}, google);
   }
 
-  window.Virada = { cuidaDe, acao, GRUPOS, ligados,
+  window.Virada = { pessoasNoBanco, conferirPessoas, salvarPessoa: salvar, copiarSaldosAntigos, cuidaDe, acao, GRUPOS, ligados,
     espelharIdeais, espelharSugestoes, espelharRecontagem,
     manterConfig, aplicarConfig, registrarAparelho, listarAparelhos, salvarConfig, lerConfigGravada, DO_BANCO };
 })();

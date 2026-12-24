@@ -1113,7 +1113,7 @@
   const enderecoValido = u => /^(https:\/\/script\.google\.com\/.+\/exec|http:\/\/localhost[:/].*)$/.test(u);
   const enderecoSupabase = u => /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(u || '');
   function linkConexao(base, cfg, supa) {
-    const d = { u: cfg.url, c: cfg.chave };
+    const d = cfg && cfg.url ? { u: cfg.url, c: cfg.chave } : {};
     if (supa && enderecoSupabase(supa.url) && supa.chave) {
       d.sb = supa.url; d.sc = supa.chave;
       /* Etapa 8: o celular nao tem menu -- toda configuracao chega por este
@@ -1130,8 +1130,10 @@
   function lerLink(hash) {
     try {
       const d = JSON.parse(atob(String(hash).replace(/^#conectar=/, '').replace(/-/g, '+').replace(/_/g, '/')));
-      if (!(typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u))) return null;
-      const r = { url: d.u, chave: d.c };
+      /* Link sem Google (24/12/2026): só vale se trouxer o banco com as pessoas nele. */
+      const semGoogle = d.u === undefined && d.c === undefined && enderecoSupabase(d.sb) && !!d.sc && String(d.vr || '').split(',').includes('pessoas');
+      if (!semGoogle && !(typeof d.u === 'string' && typeof d.c === 'string' && d.c && enderecoValido(d.u))) return null;
+      const r = semGoogle ? { url: '', chave: '' } : { url: d.u, chave: d.c };
       if (typeof d.sb === 'string' && typeof d.sc === 'string' && d.sc && enderecoSupabase(d.sb)) {
         r.supa = { url: d.sb, chave: d.sc, contagem: !!d.ct,
           virada: String(d.vr || '').split(',').filter(Boolean) };

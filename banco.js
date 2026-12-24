@@ -357,18 +357,20 @@
 
   /* Lê do banco o saldo congelado, na mesma forma que o Google entrega.
      Devolve null quando não dá para confiar: aí o computador usa o Google. */
-  async function lerGuardados(empresaChave, data) {
-    if (!SB.cfg() || !SB.cfg().lerSaldo || !SB.passe()) return null;
+  /* `original` (24/12/2026): o banco é o dono do saldo guardado. Aí não há Google atrás para corrigir: erro sobe,
+     item que saiu do cadastro só fica de fora, e a resposta diz quais conferências ainda não têm saldo aqui. */
+  async function lerGuardados(empresaChave, data, original) {
+    if (!original && (!SB.cfg() || !SB.cfg().lerSaldo || !SB.passe())) return null;
     let m, linhas;
     const comecou = Date.now();
     try {
       m = await carregar();
       const empresaId = m.empresas[empresaChave];
-      if (!empresaId) return null;
+      if (!empresaId) { if (original) throw new Error('A empresa ' + empresaChave + ' não está no banco.'); return null; }
       linhas = await SB.rest('/conferencias?select=numero,saldo_data,saldo_trocado,saldo_quando,locais(nome),familias(chave),saldos_conferencia(item_id,quantidade)' +
         '&empresa_id=eq.' + empresaId + '&data=eq.' + data + '&limit=500');
-    } catch (e) { return null; }
-    if (!linhas || !linhas.length) return null;
+    } catch (e) { if (original) throw e; return null; }
+    if (!linhas || !linhas.length) return original ? { saldos: {}, faltam: [] } : null;
     const estado = estadoApp();
     const nomeEmpresa = ((estado.empresas || []).find(x => C.nomeArq(x.nome) === empresaChave) || {}).nome || '';
     const empresaId = m.empresas[empresaChave];
@@ -378,9 +380,9 @@
       const id = idItem(m, empresaId, C.chaveLocal(local), it);
       if (id) porId[id] = window.Comparar.chave(it);
     }
-    const r = {};
+    const r = {}, faltam = [];
     for (const c of linhas) {
-      if (!c.saldo_data) continue;
+      if (!c.saldo_data) { faltam.push(Number(c.numero)); continue; }
       const itens = {};
       let achou = 0, perdidos = 0;
       for (const l of c.saldos_conferencia || []) {
@@ -390,12 +392,13 @@
       }
       /* Trava: se parte dos itens não casar com este computador, não dá para
          confiar neste saldo — melhor o Google, que é a verdade de hoje. */
-      if (perdidos) return null;
+      if (perdidos && !original) return null;
       if (!achou) continue;
       r[c.numero] = { data: c.saldo_data, grupo: (c.familias || {}).chave || '', local: (c.locais || {}).nome || '',
         trocado: !!c.saldo_trocado, quando: c.saldo_quando || '', itens: itens };
     }
     ultimaLeitura = { de: 'banco', ms: Date.now() - comecou, conferencias: Object.keys(r).length };
+    if (original) return { saldos: r, faltam: faltam };
     return Object.keys(r).length ? r : null;
   }
   let ultimaLeitura = null;

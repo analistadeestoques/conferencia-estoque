@@ -18,7 +18,9 @@
   $('sair').onclick = () => { try { sessionStorage.removeItem(KEY + '-sessao'); } catch (e) { /* sem sessão */ } location.href = './'; };
   let estado = null;
   try { estado = C.lerBackup(localStorage.getItem(KEY)); } catch (e) { /* sem dados */ }
-  const servidor = ler(KEY + '-servidor', null);
+  /* Com as pessoas no banco, o aparelho pode não ter Google nenhum: só as planilhas precisam dele. */
+  const pessoasNoBanco = () => !!(window.Virada && window.Virada.pessoasNoBanco());
+  const servidor = ler(KEY + '-servidor', null) || (pessoasNoBanco() ? { url: '', chave: '' } : null);
   let sessao = ''; try { sessao = sessionStorage.getItem(KEY + '-sessao'); } catch (e) { /* sem sessão */ }
   /* Aparelho já ligado, só falta entrar: vai para a tela de entrada e volta para cá depois. */
   if (estado && servidor && (estado.usuarios || []).length && (sessao !== hoje() || !estado.usuario)) {
@@ -59,6 +61,13 @@
     return chamarGoogle(acao, dados, prazo);
   }
   async function chamarGoogle(acao, dados, prazo) {
+    if (!servidor.url) throw new Error('Para mexer nas planilhas, conecte este computador ao Google em Configurações.');
+    /* O script pergunta ao banco quem é a pessoa (Correcoes.gs): vai o passe, e não a senha embaralhada. */
+    if (pessoasNoBanco()) {
+      const t = await window.Supa.token();
+      if (!t) throw new Error('Sem acesso ao banco. Saia e entre de novo no app.');
+      dados = Object.assign({}, dados, { auth: 'sb:' + t });
+    }
     const limite = prazo || 60000, corta = new AbortController(), t = setTimeout(() => corta.abort(), limite);
     const pedido = fetch(servidor.url, { method: 'POST', body: JSON.stringify(Object.assign({ acao, chave: servidor.chave, auth }, dados)), signal: corta.signal }).then(resp => resp.json());
     pedido.catch(() => { /* se o seguro vencer primeiro, o erro do pedido original não precisa aparecer de novo */ });
@@ -1420,7 +1429,8 @@
           return s;
         }, e => /desconhecid/i.test(e.message) ? {} : Promise.reject(e));
       };
-      const pSaldos = (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
+      const pSaldos = noBanco('saldosGuardados') ? chamar('saldosGuardados', { empresa: emp, datas: [data] }, 20000).then(r => r.saldos || {})
+        : (window.Banco ? window.Banco.lerGuardados(emp, data).catch(() => null) : Promise.resolve(null))
         .then(x => x || pedirSaldosAoGoogle());
       pSaldos.catch(() => {});
       /* Lido antes da chamada: se o passe cair no meio dela, o erro continua sendo do banco. */

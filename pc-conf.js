@@ -68,7 +68,9 @@
      original — e basta uma conferência não encaixar para `espelharConferencias`
      apagar a marca de TODAS e a tela ficar vazia. */
   const copiarConf = l => { try { if (window.Banco && l && !noBanco('criarConferencia')) window.Banco.espelharConferencias(l, true).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
-  const copiarAg = l => { try { if (window.Banco && l) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
+  /* A lista do Google parou em 22/12/2026. Sem esta trava, ela era copiada por cima do banco a cada dez minutos de
+     tela aberta: a regra alterada voltava ao que era e a excluída renascia (achado em 24/12/2026). */
+  const copiarAg = l => { try { if (window.Banco && l && !noBanco('agendamentos')) window.Banco.espelharAgendamentos(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   const copiarReq = l => { try { if (window.Banco && l && !noBanco('requisicoes')) window.Banco.espelharRequisicoes(l).catch(() => {}); } catch (e) { /* nunca atrapalha */ } };
   async function contagensDe(conf, forcar) {
     const lidas = [];
@@ -91,6 +93,7 @@
      para as conferências abertas ANTES da virada, cujo saldo foi congelado
      lá e nunca veio para cá. */
   async function saldosGuardados(empresa, datas, auth) {
+    if (noBanco('saldosGuardados')) return (await A.chamar('saldosGuardados', { auth, empresa, datas })).saldos;
     const junta = {}, faltam = [];
     for (const d of datas) {
       let r = null;
@@ -1169,7 +1172,7 @@
       /* Etapa 7: a mesma chavinha das conferências vale aqui. Em qualquer
          dúvida o banco.js devolve nada e a tela pergunta ao Google. */
       let doBanco = null;
-      try { if (window.Banco) doBanco = await window.Banco.lerAgendamentos(); } catch (e) { doBanco = null; }
+      try { if (window.Banco && !noBanco('agendamentos')) doBanco = await window.Banco.lerAgendamentos(); } catch (e) { doBanco = null; }
       ag.lista = doBanco || (await A.chamar('agendamentos', { auth: A.auth() })).agendamentos;
       if (!doBanco) copiarAg(ag.lista);
       ag.erro = ''; ag.antigo = false;

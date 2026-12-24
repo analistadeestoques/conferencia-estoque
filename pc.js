@@ -461,7 +461,7 @@
       const quando = q && !isNaN(q) ? ' · ' + (faz(i.quando) === 'hoje' ? 'hoje às ' + q.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : faz(i.quando)) : '';
       return A2.pendente() ? ['Há mudança neste computador esperando para ser salva', 'at'] : ['Vai sozinha quando você muda um cadastro' + quando, ''];
     }
-    if (id === 'mServ') return A.servidor() ? ['Conectado', ''] : ['Não conectado — as contagens não saem daqui', 'at'];
+    if (id === 'mServ') return A.servidor() ? [A.servidor().url ? 'Conectado' : 'Não conectado — só faz falta para gravar nas planilhas', ''] : ['Não conectado — as contagens não saem daqui', 'at'];
     if (id === 'mSupa') {
       const S = window.Supa || {};
       if (S.ligado && S.ligado()) return ['Este computador entra pelo Supabase', ''];
