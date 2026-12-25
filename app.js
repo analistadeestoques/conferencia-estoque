@@ -2015,7 +2015,7 @@
       setTimeout(mostrarRecebidas);
       if (podeEditar() && faltaSalvar()) await enviarLista(true); else situacaoCad();
     })().then(() => { semAcesso(false); mandarOrdem(); }).catch(e => { semAcesso(!!(e && e.semPasse)); /* sem internet ou script antigo: tenta de novo depois */ })
-      .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco)
+      .then(espelharCadastro).then(conferenciasCompletas).then(configDoBanco).then(permissoesDoBanco)
       .finally(() => { sincLista = null; });
     return sincLista;
   }
@@ -2026,6 +2026,23 @@
   async function configDoBanco() {
     if (!window.Virada || !window.Virada.manterConfig || !SB.passe()) return;
     try { await window.Virada.manterConfig(idAparelho(), rotuloVersao(VERSAO)); } catch (e) { /* fica como está */ }
+  }
+  /* Permissões e empresas mudadas pelo administrador valem aqui sem fechar o app (24/12/2026): antes só chegavam ao
+     abrir ou ao voltar para ele. Espera quem está digitando ou com uma janela aberta; nesse caso vai na próxima volta. */
+  const DA_EQUIPE = ['usuarios', 'admin', 'logins', 'definida', 'permissoes', 'visiveis'];
+  async function permissoesDoBanco() {
+    const ocupado = () => digitando() || !!document.querySelector('dialog[open]');
+    if (!pessoasNoBanco() || !SB.passe() || !identificado() || ocupado()) return;
+    let r;
+    try { r = await chamar('usuarios'); } catch (e) { return; }
+    /* As chaves de um objeto mudam de ordem conforme a edição; em ordem fixa, só difere o que mudou de verdade. */
+    const fixo = v => JSON.stringify(v && !Array.isArray(v) && typeof v === 'object' ? Object.keys(v).sort().map(k => [k, [].concat(v[k]).slice().sort()]) : Array.isArray(v) ? v.slice().sort() : v);
+    if (ocupado() || DA_EQUIPE.every(k => fixo(r[k]) === fixo(estado[k]))) return;
+    const nome = estado.usuario, minhas_ = () => fixo((estado.visiveis || {})[nome] || []), antes = minhas_();
+    aplicarUsuarios(r);
+    /* Empresa liberada agora pode nem estar neste aparelho: pede a lista inteira de novo. */
+    if (minhas_() !== antes) gravarInfo({ versao: '' });
+    if (window.PC && window.PC.desk()) window.PC.depois();
   }
 
   /* Mantém o cadastro e o saldo do banco em dia, no computador do
