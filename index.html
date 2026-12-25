@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="190">
+<html lang="pt-BR" data-versao="191">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -800,7 +800,8 @@ background-size:220% 100%;animation:brilhoFaixa 1.15s linear infinite}
 #lista.chegouRecont .it{animation:treme .45s ease-in-out}
 #lista.chegouRecont .it{animation-delay:0ms}
 </style>
-<script src="modo.js"></script>
+<link rel="stylesheet" href="janelas.css">
+<script src="modo.js"></script><script src="janelas.js"></script>
 </head>
 <body>
 <script>
@@ -1005,12 +1006,11 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <dialog id="dNova">
   <h3>Nova conferência</h3>
   <form id="nForm">
-    <label>Empresa<select id="nEmp"></select></label>
-    <label>Setor<select id="nLoc"></select></label>
+    <label>Empresa<select id="nEmp" data-em-botoes></select></label>
+    <label>Setor<select id="nLoc" data-em-botoes></select></label>
     <fieldset id="nGrupos"></fieldset>
-    <label>Data da contagem<input type="date" id="nData" required></label>
-    <label>Responsável <span id="nRespOpc">(opcional)</span><select id="nResp"></select><small id="nRespEu" class="nota" hidden>A conferência fica no seu nome. Só o administrador escolhe outro responsável.</small></label>
-    <p>Cada grupo marcado ganha um ID.</p>
+    <div class="duoJ"><label>Data<input type="date" id="nData" required></label>
+    <label>Responsável <span id="nRespOpc">(opcional)</span><select id="nResp"></select><small id="nRespEu" class="nota" hidden>A conferência fica no seu nome. Só o administrador escolhe outro responsável.</small></label></div>
     <div id="nMsg" role="alert"></div>
     <div class="row"><button type="submit" class="p" id="nOk">Criar</button><button type="button" data-fechar>Cancelar</button></div>
   </form>
@@ -1021,6 +1021,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
   <p id="fOnde"></p>
   <label>Grupo <select id="fGrupo"></select></label>
   <p id="fResumo"></p>
+  <div class="contaJ" id="fConta"></div>
   <div id="fMsg" role="alert"></div>
   <div class="row"><button class="p" id="fOk">Enviar</button><button data-fechar>Fechar</button></div>
 </dialog>
@@ -1125,7 +1126,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <dialog id="dTirar">
   <h3 id="tiT"></h3>
   <p id="tiTxt"></p>
-  <div id="tiMoverBox"><label>Mover para o setor<select id="tiDest"></select></label>
+  <div id="tiMoverBox"><label>Mover para o setor<select id="tiDest" data-em-botoes></select></label>
     <p>Contagem e saldo vão junto.</p>
     <div class="row"><button type="button" class="p" id="tiMover">Mover produtos</button></div></div>
   <p>Ou desative: eles saem deste setor, perdem contagem e saldo, e podem ser ativados depois em Menu → Itens.</p>
@@ -1133,13 +1134,13 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 </dialog>
 <dialog id="dMover">
   <h3 id="mvT"></h3>
-  <label>Mover para o grupo<select id="mvDest"></select></label>
+  <label>Mover para o grupo<select id="mvDest" data-em-botoes></select></label>
   <p>Contagem, saldo e observação vão junto.</p>
   <div class="row"><button type="button" class="p" id="mvOk">Mover</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>
 <dialog id="dCopiar">
   <h3 id="cpT"></h3>
-  <label>Copiar para o setor<select id="cpDest"></select></label>
+  <label>Copiar para o setor<select id="cpDest" data-em-botoes></select></label>
   <p>Fica no mesmo grupo. O saldo e a contagem não vão junto: a cópia começa zerada.</p>
   <div class="row"><button type="button" class="p" id="cpOk">Copiar</button><button type="button" data-fechar>Cancelar</button></div>
 </dialog>

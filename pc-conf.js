@@ -212,7 +212,7 @@
     const d = document.createElement('dialog'); d.style.width = 'min(440px,94vw)';
     const fechar = () => { d.close(); d.remove(); };
     const msgEl = el('p', 'nota', ''), obs = document.createElement('textarea');
-    obs.placeholder = 'Observação (opcional)'; obs.setAttribute('aria-label', 'Observação'); obs.style.cssText = 'width:100%;min-height:64px;margin:8px 0';
+    obs.placeholder = 'Observação (opcional)'; obs.setAttribute('aria-label', 'Observação'); obs.style.cssText = 'width:100%;height:64px;min-height:64px;margin:8px 0;font:inherit';
     const radios = MOTIVOS_ENC.map(t => {
       const l = el('label', ''), r = document.createElement('input'); r.type = 'radio'; r.name = 'encMot'; r.value = t;
       l.style.cssText = 'display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--bd-2);border-radius:10px;margin:0 0 8px;cursor:pointer';
@@ -233,7 +233,7 @@
       } catch (e) { msgEl.textContent = e.message; ok.disabled = false; }
     }, 'btn p');
     const topo = el('h3', '', 'Encerrar conferência ' + Q.idTxt(c.id));
-    const sub = el('p', 'nota', c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + '. Diga por que ela não foi concluída:');
+    const sub = el('p', 'nota', c.local + ' · ' + Q.nomeGrupo(Q.empresaDe(A.empresas(), c.empresa) || A.emp(), c.grupo) + '. Diga por que ela não foi concluída:');
     const linha = el('div', ''); linha.style.cssText = 'display:flex;justify-content:space-between;gap:8px';
     linha.append(botao('Cancelar', fechar, 'btn'), ok);
     d.append(topo, sub, ...radios, obs, msgEl, linha);
@@ -310,6 +310,43 @@
     return cx;
   }
 
+  /* Conferências abertas de dias anteriores, de todas as empresas liberadas: um aviso pequeno ao lado do título (24/12/2026). */
+  const esquecidas = () => (dados.conferencias || []).filter(c => !c.concluida && c.data < A.hoje() && Q.empresaDe(A.empresas(), c.empresa)).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+  function avisoEsquecidas() {
+    const n = esquecidas().length;
+    if (!n) return null;
+    const b = botao('', verEsquecidas, 'pilulaEsq');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/></svg>';
+    b.append(n + (n === 1 ? ' esquecida' : ' esquecidas')); b.title = 'Conferências abertas de dias anteriores';
+    return b;
+  }
+  function verEsquecidas() {
+    const d = el('dialog', 'dEsq'), corpo = el('div'), aviso = el('p', 'nota'); aviso.setAttribute('role', 'status');
+    d.dataset.icone = 'sino';
+    const desenhar = () => {
+      const l = esquecidas();
+      if (!l.length) return d.close();
+      corpo.replaceChildren(...l.map(c => {
+        const e = Q.empresaDe(A.empresas(), c.empresa), cx = el('div', 'cartaoJ'), bt = el('div', 'acoesJ');
+        const botaoDe = (t, faz, cls) => { const b = botao(t, faz, cls || ''); b.setAttribute('aria-label', t + ' a conferência ' + Q.idTxt(c.id)); return b; };
+        cx.append(el('b', '', c.local + ' · ' + Q.nomeGrupo(e, c.grupo)), el('div', 'nota', e.nome + ' · ' + Q.idTxt(c.id) + ' · ' + atraso(c.data).toLowerCase()));
+        bt.append(botaoDe('Abrir', () => { d.close(); dia = A.hoje(); dados.quando = 0; A.irPara(e.id, c.local); P.ir('inicio'); }));
+        if (pode()) bt.append(botaoDe('Encerrar', async () => {
+          aviso.textContent = 'Vendo se há contagem…';
+          try {
+            const r = await A.chamar('contagens', { auth: A.auth(), empresa: c.empresa, data: c.data });
+            if (Q.daConferencia(c, lerContagens(r)).length) return (aviso.textContent = 'A ' + Q.idTxt(c.id) + ' já tem contagem recebida. Abra para conferir e finalizar.');
+          } catch (x) { return (aviso.textContent = recusa(x)); }
+          d.close(); encerrarSemContagem(c);
+        }), botaoDe('Excluir', async () => { await excluir(c); desenhar(); }, 'x'));
+        cx.append(bt); return cx;
+      }));
+    };
+    d.append(el('h3', '', 'Conferências esquecidas'), corpo, aviso);
+    d.addEventListener('close', () => { d.remove(); P.depois(); });
+    document.body.append(d); d.showModal(); desenhar();
+  }
+
   P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
   P.telas.inicio = raiz => {
     /* O menu ⋮ aberto fica: esta tela se redesenha sozinha a cada atualização, e ele fechava no meio da escolha. */
@@ -321,7 +358,7 @@
     const bAtualizar = el('button', 'icone'); bAtualizar.type = 'button'; bAtualizar.title = 'Atualizar'; bAtualizar.setAttribute('aria-label', 'Atualizar');
     bAtualizar.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/></svg>';
     bAtualizar.onclick = () => P.atualizar();
-    const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), null, false, diaLongo(dia) + ' · ' + A.emp().nome);
+    const topo = cabecaAcao(dia === A.hoje() ? 'Conferências de hoje' : 'Conferências de ' + dataBR(dia), avisoEsquecidas(), false, diaLongo(dia) + ' · ' + A.emp().nome);
     const filtrosInicio = el('div', 'topoPc linha'); filtrosInicio.append(rotulo, empresaFiltro(() => { dados.quando = 0; avisoInicio = ''; }), bAtualizar, acoes);
     raiz.replaceChildren(topo, filtrosInicio);
     if (!A.servidor()) { semServidor(raiz); return; }
@@ -393,7 +430,7 @@
     return b;
   }
   async function excluir(c) {
-    if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
+    if (!confirm('Excluir a conferência ' + Q.idTxt(c.id) + ' (' + c.local + ' · ' + Q.nomeGrupo(Q.empresaDe(A.empresas(), c.empresa) || A.emp(), c.grupo) + ')? O número não será usado de novo.')) return;
     try { guardarLista((await A.chamar('excluirConferencia', { auth: A.auth(), id: c.id })).conferencias); copiarConf(dados.conferencias); }
     catch (e) { avisoInicio = recusa(e); }
     P.pintar();
@@ -417,7 +454,7 @@
       l.append(c, el('span', '', Q.nomeGrupo(e, g) + ' (' + Q.itens(e, local, g).length + ')')); nos.push(l);
     }
     if (!lista.length) nos.push(el('p', '', 'Este setor não tem itens.'));
-    $('nGrupos').replaceChildren(...nos);
+    $('nGrupos').replaceChildren(...nos); contarNova();
   }
   function locaisDaNova(local) {
     const e = A.empresas().find(x => x.id === $('nEmp').value), lista = C.locaisDe(e);
@@ -498,6 +535,9 @@
   }
   $('nEmp').onchange = () => locaisDaNova($('nLoc').value);
   $('nLoc').onchange = gruposDaNova;
+  /* O botão diz quantas conferências vai criar: uma para cada grupo marcado. */
+  const contarNova = () => { const n = $('nGrupos').querySelectorAll('input[data-g]:checked').length; $('nOk').textContent = n > 1 ? 'Criar ' + n + ' conferências' : 'Criar conferência'; };
+  $('nGrupos').addEventListener('change', contarNova);
   $('nForm').onsubmit = async ev => {
     ev.preventDefault();
     const e = A.empresas().find(x => x.id === $('nEmp').value), local = $('nLoc').value;
@@ -791,7 +831,7 @@
   /* Nova requisição, ou a edição de setor e grupos de uma que já existe. */
   function janelaRequisicao(r) {
     const empresa = el('select'), setor = el('select'), caixa = el('fieldset');
-    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome)));
+    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome))); empresa.dataset.emBotoes = setor.dataset.emBotoes = '';
     empresa.value = (r ? empDe(r) : A.emp()).id; empresa.disabled = !!r;
     const emp = () => A.empresas().find(x => x.id === empresa.value);
     const verGrupos = marcados => {
@@ -1192,7 +1232,7 @@
   }
   function janelaAgendamento(r) {
     const empresa = el('select'), setor = el('select'), caixa = el('fieldset'), resp = el('select'), ativo = el('input');
-    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome)));
+    empresa.replaceChildren(...A.empresas().map(x => opcao(x.id, x.nome))); empresa.dataset.emBotoes = setor.dataset.emBotoes = '';
     empresa.value = (r ? empDe(r) : A.emp()).id;
     const emp = () => A.empresas().find(x => x.id === empresa.value);
     const verGrupos = marcados => {
@@ -1225,8 +1265,9 @@
     });
     const horario = el('input'); horario.type = 'time'; horario.required = true; horario.value = r ? r.horario : '06:00';
 
+    const ladoALado = el('div', 'duoJ'); ladoALado.append(campoReq('Horário', horario), campoReq('Responsável', resp));
     janela(r ? 'Editar regra de agendamento' : 'Nova regra de agendamento',
-      [campoReq('Empresa', empresa), campoReq('Setor', setor), caixa, campoReq('Dias', diasCaixa), campoReq('Horário', horario), campoReq('Responsável (opcional)', resp), campoAtivo],
+      [campoReq('Empresa', empresa), campoReq('Setor', setor), caixa, campoReq('Dias', diasCaixa), ladoALado, campoAtivo],
       r ? 'Salvar' : 'Criar regra', async () => {
         const grupos = [...caixa.querySelectorAll('input:checked')].map(c => c.value);
         if (!grupos.length) return 'Marque pelo menos um grupo.';
@@ -1242,6 +1283,54 @@
       }] : null);
   }
 
+  /* Dias sem conferência (24/12/2026): nesses dias o banco não cria a conferência agendada (gerar_agendamentos, no
+     42-dias-sem-conferencia.sql). Sem empresa = vale para todas. */
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const rest = (caminho, opc) => window.Supa.rest('/dias_sem_conferencia' + caminho, opc);
+  async function janelaDias() {
+    const d = el('dialog', 'dDias'), mes = el('div', 'mesJ'), cal = el('div', 'calJ'), vale = el('select'), aviso = el('p', 'nota', 'Buscando…'), rotulo = el('label', 'nota', 'Vale para');
+    const hoje = A.hoje(), nomeMes = el('span'); nomeMes.setAttribute('aria-live', 'polite');
+    let ano = +hoje.slice(0, 4), m = +hoje.slice(5, 7) - 1, antes = null, agora = null, ids = {};
+    d.dataset.icone = 'calendario'; aviso.setAttribute('role', 'status');
+    vale.dataset.emBotoes = ''; vale.replaceChildren(...(A.souAdmin() ? [opcao('', 'Todas')] : []), ...A.empresas().map(e => opcao(C.nomeArq(e.nome), e.nome)));
+    vale.onchange = () => desenhar(); rotulo.append(vale);
+    const chave = dia => dia + '|' + vale.value, andar = n => { m += n; if (m < 0) { m = 11; ano--; } if (m > 11) { m = 0; ano++; } desenhar(); };
+    const seta = (t, n, r) => { const b = botao(t, () => andar(n), ''); b.setAttribute('aria-label', r); return b; };
+    mes.append(seta('‹', -1, 'Mês anterior'), nomeMes, seta('›', 1, 'Próximo mês'));
+    const ok = botao('Salvar', salvar, 'btn p'), pe = el('div'); ok.disabled = true; pe.append(ok);
+    function desenhar() {
+      nomeMes.textContent = MESES[m] + ' de ' + ano;
+      const vazios = new Date(ano, m, 1).getDay(), dias = new Date(ano, m + 1, 0).getDate();
+      cal.replaceChildren(...SEM.map(x => el('small', '', x[0])), ...Array.from({ length: vazios }, () => el('span')), ...Array.from({ length: dias }, (_, i) => {
+        const dia = ano + '-' + String(m + 1).padStart(2, '0') + '-' + String(i + 1).padStart(2, '0'), geral = !!agora && !!vale.value && agora.has(dia + '|');
+        const b = botao(String(i + 1), () => { const k = chave(dia); if (agora.has(k)) agora.delete(k); else agora.add(k); desenhar(); }, dia === hoje ? 'hojeJ' : '');
+        b.disabled = !agora || dia < hoje || geral; b.setAttribute('aria-pressed', !!agora && (geral || agora.has(chave(dia)))); b.setAttribute('aria-label', dataBR(dia));
+        if (geral) b.title = 'Marcado para todas as empresas';
+        return b;
+      }));
+    }
+    async function salvar() {
+      const novas = [...agora].filter(k => !antes.has(k)), saem = [...antes.keys()].filter(k => !agora.has(k));
+      if (!novas.length && !saem.length) return d.close();
+      ok.disabled = true; aviso.textContent = 'Salvando…';
+      try {
+        if (novas.length) await rest('', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(novas.map(k => { const [dia, emp] = k.split('|'); return { dia, empresa_id: emp ? ids[emp] : null, criado_por: A.usuario() }; })) });
+        if (saem.length) await rest('?id=in.(' + saem.map(k => antes.get(k)).join(',') + ')', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+        d.close();
+      } catch (e) { aviso.textContent = 'Não consegui salvar. ' + e.message; await ler().catch(() => {}); ok.disabled = !agora; }
+    }
+    async function ler() {
+      ids = (await window.Banco.carregar()).empresas;
+      const nome = Object.fromEntries(Object.entries(ids).map(([k, v]) => [v, k])), l = await rest('?select=id,dia,empresa_id&dia=gte.' + hoje + '&limit=1000');
+      antes = new Map((l || []).map(x => [x.dia + '|' + (x.empresa_id ? nome[x.empresa_id] : ''), x.id])); agora = new Set(antes.keys()); desenhar();
+    }
+    d.append(el('h3', '', 'Dias sem conferência'), mes, cal, rotulo, aviso, pe);
+    d.addEventListener('close', () => { d.remove(); P.depois(); });
+    document.body.append(d); d.showModal(); desenhar();
+    try { await ler(); aviso.textContent = ''; ok.disabled = false; }
+    catch (e) { aviso.textContent = 'Não consegui buscar os dias. ' + e.message; }
+  }
+
   /* Cadastros › Agendamentos: regras de geração automática, para quem pode conferir. */
   P.novoAgendamento = () => {
     if (!pode() || !A.servidor()) return null;
@@ -1254,6 +1343,7 @@
     if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
     if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
     const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
+    if (window.Supa.passe() && noBanco('agendamentos') && A.pode('inventario')) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
     /* Regra de empresa que este usuário não vê, ou que foi renomeada ou excluída. */
     const regras = ag.lista.filter(empDe), semEmpresa = ag.lista.length - regras.length;
     if (semEmpresa) nos.push(el('p', 'nota', semEmpresa + (semEmpresa === 1 ? ' regra é' : ' regras são') + ' de empresa que não aparece para o seu usuário.'));

@@ -621,12 +621,59 @@
     const falta = K.ajustes(atual).length;
     /* Já finalizada, voltando só para gravar na planilha: a pergunta não cabe. */
     if (falta && !finalizada(conf || {}) && !confirm(falta + ' item(ns) ainda não foram marcados como ajustados. Finalizar mesmo assim?')) return;
+    if (!finalizada(conf || {}) && !await perguntarMotivos()) return;
     if (!conf) return reconhecer();
     if (window.Faltas.temPlanilha($('emp').value, conf.local)) return abrirPlanilha([{ c: conf, linhas: atual.linhas, quem: atual.responsaveis, marcada: true }]);
     if (window.Faltas.ehAlmox($('emp').value, conf.local)) return abrirAlmox();
     if (window.Faltas.ehMotel($('emp').value)) return abrirMotelBloco(conf.local === C.ALMOX ? 'almox' : 'pdv');
     finalizar('');
   };
+  /* "Por que faltou?" (24/12/2026): em dezembro, 282 de 289 faltas ficaram sem motivo e a tela Perdas não tinha o que mostrar.
+     Pergunta só das maiores, uma por vez, com um toque. Pular é livre; fechar no × desiste de finalizar.
+     Devolve false só quando a pessoa desistiu. */
+  const QUANTAS_FALTAS = 5;
+  const ICONE_MOTIVO = { perda: 'M8 3h8l-1 7a3 3 0 0 1-6 0zM12 13v7M8 20h8', vencido: 'M5 6h14v14H5zM5 10h14M10 13l4 4M14 13l-4 4', consumo: 'M5 9h11v5a5 5 0 0 1-11 0zM16 10h2a2 2 0 0 1 0 5h-2',
+    transf: 'M4 9h14M14 5l4 4-4 4M20 16H6M10 12l-4 4 4 4', lanc: 'M4 20l1-4L16 5l3 3L8 19z', congelada: 'M12 3v18M4 7l16 10M20 7L4 17', choca: 'M9 3h6v4l2 4v10H7V11l2-4z', nid: 'M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18h.01' };
+  function perguntarMotivos() {
+    const faltas = atual.linhas.filter(l => l.tipo === 'falta' && K.etapa(l) !== 'recontagem' && C.semMotivo(l.motivos, l.dif) > 0)
+      .sort((a, b) => a.dif - b.dif).slice(0, QUANTAS_FALTAS);
+    if (!faltas.length) return Promise.resolve(true);
+    return new Promise(responder => {
+      const d = el('dialog', 'dMotivo'), passos = el('div', 'passosJ'), corpo = el('div'), aviso = el('p', 'nota'), pular = botao('Pular', () => andar(), 'pularJ');
+      let n = 0;
+      d.dataset.icone = 'lista'; aviso.setAttribute('role', 'status');
+      const sair = certo => { if (d.open) d.close(); d.remove(); responder(certo); };
+      d.addEventListener('close', () => sair(false));
+      d.addEventListener('cancel', e => { e.preventDefault(); if (!pular.disabled) sair(false); });
+      const andar = () => { if (++n >= faltas.length) return sair(true); desenhar(); };
+      const travar = sim => d.querySelectorAll('button').forEach(b => { b.disabled = sim; });
+      function desenhar() {
+        const l = faltas[n], topo = el('div', 'faltaJ'), grade = el('div', 'gradeJ');
+        aviso.textContent = '';
+        passos.replaceChildren(...faltas.map((_, i) => el('i', i <= n ? 'on' : '')));
+        passos.setAttribute('aria-label', 'Falta ' + (n + 1) + ' de ' + faltas.length);
+        topo.append(el('strong', '', C.sinal(l.dif)), el('b', '', l.nome));
+        grade.append(...C.motivosPara(l.dif).map(([m, nome]) => {
+          const b = botao('', async () => {
+            const resto = C.semMotivo(l.motivos, l.dif), lista = (l.motivos || []).map(x => Object.assign({}, x)), ja = lista.find(x => x.m === m);
+            if (ja) ja.q = C.arred(ja.q + resto); else lista.push({ m, q: resto });
+            b.classList.add('on'); travar(true); aviso.textContent = 'Salvando…';
+            try {
+              const r = await pedir('marcar', { data: base.data, item: l.chave, campos: { motivos: lista }, quando: hoje() + ' ' + agora() });
+              marcas = r.marcas; recalcular(); travar(false); andar();
+            } catch (e) { b.classList.remove('on'); travar(false); aviso.textContent = 'O motivo não foi salvo. ' + e.message + ' Tente de novo ou pule.'; }
+          });
+          b.innerHTML = '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONE_MOTIVO[m] + '"/></svg></span>';
+          b.append(nome); return b;
+        }));
+        corpo.replaceChildren(topo, grade);
+      }
+      passos.setAttribute('role', 'img');
+      const desistir = botao('Cancelar', () => sair(false));   /* vira o × (janelas.js) */
+      d.append(el('h3', '', 'Por que faltou?'), passos, corpo, aviso, pular, desistir);
+      desenhar(); document.body.append(d); d.showModal();
+    });
+  }
   /* Sem ID: descobre de quais conferências abertas são as contagens da tela. */
   async function reconhecer() {
     const v = vez, data = atual.data;

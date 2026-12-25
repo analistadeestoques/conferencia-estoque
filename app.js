@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 190;
+  const VERSAO = 191;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1709,8 +1709,8 @@
     const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
     const conf = confDe(emp(), localAtual(), famNome($('fGrupo').value));
     $('fOnde').textContent = (conf ? Q.idTxt(conf.id) + ' · ' : '') + emp().nome + ' · ' + localAtual() + ' · ' + estado.usuario;
-    $('fResumo').textContent = r.total + ' itens · ' + r.contados + ' contados · ' + r.nao_contado + ' não contados'
-      + (cego ? '' : ' · faltas: ' + r.falta + ' · sobras: ' + r.sobra);
+    $('fResumo').textContent = cego ? '' : 'Faltas: ' + r.falta + ' · Sobras: ' + r.sobra;
+    $('fConta').replaceChildren(...[[r.contados, r.contados === 1 ? 'contado' : 'contados'], [r.nao_contado, r.nao_contado === 1 ? 'falta' : 'faltam']].map(([q, t]) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = q; d.append(b, t); return d; }));
     /* Etapa 5: toda contagem precisa de uma conferência, senão não há como
        comparar o banco com a planilha. Decidido com o usuário em 17/12/2026. */
     if (!conf) {
@@ -2407,19 +2407,15 @@
   /* No computador não há janela de menu: Cadastros e Configurações são telas. */
   $('bMenu').onclick = () => { if (window.PC && window.PC.desk()) return window.PC.pintar(); ajustarMenu(); $('dMenu').showModal(); };
   $('mNov').onclick = () => {
-    let dia = '', cartao;
-    $('nLista').textContent = '';
-    for (const [v, data, texto] of window.NOVIDADES || []) {
-      if (data !== dia) {
-        dia = data;
-        const h = document.createElement('h4'); h.textContent = data;
-        cartao = document.createElement('div'); cartao.className = 'cartao';
-        $('nLista').append(h, cartao);
-      }
-      const linha = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span');
-      n.textContent = 'v' + rotuloVersao(v); t.textContent = texto;
-      linha.append(n, t); cartao.append(linha);
-    }
+    /* Só o título de cada versão; o texto abre no toque. O título é o começo do texto, até os dois-pontos ou a primeira frase. */
+    $('nLista').replaceChildren(...(window.NOVIDADES || []).map(([v, data, texto], i) => {
+      const d = document.createElement('details'), s = document.createElement('summary'), n = document.createElement('b'), t = document.createElement('span'), p = document.createElement('p');
+      const m = /^([^:.]{3,48}):\s+(.+)$/s.exec(texto);
+      d.className = 'novJ'; d.open = i === 0;
+      n.textContent = rotuloVersao(v); const resto = m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : texto;
+      t.textContent = m ? m[1] : 'Melhorias'; const sub = document.createElement('small'); sub.textContent = resto; t.append(sub); p.textContent = data + ' · ' + resto;
+      s.append(n, t); d.append(s, p); return d;
+    }));
     fechar(); $('dNov').showModal(); $('dNov').scrollTop = 0;
   };
 

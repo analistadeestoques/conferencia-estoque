@@ -1,0 +1,49 @@
+/* O padrão das janelas (24/12/2026), igual nas duas páginas: topo azul com ícone e ×, escolhas em botões e um botão
+   principal. Quem monta o topo é o janelas.js. As cores são as mesmas variáveis das páginas. */
+:root{--jan-azul:#23406f;--jan-falta:#a3381c;--jan-media:#d07a35;--jan-baixa:#d9ab5b}
+dialog.janela{padding:0 24px 22px!important;border:0;border-radius:18px}
+dialog.janela>.topo{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px!important;margin:0 -24px 16px!important;padding:13px 20px!important;background:linear-gradient(135deg,var(--topo),var(--jan-azul));color:#fff;border-radius:18px 18px 0 0}
+dialog.janela>.topo h3{flex:1;min-width:0;margin:0;color:#fff;font-size:18px;overflow-wrap:anywhere}
+dialog.janela .iconeJ{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex:none}
+dialog.janela .iconeJ svg,dialog.janela .xJ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog.janela .xJ,dialog.janela>.topo .ic{width:44px;height:44px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:#fff!important;display:grid;place-items:center;border-radius:10px;flex:none}
+dialog.janela .xJ{margin-right:-10px}dialog.janela .xJ:hover,dialog.janela>.topo .ic:hover{background:rgba(255,255,255,.15)!important}
+dialog.janela>.topo>button:not(.ic):not(.xJ){min-height:40px;padding:0 12px;background:rgba(255,255,255,.14);border:0;color:#fff;font-size:14px}
+dialog.janela .foraJ{display:none!important}
+dialog.janela .peJ{display:flex!important;flex-wrap:wrap;gap:9px;margin-top:16px;justify-content:stretch}dialog.janela .peJ>button{flex:1 1 140px;min-height:46px;height:auto;border-radius:10px;padding:8px 12px;white-space:normal}
+/* Escolhas em botões. */
+.botoesJ{display:flex;flex-wrap:wrap;gap:8px;margin-top:5px}.botoesJ button{min-height:40px;padding:0 14px;border:1px solid var(--bd-forte,var(--bd-2));border-radius:99px;background:none;font-size:14px;font-weight:400;color:var(--tx)}
+.botoesJ button[aria-pressed=true]{background:var(--jan-azul);border-color:var(--jan-azul);color:#fff;font-weight:600}.botoesJ button[aria-pressed=true]::before{content:"✓ "}
+dialog.janela fieldset.marcasJ{border:0;padding:0;margin:12px 0 0;max-height:none;display:flex;flex-wrap:wrap;gap:8px;overflow:visible}dialog.janela fieldset.marcasJ legend{padding:0;margin-bottom:5px;font-size:13px;font-weight:400;color:var(--mut)}
+dialog.janela .marcasJ label{position:relative;display:inline-flex;align-items:center;min-height:40px;width:auto;margin:0;padding:0 14px;border:1px solid var(--bd-forte,var(--bd-2));border-radius:99px;font-size:14px;font-weight:400;cursor:pointer}
+dialog.janela .marcasJ input[type=checkbox]{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+dialog.janela .marcasJ label:has(:checked){background:var(--jan-azul);border-color:var(--jan-azul);color:#fff;font-weight:600}dialog.janela .marcasJ label:has(:checked)::before{content:"✓";margin-right:6px}dialog.janela .marcasJ label:has(:focus-visible){outline:2px solid var(--ouro);outline-offset:2px}
+.cartaoJ{border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:9px}.acoesJ{display:flex;gap:8px;margin-top:11px}.acoesJ button{flex:1;min-height:42px;padding:0 8px;font-size:14px}.acoesJ .x{color:var(--tx-falta);border-color:var(--tx-falta)}
+.contaJ{display:flex;gap:10px;margin-top:12px}.contaJ div{flex:1;border:1px solid var(--bd);border-radius:14px;padding:9px;text-align:center;font-size:13px;color:var(--mut)}.contaJ b{display:block;font-size:20px;color:var(--tx)}
+/* Por que faltou? */
+.dMotivo{width:min(440px,94vw)}.passosJ{display:flex;gap:6px;justify-content:center;margin-bottom:10px}.passosJ i{width:26px;height:5px;border-radius:9px;background:var(--bd)}.passosJ .on{background:var(--ouro)}
+.faltaJ{text-align:center;margin-bottom:14px}.faltaJ strong{display:block;font-size:34px;line-height:1.15;color:var(--tx-falta)}.faltaJ b{font-size:17px;overflow-wrap:anywhere}
+.gradeJ{display:grid;grid-template-columns:1fr 1fr;gap:9px}.gradeJ button{display:flex;gap:10px;align-items:center;min-height:58px;padding:9px 11px;border:1px solid var(--bd);border-radius:13px;background:none;color:var(--tx);text-align:left;font-size:14px;font-weight:600;line-height:1.15}.gradeJ button:hover,.gradeJ .on{border-color:var(--ouro);box-shadow:0 0 0 1px var(--ouro)}
+.gradeJ span{width:34px;height:34px;border-radius:10px;background:var(--suave);display:grid;place-items:center;flex:none}.gradeJ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pularJ{display:block;margin:12px auto 0;border:0!important;background:none!important;box-shadow:none;color:var(--mut)!important;min-height:44px}
+/* Dias sem conferência */
+.dDias{width:min(430px,94vw)}.mesJ{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:700;margin-bottom:8px}.mesJ button{width:44px;min-height:44px;padding:0;border:0;background:none;font-size:22px;color:var(--tx)}.mesJ span{min-width:170px;text-align:center}
+.calJ{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-bottom:12px}.calJ small{color:var(--mut);font-size:12px}.calJ button{min-height:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--tx);font-weight:400;font-size:15px}.calJ button:hover:enabled{background:var(--suave)}.calJ button:disabled{color:var(--mut);opacity:.55;cursor:default}.calJ .hojeJ{outline:2px solid var(--ouro);outline-offset:-2px}.calJ button[aria-pressed=true]{background:var(--jan-falta);color:#fff;font-weight:700;opacity:1}
+/* Aviso no Início e abas de Perdas */
+.pilulaEsq{display:inline-flex;gap:7px;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--aviso-bd);border-radius:99px;background:var(--aviso);color:var(--aviso-tx);font-size:14px;font-weight:600}.pilulaEsq svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dEsq{width:min(480px,94vw)}
+.abasP{display:flex;gap:26px;margin:4px 0 14px;border-bottom:1px solid var(--bd)}.abasP button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;box-shadow:none;min-height:42px;padding:0 2px;color:var(--mut);font-size:15px;font-weight:400}.abasP button[aria-pressed=true]{color:var(--tx);font-weight:600;border-bottom-color:var(--tx)}
+.linhaP{display:grid;grid-template-columns:minmax(130px,1fr) 1.6fr 96px;gap:18px;align-items:center;min-height:50px;border-top:1px solid var(--linha)}.linhaP:first-child{border-top:0}.linhaP.rep{grid-template-columns:28px 1.3fr 1.5fr 120px 180px}
+.nomeP{font-weight:600;min-width:0;overflow-wrap:anywhere}.nomeP small{display:block;font-weight:400;font-size:12.5px;color:var(--mut)}.barraP{height:10px;border-radius:9px;background:var(--suave);overflow:hidden}.barraP i{display:block;height:100%;border-radius:9px;background:var(--jan-baixa)}.barraP .media{background:var(--jan-media)}.barraP .alta{background:var(--jan-falta)}
+.quantoP{color:var(--mut)}.quantoP b{color:var(--tx)}.lugarP{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--suave);font-weight:700;font-size:13px}.lugarP.alta{background:var(--jan-falta);color:#fff}
+.ultP{display:flex;gap:5px}.ultP span{min-width:38px;padding:2px 5px;border-radius:7px;background:color-mix(in srgb,var(--tx-falta) 13%,transparent);color:var(--tx-falta);text-align:center;font-size:13px;font-weight:600}
+.duasP{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}.duasP h2{font-size:15px;margin:6px 0}@media(max-width:1100px){.duasP{grid-template-columns:1fr}}
+/* Novidades: o título de cada versão; o texto abre no toque. */
+.novJ{border:1px solid var(--bd);border-radius:14px;margin-bottom:8px}.novJ[open]{border-color:var(--ouro);box-shadow:0 0 0 1px var(--ouro)}.novJ summary{display:flex;gap:11px;align-items:center;min-height:48px;padding:6px 13px;cursor:pointer;list-style:none;font-weight:600}.novJ summary::-webkit-details-marker{display:none}.novJ summary>b{background:var(--jan-azul);color:#fff!important;border-radius:8px;padding:3px 9px;font-size:13px}.novJ summary small{display:block;font-weight:400;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.novJ[open] summary small{display:none}.novJ summary span{flex:1;min-width:0}.novJ summary::after{content:"";width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0 0}.novJ[open] summary::after{transform:rotate(225deg);margin-top:4px}.novJ p{margin:0;padding:0 13px 12px;font-size:14px;color:var(--mut)}
+.duoJ{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:430px){.duoJ{grid-template-columns:1fr;gap:0}}
+dialog.janela>.topo .avU:not([hidden])~.iconeJ{display:none}dialog.janela>.topo #iMenuR,dialog.janela>.topo #aMenu{color:var(--tx)}
+dialog.janela .diasSemana{display:flex;gap:6px;flex-wrap:nowrap;border:0;padding:0}dialog.janela .diasSemana label{flex:1;justify-content:center;padding:0;min-width:0}dialog.janela .diasSemana label:has(:checked)::before{content:none}
+dialog.janela .marcaCad{display:flex;align-items:center;gap:10px;margin-top:14px}dialog.janela .marcaCad input{width:20px;height:20px;min-height:0;margin:0;flex:none}
+dialog.janela.dNovoCad .btn.p{background:var(--ouro);border-color:var(--ouro);color:var(--ouro-tx)}
+dialog.janela .diasSemana label{flex-direction:row;min-height:40px!important}
+dialog.janela button.p{background:var(--ouro);border-color:var(--ouro);color:var(--ouro-tx)}
+dialog.janela input[type=file]{max-width:100%}
