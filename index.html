@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="189">
+<html lang="pt-BR" data-versao="190">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -99,16 +99,28 @@ header select{flex:1;min-width:150px;width:0}
 .usu.adm small{color:var(--ac-tx);font-weight:600}
 /* Usuários (24/12/2026): a lista mostra só os nomes; login, senha, empresas e permissões ficam na ficha de cada pessoa. */
 #dAdm{width:min(440px,94vw);padding:18px 24px 24px}#dAdm .topo{gap:0;margin-bottom:6px;position:relative}#dAdm .topo h3{overflow-wrap:anywhere}
-#dAdm .ic{width:44px;height:44px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center;border-radius:8px;flex:none}#dAdm .ic:hover{background:var(--bg);color:var(--tx)}#dAdm .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#dAdm #aMais svg{stroke-width:3.5}#dAdm #aX,.pessoaU .ic:last-child{margin-right:-12px}
-.pessoaU{display:flex;align-items:center;min-height:50px;border-top:1px solid var(--linha)}.pessoaU>span{flex:1;min-width:0;overflow-wrap:anywhere}.pessoaU .ic.so{margin-right:32px}
+#dAdm .ic{width:44px;height:44px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--mut);display:grid;place-items:center;border-radius:8px;flex:none}#dAdm .ic:hover{background:var(--bg);color:var(--tx)}#dAdm .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#dAdm #aMais svg{stroke-width:3.5}#dAdm #aX{margin-right:-12px}
+/* Cada pessoa: círculo com as iniciais e o nome; tocar abre e fecha os detalhes ali mesmo. */
+#dAdm{--av0:#23406f;--av1:#24786f;--av2:#7460ae;--av3:#a3502e;--av4:#8a5f18;--av5:#94406e}
+.avU{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;flex:none}.avU[data-c="0"]{background:var(--av0)}.avU[data-c="1"]{background:var(--av1)}.avU[data-c="2"]{background:var(--av2)}.avU[data-c="3"]{background:var(--av3)}.avU[data-c="4"]{background:var(--av4)}.avU[data-c="5"]{background:var(--av5)}
+.pessoaU{border:1px solid var(--bd);border-radius:14px;margin-bottom:9px;transition:border-color .2s,box-shadow .2s}.pessoaU.on{border-color:var(--ouro);box-shadow:0 0 0 1px var(--ouro)}
+.pessoaU .nomeU{display:flex;align-items:center;gap:13px;width:100%;min-height:64px;padding:10px 13px;border:0;background:none;box-shadow:none;text-align:left;font-weight:600}.pessoaU .nomeU>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.pessoaU .nomeU svg{width:20px;height:20px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;transition:transform .2s}.pessoaU.on .nomeU svg{transform:rotate(180deg)}
+.dentroU{padding:0 13px 13px;animation:abreU .2s ease-out}@keyframes abreU{from{opacity:0;transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.dentroU{animation:none}.pessoaU,.pessoaU .nomeU svg{transition:none}}
+.dentroU p{font-size:12px;margin:8px 0 6px}.tagsU{display:flex;flex-wrap:wrap;gap:6px}.tagsU span{background:var(--suave);border-radius:99px;padding:3px 11px;font-size:13px}.tagsU .emp{background:var(--av0);color:#fff}.tagsU .av{background:var(--alerta);color:var(--at-tx)}.tagsU+.tagsU{margin-top:6px}
+.acoesU{display:flex;gap:9px;margin-top:14px}.acoesU button{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px;padding:0 10px;font-size:14px}.acoesU svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.acoesU .x{border-color:var(--falta)}
+/* A ficha de quem está sendo alterado: topo colorido e escolhas em botões. */
+#dAdm.ficha{padding-top:0}#dAdm.ficha .topo{background:linear-gradient(135deg,var(--topo),var(--av0));color:#fff;margin:0 -24px 16px;padding:16px 24px;gap:12px}#dAdm.ficha .topo h3{color:#fff}#dAdm.ficha .ic#aX,#dAdm.ficha .ic#aLixo{color:#fff}#dAdm.ficha .ic#aX:hover,#dAdm.ficha .ic#aLixo:hover{background:rgba(255,255,255,.15)}#dAdm.ficha .topo #aLixo+#aX{margin-left:-12px}#aRosto{width:50px;height:50px;font-size:18px;border:2px solid rgba(255,255,255,.4)}
 #dAdm button.p{width:100%;margin-top:12px;height:46px}
 #aMenu{position:absolute;right:32px;top:44px;width:270px;background:var(--card);border:1px solid var(--bd-forte);border-radius:12px;padding:6px;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.18)}#aMenu[hidden]{display:none}#aMenu button{display:block;width:100%;text-align:left;border:0;background:none;box-shadow:none;border-radius:8px;padding:9px 12px}#aMenu button:hover{background:var(--bg)}
 #aMsg.bom{color:var(--tx-ok)}#aMsg:not(:empty){margin-top:10px}
 .rotU{display:block;font-size:13px;color:var(--mut);margin-bottom:12px}.rotU .pin{margin-top:4px;margin-bottom:0;width:100%;color:var(--tx);font-size:16px}
+.duoU{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:430px){.duoU{grid-template-columns:1fr}}
 .linhaSenha{display:block;position:relative}.linhaSenha .pin{padding-right:92px}.linhaSenha .ic{position:absolute;right:46px;bottom:1px}.linhaSenha .ic+.ic{right:2px}
 #aPend{margin:-6px 0 12px;font-size:13px;color:var(--at-tx)}
 #aEmp,#aPerm{border:0;margin:0 0 10px;padding:0}#aEmp legend,#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
-.caixasU{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.caixasU label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;line-height:1.2}.caixasU span{min-width:0}.caixasU input{flex:none;width:18px;height:18px;min-height:0;margin:0}
+.caixasU{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.caixasU label{position:relative;display:flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--bd-forte);border-radius:99px;font-size:14px;line-height:1.2;cursor:pointer}.caixasU input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.caixasU label:has(:checked){background:var(--av0);border-color:var(--av0);color:#fff;font-weight:600}.caixasU label:has(:checked) span::before{content:"✓ "}.caixasU label:has(:focus-visible){outline:2px solid var(--ouro);outline-offset:2px}
 #dVersao{width:min(360px,92vw);text-align:center;padding:22px 20px}
 #dVersao::backdrop{background:rgba(10,30,50,.7)}
 #dVersao h3{margin:10px 0 4px;font-size:20px}
@@ -914,7 +926,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 </dialog>
 
 <dialog id="dAdm" aria-labelledby="aTitulo">
-  <div class="topo"><h3 id="aTitulo">Usuários</h3>
+  <div class="topo"><span class="avU" id="aRosto" aria-hidden="true" hidden></span><h3 id="aTitulo">Usuários</h3>
     <button type="button" class="ic" id="aMais" aria-label="Mais opções" title="Mais opções" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
     <button type="button" class="ic" id="aLixo" aria-label="Excluir usuário" title="Excluir usuário" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
     <button type="button" class="ic" id="aX" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -926,8 +938,10 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
     <button type="button" class="p" id="aNovo">+ Adicionar usuário</button>
   </div>
   <form id="aForm" hidden>
-    <label class="rotU">Nome<input id="aNome" class="pin" placeholder="Nome e sobrenome" autocomplete="off" maxlength="60"></label>
-    <label class="rotU">Login<input id="aLogin" class="pin" placeholder="nome.sobrenome" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"></label>
+    <div class="duoU">
+      <label class="rotU">Nome<input id="aNome" class="pin" placeholder="Nome e sobrenome" autocomplete="off" maxlength="60"></label>
+      <label class="rotU">Login<input id="aLogin" class="pin" placeholder="nome.sobrenome" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40"></label>
+    </div>
     <div class="rotU"><label for="aPin">Senha provisória</label>
       <span class="linhaSenha">
         <input id="aPin" class="pin" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="60">

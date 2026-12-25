@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 189;
+  const VERSAO = 190;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1370,26 +1370,53 @@
     $('aLixo').hidden = !ficha || !editando || editando === estado.admin;
     $('aTitulo').textContent = !ficha ? 'Usuários' : editando || 'Novo usuário';
     $('aX').title = ficha ? 'Voltar' : 'Fechar'; $('aX').setAttribute('aria-label', $('aX').title);
+    $('dAdm').classList.toggle('ficha', ficha);
+    $('aRosto').hidden = !ficha;
+    if (ficha) { const r = rostoU(editando); $('aRosto').textContent = r.textContent; $('aRosto').dataset.c = r.dataset.c; }
     $('dAdm').scrollTop = 0;
   }
   const abrirForm = nome => { editar(nome); vistaU(true); $(nome ? 'aX' : 'aNome').focus(); };
   const fecharForm = () => { editar(''); vistaU(false); listaUsuarios(); };
-  const ICONE_U = { alterar: 'M4 20l1-4L16 5l3 3L8 19z', excluir: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' };
-  function listaUsuarios() {
-    const ordem = (estado.usuarios || []).slice().sort((x, y) => (y === estado.admin) - (x === estado.admin) || x.localeCompare(y, 'pt-BR'));
-    const icone = (tipo, rotulo, faz) => {
-      const b = el('button', 'ic'); b.type = 'button'; b.title = rotulo; b.onclick = faz;
+  const ICONE_U = { alterar: 'M4 20l1-4L16 5l3 3L8 19z', excluir: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', abrir: 'M6 9l6 6 6-6' };
+  const ordemU = () => (estado.usuarios || []).slice().sort((x, y) => (y === estado.admin) - (x === estado.admin) || x.localeCompare(y, 'pt-BR'));
+  /* Círculo com as iniciais. A cor sai do lugar da pessoa na lista, para vizinhos nunca repetirem. */
+  function rostoU(nome) {
+    const partes = nome.split(' ').filter(Boolean), r = el('span', 'avU');
+    r.textContent = !partes.length ? '+' : (partes[0][0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+    r.dataset.c = Math.max(0, ordemU().indexOf(nome)) % 6; r.setAttribute('aria-hidden', 'true');
+    return r;
+  }
+  let abertaU = '';
+  function detalhesU(n) {
+    const adm = n === estado.admin, d = el('div', 'dentroU'), ve = (estado.visiveis || {})[n], m = (estado.permissoes || {})[n] || C.PADRAO;
+    const tags = (lista, classe) => { const c = el('div', 'tagsU'); c.append(...lista.map(x => el('span', classe, x))); return c; };
+    const todas = adm || !ve || !ve.length || ve.length === estado.empresas.length;
+    d.append(el('p', '', 'Empresas'), tags(todas ? ['Todas'] : ve, 'emp'));
+    d.append(el('p', '', 'Pode fazer'), tags(adm ? ['Administrador, acessa tudo'] : C.PERMISSOES.filter(([id]) => m.includes(id)).map(([, r]) => r), ''));
+    if (!temPin(n) || !(estado.definida || {})[n]) d.append(tags(['Ainda não criou a própria senha'], 'av'));
+    const acoes = el('div', 'acoesU');
+    const botao = (tipo, rotulo, classe, faz) => {
+      const b = el('button', classe); b.type = 'button'; b.onclick = faz; b.setAttribute('aria-label', rotulo + ' ' + n);
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONE_U[tipo] + '"/></svg>';
-      return b;
+      b.append(rotulo); acoes.append(b);
     };
-    $('aLista').replaceChildren(...ordem.map(n => {
-      const d = el('div', 'pessoaU'), ed = icone('alterar', 'Alterar', () => abrirForm(n));
-      ed.setAttribute('aria-label', 'Alterar ' + n);
-      d.append(el('span', '', n), ed);
-      if (n === estado.admin) { ed.classList.add('so'); return d; }
-      const x = icone('excluir', 'Excluir', () => excluirUsuario(n));
-      x.setAttribute('aria-label', 'Excluir ' + n);
-      d.append(x);
+    botao('alterar', 'Alterar', '', () => abrirForm(n));
+    if (!adm) botao('excluir', 'Excluir', 'x', () => excluirUsuario(n));
+    d.append(acoes);
+    return d;
+  }
+  function listaUsuarios() {
+    $('aLista').replaceChildren(...ordemU().map(n => {
+      const on = abertaU === n, d = el('div', 'pessoaU' + (on ? ' on' : '')), b = el('button', 'nomeU');
+      b.type = 'button'; b.setAttribute('aria-expanded', on);
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONE_U.abrir + '"/></svg>';
+      b.prepend(rostoU(n), el('span', '', n));
+      b.onclick = () => {
+        abertaU = on ? '' : n; dizU(''); listaUsuarios();
+        const novo = $('aLista').children[ordemU().indexOf(n)];
+        novo.querySelector('.nomeU').focus(); novo.scrollIntoView({ block: 'nearest' });
+      };
+      d.append(b); if (on) d.append(detalhesU(n));
       return d;
     }));
   }
@@ -1465,7 +1492,7 @@
     try { aplicarUsuarios(await chamar('usuarios')); } catch (e) { return diz('Sem conexão: esta é a última lista salva neste aparelho.'); }
     listaUsuarios();
   }
-  $('mUsuarios').onclick = () => { if (!souAdmin()) return; $('dMenu').close(); fecharForm(); $('dAdm').showModal(); atualizarUsuarios(); };
+  $('mUsuarios').onclick = () => { if (!souAdmin()) return; $('dMenu').close(); abertaU = ''; fecharForm(); $('dAdm').showModal(); atualizarUsuarios(); };
   $('aForm').onsubmit = e => { e.preventDefault(); salvarUsuario(); };
   $('aExportar').onclick = () => {
     if (!souAdmin()) return;
