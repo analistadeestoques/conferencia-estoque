@@ -642,6 +642,7 @@
         celula(tr, el('span', 'sit' + (x.estado === 'pronto' ? ' ok' : ' pilula falta'), x.estado === 'outro' ? 'É do setor ' + x.local : x.estado === 'pulada' ? 'Não usada' : SITUACAO[x.estado]));
         return tr;
       }))];
+      if (todas.some(x => x.estado === 'invalido' && x.linha.filter(Boolean).length > 2)) nos.push(el('p', 'nota', 'Sem quantidade: copie a tabela junto com a linha de títulos (Código, Descrição, Saldo…).'));
       if (todas.some(x => x.estado === 'novo')) nos.push(el('p', 'nota', 'Item novo não entra: cadastre em Cadastros ou importe o Excel do sistema.'));
       if (prontas.length) nos.push(el('p', 'nota', 'Gravar substitui o saldo anterior dos grupos que aparecem acima, neste setor.'));
       caixa.replaceChildren(...nos);

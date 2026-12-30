@@ -1630,9 +1630,9 @@
       const r = C.importarCadastro(s, t, { removerAusentes: $('impR').checked, desligados: emp().desligados, excluidos: emp().excluidos, local, cat: C.catPara(emp(), local) });
       $('dres').textContent = r.novos + ' novos, ' + r.atualizados + ' atualizados, ' + r.removidos + ' removidos.' + bloco('Linhas ignoradas', r.ignorados);
     } else {
-      const vindos = saldoVindo(b => C.importarSaldo(b.empresas.find(e => e.id === emp().id).setores.find(x => x.id === s.id), t, local));
+      const vindos = saldoVindo(b => C.importarSaldo(b.empresas.find(e => e.id === emp().id).setores.find(x => x.id === s.id), t, local, C.locaisDe(emp())));
       let r;
-      const enviar = comSaldo(() => { r = C.importarSaldo(s, t, local); }, vindos);
+      const enviar = comSaldo(() => { r = C.importarSaldo(s, t, local, C.locaisDe(emp())); }, vindos);
       setTimeout(enviar, 0); /* depois de a tela gravar */
       $('dres').textContent = (r.casados ? 'Saldo carregado para ' + r.casados + ' itens. Itens deste setor e grupo sem saldo: ' + r.semSaldo + '.' : 'Nenhuma linha casou com os itens. O saldo anterior foi mantido.') +
         bloco('NÃO encontrados no cadastro', r.naoEncontrados) + bloco('Sem quantidade válida', r.invalidos) + bloco('Repetidos e somados', r.somados) + (r.casados ? avisoSaldo() : '');

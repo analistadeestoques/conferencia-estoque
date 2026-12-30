@@ -391,6 +391,37 @@
     if (!(i > 0)) i = custo > 1 ? custo - 1 : ultima;
     return { q: l.length > 1 && i < l.length ? numSistema(l[i]) : null, local };
   }
+  /* Títulos da coluna do saldo. "Saldo total" fica de fora: em alguns relatórios é valor em dinheiro. */
+  const TIT_SALDO = /^((quantidade|qtde?\.?|saldo)( (atual|disponivel|fisico|sistema|em estoque))?|estoque atual)$/;
+  const TIT_LOCAL = /^local( de estoque)?$/;
+  const numUnid = c => { const m = /^\s*(-?[\d.,]+)\s*(un|und|unid|kg|g|l|lt|ml|cx|pc|pct|ds|gf|fd)\.?\s*$/i.exec(String(c || '')); return m ? numSistema(m[1]) : null; };
+  /* Texto colado → [{ l, q, local }], sem as linhas de título. A tabela do e-mail do OMIE traz o saldo no meio
+     (Código, Descrição, Und, Saldo, Local, Família): com título vale a coluna dele; sem título, o único número da linha
+     depois do nome. Com dois números e sem título não adivinha: q fica null. locais = setores da empresa. */
+  function lerColado(texto, locais) {
+    const ls = linhas(texto), out = [], temTitulo = ls.some(ehCabecalho), daCasa = new Set((locais || []).map(chaveLocal));
+    let cab = null, colSaldo = -1, colLocal = -1;
+    for (const l of ls) {
+      if (ehCabecalho(l)) {
+        const t = l.map(norm);
+        cab = l; colSaldo = t.findIndex(c => TIT_SALDO.test(c)); colLocal = t.findIndex(c => TIT_LOCAL.test(c));
+        continue;
+      }
+      if (temTitulo && !cab && l.filter(Boolean).length === 1) continue; /* texto antes da tabela */
+      const alinhada = cab && l.length === cab.length, x = saldoDaLinha(l, cab ? colSaldo : -1);
+      let { q, local } = x;
+      if (q === null && l.length > 1 && !(alinhada && colSaldo > 0)) {
+        const resto = l.slice(nomeDaLinha(l) ? 2 : 1), nums = ler => resto.map(ler).filter(v => v !== null);
+        let n = nums(numSistema);
+        if (!n.length) n = nums(numUnid);
+        if (n.length === 1) q = n[0];
+      }
+      if (alinhada && colLocal > 0) local = (l[colLocal] || '').trim();
+      else if (!local) local = l.slice(2).find(c => c && daCasa.has(chaveLocal(c))) || '';
+      out.push({ l, q, local });
+    }
+    return out;
+  }
 
   /* ---- Saldo colado: casa pelo NOME; o código é só uma pista ---- */
   const FRACAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'mineral', 'un', 'und', 'unid', 'unidade']);
@@ -462,15 +493,10 @@
     if (Object.keys(sys).length) setor.sys = Object.assign(Object.fromEntries(Object.entries(setor.sys).filter(([id]) => !meus.has(id))), sys);
     return Object.keys(sys).length;
   }
-  function importarSaldo(setor, texto, local) {
+  function importarSaldo(setor, texto, local, locais) {
     const itens = setor.itens.filter(i => !local || localItem(i) === local);
-    let ls = linhas(texto);
-    /* Com título "Quantidade", vale a coluna dele. */
-    let coluna = -1;
-    if (ls.length && ehCabecalho(ls[0])) { coluna = ls[0].findIndex(c => /^(quantidade|qtde?\.?|saldo)$/.test(norm(c))); ls = ls.slice(1); }
     const sys = {}, naoEncontrados = [], invalidos = [], somados = [];
-    for (const l of ls) {
-      const { q, local: daLinha } = saldoDaLinha(l, coluna);
+    for (const { l, q, local: daLinha } of lerColado(texto, locais)) {
       if (q === null) { invalidos.push(l.join(' | ')); continue; }
       if (local && daLinha && chaveLocal(daLinha) !== chaveLocal(local)) { naoEncontrados.push(l.join(' | ') + ' (é do setor ' + daLinha + ')'); continue; }
       const r = casarSaldo(itens.map(it => ({ it })), l);
@@ -1160,6 +1186,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, editarProduto, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, editarProduto, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, lerColado, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

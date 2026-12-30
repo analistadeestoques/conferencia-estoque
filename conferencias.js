@@ -73,11 +73,8 @@
 
   /* Linhas coladas do OMIE: casa cada uma com um item do setor, sem gravar nada. */
   function lerSaldo(empresa, local, texto) {
-    let ls = C.linhas(texto), coluna = -1;
-    if (ls.length && C.ehCabecalho(ls[0])) { coluna = ls[0].findIndex(c => /^(quantidade|qtde?\.?|saldo)$/.test(C.norm(c))); ls = ls.slice(1); }
     const daqui = itens(empresa, local);
-    return ls.map(l => {
-      const { q, local: daLinha } = C.saldoDaLinha(l, coluna);
+    return C.lerColado(texto, C.locaisDe(empresa)).map(({ l, q, local: daLinha }) => {
       const x = { linha: l, omie: C.nomeDaLinha(l) || l[0] || '', cod: l[0] || '', nome: C.nomeDaLinha(l) || l[0] || '', un: '', q, s: null, it: null, estado: 'pronto' };
       if (q === null) x.estado = 'invalido';
       else if (daLinha && C.chaveLocal(daLinha) !== C.chaveLocal(local)) { x.estado = 'outro'; x.local = daLinha; }
