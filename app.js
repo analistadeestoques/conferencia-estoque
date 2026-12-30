@@ -727,6 +727,8 @@
   }
   /* Senha: evita contar no nome de outra pessoa por engano. Não é segurança forte. */
   const cadastrado = nome => (estado.usuarios || []).find(n => C.norm(n) === C.norm(nome));
+  /* Com as pessoas no banco, a senha embaralhada dos outros não vem para este aparelho: vale o que o banco diz. */
+  const criouSenha = nome => (pessoasNoBanco() || temPin(nome)) && !!(estado.definida || {})[nome];
   const temPin = nome => !!(nome && estado.pins && estado.pins[nome]);
   /* O Google manda só um verificador da senha (v:…), que não serve para entrar. A senha embaralhada fica só no aparelho de quem entrou. */
   const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -1160,7 +1162,14 @@
   /* Aguardando: ainda não iniciada, ou com recontagem pedida. */
   const pendente = c => { const s = situacaoConf(c); return s.recontar > 0 || (!s.enviada && !(infoLista().iniciadas || {})[c.id]); };
   /* Iniciar só com a autorização de quem conta; conferência já iniciada abre direto. */
+  /* O banco só recebe contagem de quem tem "Conferir contagens". Avisa antes: a pessoa contava tudo e só no fim era recusada. */
+  function podeContar() {
+    if (pode('conferir')) return true;
+    alert('O seu usuário não pode enviar contagem. Peça ao administrador para marcar “Conferir contagens” no seu cadastro.');
+    return false;
+  }
   function iniciarConf(c) {
+    if (!podeContar()) return;
     const e = Q.empresaDe(estado.empresas, c.empresa), s = situacaoConf(c), iniciada = !!(infoLista().iniciadas || {})[c.id] || s.recontar > 0;
     const outra = e.id !== emp().id;
     if (!iniciada) {
@@ -1349,7 +1358,7 @@
   function editar(nome) {
     editando = nome;
     $('aPin').placeholder = nome ? 'Vazia mantém a atual' : '6 ou mais caracteres';
-    $('aPend').hidden = !nome || (temPin(nome) && !!(estado.definida || {})[nome]);
+    $('aPend').hidden = !nome || criouSenha(nome);
     $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; dizU('');
     const marcas = (estado.permissoes || {})[nome] || C.PADRAO;
     $('aPerm').hidden = !!nome && nome === estado.admin;
@@ -1414,7 +1423,7 @@
     const todas = adm || !ve || !ve.length || ve.length === estado.empresas.length;
     d.append(el('p', '', 'Empresas'), tags(todas ? ['Todas'] : ve, 'emp'));
     d.append(el('p', '', 'Pode fazer'), tags(adm ? ['Administrador, acessa tudo'] : C.PERMISSOES.filter(([id]) => m.includes(id)).map(([, r]) => r), ''));
-    if (!temPin(n) || !(estado.definida || {})[n]) d.append(tags(['Ainda não criou a própria senha'], 'av'));
+    if (!criouSenha(n)) d.append(tags(['Ainda não criou a própria senha'], 'av'));
     const acoes = el('div', 'acoesU');
     const botao = (tipo, rotulo, classe, faz) => {
       const b = el('button', classe); b.type = 'button'; b.onclick = faz; b.setAttribute('aria-label', rotulo + ' ' + n);
@@ -1838,7 +1847,7 @@
     $('fMsg').classList.toggle('bom', !erro);
     $('fMsg').textContent = !erro ? '✔ Contagem enviada para conferência no computador.'
       : erro.semRede ? 'Sem internet: ficou PENDENTE e será enviado quando a conexão voltar, com o app aberto.'
-      : 'Ficou PENDENTE. O Google recusou: ' + erro.message;
+      : 'Ficou PENDENTE. O envio foi recusado: ' + erro.message;
   };
   $('bPend').onclick = async () => {
     const erro = await enviarFila();
@@ -3041,7 +3050,7 @@
     executar: (fn, texto) => { const antes = JSON.stringify(estado); let r; try { r = fn(); } catch (e) { return alert(e.message); } if (!r) return; gravar(); oferecerDesfazer(texto, () => { estado = JSON.parse(antes); gravar(); }); }
   };
   Object.assign(window.App, { cad, loc, irPara, ajustarMenu, unidades,
-    contarAqui: c => { if (!abrirConf(c)) return false; contandoAqui = c; lista(); return true; },
+    contarAqui: c => { if (!podeContar() || !abrirConf(c)) return false; contandoAqui = c; lista(); return true; },
     pararDeContar: () => { contandoAqui = null; },
     finalizar: () => $('bFim').onclick(),
     novoNome: tela => { if (TELAS[tela].criar()) gravar(); },

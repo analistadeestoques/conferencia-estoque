@@ -332,13 +332,19 @@
       let confId = null;
       try { confId = await idDaConferencia(numero); } catch (e) { r.erros.push('conferência ' + numero + ': ' + e.message); continue; }
       if (!confId) continue;           /* ainda não espelhada: entra na próxima */
-      const linhas = [];
-      for (const { it, local } of itensDoApp(estado, nomeEmpresa, g.local, g.grupo)) {
-        const q = g.itens[window.Comparar.chave(it)];
-        if (typeof q !== 'number') continue;
-        const item = idItem(m, empresaId, C.chaveLocal(local), it);
-        if (item) linhas.push({ conferencia_id: confId, item_id: item, quantidade: q });
-      }
+      const linhas = [], montar = () => {
+        let faltou = false; linhas.length = 0;
+        for (const { it, local } of itensDoApp(estado, nomeEmpresa, g.local, g.grupo)) {
+          const q = g.itens[window.Comparar.chave(it)];
+          if (typeof q !== 'number') continue;
+          const item = idItem(m, empresaId, C.chaveLocal(local), it);
+          if (item) linhas.push({ conferencia_id: confId, item_id: item, quantidade: q }); else faltou = true;
+        }
+        return faltou;
+      };
+      /* Item cadastrado há poucos minutos em outro aparelho: o de-para daqui ainda não o tem, e o saldo dele sumia da
+         conferência depois de finalizada (a falta virava OK). Lê de novo antes de desistir. */
+      if (montar()) { try { m = await carregar(true); montar(); } catch (e) { /* segue com os que tem */ } }
       try {
         if (linhas.length) {
           await SB.rest('/saldos_conferencia?on_conflict=conferencia_id,item_id', {
@@ -732,7 +738,7 @@
     const c = SB.cfg();
     if (!c || !c.contagem || !SB.passe() || !arquivo || !contagem) { r.desligado = true; return r; }
     let m;
-    try { m = await carregar(); } catch (e) { r.erros.push(e.message); return r; }
+    try { m = await carregar(); } catch (e) { r.erros.push(e.message); r.semRede = !!e.semRede; return r; }
     const empresaId = m.empresas[contagem.empresa];
     if (!empresaId) { r.erros.push('empresa ' + contagem.empresa + ' não existe no banco'); return r; }
     try {
@@ -744,7 +750,7 @@
           conteudo: contagem, gravado_em: new Date().toISOString() }])
       });
       r.gravada = true;
-    } catch (e) { r.erros.push(e.message); }
+    } catch (e) { r.erros.push(e.message); r.semRede = !!e.semRede; }
     return r;
   }
 

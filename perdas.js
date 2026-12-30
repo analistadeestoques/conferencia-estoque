@@ -22,7 +22,7 @@
         if (!(i.dif < 0)) continue;
         const mot = i.mot || [];
         if (C.semMotivo(mot, i.dif) > 0) sem++;
-        for (const m of mot) if (PERDA.includes(m.m) && m.q > 0) linhas.push({ data: r.data, empresa: r.empresa, local: i.local || '', nome: i.nome, cod: i.cod || '', motivo: m.m, q: m.q, quem: i.motPor || (quemDe ? quemDe(r) : '') });
+        for (const m of mot) if (PERDA.includes(m.m) && m.q > 0) linhas.push({ data: r.data, empresa: r.empresa, local: i.local || '', nome: i.nome, cod: i.cod || '', motivo: m.m, q: m.q, quem: (quemDe && quemDe(r)) || i.motPor || '' });
       }
     }
     linhas.sort((a, b) => b.data.localeCompare(a.data) || a.nome.localeCompare(b.nome, 'pt-BR'));

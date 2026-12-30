@@ -153,7 +153,7 @@
      rotulo: 'grupo' | 'setor' | 'empresa'; salvar(novoNome); excluidas: [[texto, fn, msg]] */
   function editarCad(rotulo, nome, salvar, excluidas) {
     const d = el('dialog'), f = el('form', 'fGrupo');
-    const topo = el('div', 'topo'), fechar = botao('Fechar', () => d.close()); topo.append(el('h3', '', 'Editar ' + rotulo), fechar);
+    const topo = el('div', 'topo'); topo.append(el('h3', '', 'Editar ' + rotulo));   /* o × vem do Cancelar (janelas.js) */
     const erro = el('div', 'erroCad'); erro.setAttribute('role', 'alert');
     const rot = el('label', '', 'Nome'), campo = el('input'); campo.value = nome; campo.autocomplete = 'off'; rot.append(campo);
     const l1 = el('div', 'row'), ok = el('button', 'p', 'Salvar'); ok.type = 'submit'; l1.append(ok, botao('Cancelar', () => d.close()));

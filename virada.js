@@ -86,12 +86,21 @@
     headers: { Prefer: (conflito ? 'resolution=merge-duplicates,' : '') + 'return=minimal' },
     body: JSON.stringify(linhas)
   });
-  const mudar = (tabela, filtro, dados) => rest('/' + tabela + '?' + filtro, {
-    method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(dados)
-  });
+  /* Quando a regra do banco não deixa, mudar e apagar não dão erro: só não mexem em nenhuma linha. Sem conferir isto, a
+     tela dizia "finalizada" ou "excluída" com o banco igual ao que era (30/12/2026). Por isso pedem a linha de volta. */
+  const mexeu = (linhas, oQue) => {
+    if (Array.isArray(linhas) && linhas.length) return;
+    throw new Error('O banco não ' + oQue + '. O seu usuário não tem essa permissão, ou o registro já não existe.');
+  };
+  const mudar = async (tabela, filtro, dados) => mexeu(await rest('/' + tabela + '?' + filtro + '&select=numero', {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(dados)
+  }), 'gravou a mudança');
   const apagar = (tabela, filtro) => rest('/' + tabela + '?' + filtro, {
     method: 'DELETE', headers: { Prefer: 'return=minimal' }
   });
+  const apagarNumero = async (tabela, filtro) => mexeu(await rest('/' + tabela + '?' + filtro + '&select=numero', {
+    method: 'DELETE', headers: { Prefer: 'return=representation' }
+  }), 'excluiu');
   const numeroNovo = alvo => rest('/rpc/proximo_numero_' + alvo, { method: 'POST', body: '{}' });
 
   /* ====================================================================
@@ -251,8 +260,8 @@
     const linha = await umaConf(d.id);
     /* contagens, motivos e saldo guardado saem junto (as chaves estrangeiras
        são "on delete cascade"). O resultado não tem chave, então sai aqui. */
+    await apagarNumero('conferencias', 'id=eq.' + linha.id);
     try { await apagar('resultados', 'conferencia=eq.' + Number(d.id)); } catch (e) { /* pode não haver */ }
-    await apagar('conferencias', 'id=eq.' + linha.id);
     return { ok: true, conferencias: await todasConf() };
   }
 
@@ -283,6 +292,7 @@
     let obj = null;
     try { obj = JSON.parse(arq.conteudo); } catch (e) { throw new Error('A contagem não pôde ser lida.'); }
     const r = await BA().gravarContagem(arq.nome, obj, loginDe(obj.usuario || usuario()));
+    if (r && r.semRede) throw Object.assign(new Error('O banco não respondeu.'), { semRede: true });
     if (!r || !r.gravada) throw new Error('A contagem não foi gravada no banco. ' + ((r && r.erros || []).join(' ') || ''));
     return { ok: true };
   }
@@ -581,7 +591,7 @@
   }
 
   async function excluirRequisicao(d) {
-    await apagar('requisicoes', 'numero=eq.' + Number(d.id));
+    await apagarNumero('requisicoes', 'numero=eq.' + Number(d.id));
     return { ok: true, requisicoes: await listaRequisicoes() };
   }
 
@@ -607,7 +617,7 @@
     return { ok: true, agendamentos: await listaAgendamentos() };
   }
   async function excluirAgendamento(d) {
-    await apagar('agendamentos', 'numero=eq.' + Number(d.id));
+    await apagarNumero('agendamentos', 'numero=eq.' + Number(d.id));
     return { ok: true, agendamentos: await listaAgendamentos() };
   }
   const agendamentos = async () => ({ ok: true, agendamentos: await listaAgendamentos() });

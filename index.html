@@ -723,6 +723,8 @@ body{padding-left:160px}#lado{width:160px;padding:16px 8px 64px}footer{left:160p
 #pc .doDia :is(th,td):is(:nth-child(4),:nth-child(7)){display:none}
 #pc .doDia table th,#pc .doDia table td{padding:10px 6px;font-size:13px}#pc .doDia .btn.fixo{width:112px}#pc .doDia td.acoes>*{margin-left:0}
 }
+/* Letra "Muito grande" num computador comum: o mesmo corte, senão os botões da linha saem da tela. */
+@media (max-width:1499px) and (pointer:fine){html[data-letra=gg] #pc .doDia :is(th,td):is(:nth-child(4),:nth-child(7)){display:none}}
 @media (max-width:899px) and (pointer:fine){
 #pc .doDia :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
 #pc .doDia{padding:4px 6px}#pc .doDia .btn.fixo{width:92px;white-space:normal;line-height:1.15}#pc .doDia .pilula{white-space:normal}

@@ -338,7 +338,8 @@
             if (Q.daConferencia(c, lerContagens(r)).length) return (aviso.textContent = 'A ' + Q.idTxt(c.id) + ' já tem contagem recebida. Abra para conferir e finalizar.');
           } catch (x) { return (aviso.textContent = recusa(x)); }
           d.close(); encerrarSemContagem(c);
-        }), botaoDe('Excluir', async () => { await excluir(c); desenhar(); }, 'x'));
+        }));
+        if (A.pode('excluir')) bt.append(botaoDe('Excluir', async () => { await excluir(c); desenhar(); }, 'x'));
         cx.append(bt); return cx;
       }));
     };
@@ -394,7 +395,7 @@
         if (!c.concluida) {
           /* Sugestão nº 23: mandar uma conferência sozinha, sem esperar as outras do dia ficarem prontas. */
           if (!c.enviada && pode()) opcoesLinha.push(['Enviar esta para o celular', () => enviar(null, c)]);
-          if (!s.r || !s.r.enviadas || Q.emRecontagem(s.r)) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
+          if (pode() && (!s.r || !s.r.enviadas || Q.emRecontagem(s.r))) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
           /* Antes do envio o saldo tem botão na linha; depois, fica aqui para atualizar. */
           if (c.enviada && A.identificado() && A.pode('importar')) opcoesLinha.push(['Informar saldo', () => abrirSaldo(c)]);
           if (s.encerrar) opcoesLinha.push(['Encerrar', () => encerrarSemContagem(c)]);
@@ -718,7 +719,7 @@
       let r; try { r = await A.colarItens(e.id, local, grupo.id, vao.map(x => x.l)); }
       catch (x) { bGravar.disabled = false; return alert('Os itens não foram gravados. ' + x.message); }
       ci.texto = ''; ci.escolhas = {};
-      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + (fora ? ', ' + fora + (fora === 1 ? ' não criado (já está em outro grupo)' : ' não criados (já estão em outro grupo)') : '') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + (A.soInclui() ? '' : '\n\nToque em Enviar para o celular para levar a lista.'));
+      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + (fora ? ', ' + fora + (fora === 1 ? ' não criado (já está em outro grupo)' : ' não criados (já estão em outro grupo)') : '') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + (A.soInclui() ? '' : '\n\nA lista vai sozinha para os outros aparelhos.'));
       P.ir('cad');
     };
     desenhar();
@@ -949,7 +950,7 @@
     if (falta) return falta;
     const nos = rq.erro ? [el('p', 'nota', rq.erro)] : [];
     const todas = doReq();
-    if (!todas.length) return [...nos, el('p', 'nota', 'Nenhuma requisição criada. Use “+ Novo cadastro › Nova requisição” para escolher a empresa, o setor e os grupos.')];
+    if (!todas.length) return [...nos, el('p', 'nota', 'Nenhuma requisição criada. Use “+ Nova requisição” para escolher a empresa, o setor e os grupos.')];
     const r = reqAtual(todas);
     const topo = el('div', 'topoPc linha');
     const sel = filtro('Requisição', todas.map(x => [String(x.id), rotuloReq(x)]), rq.id, v => { escolherReq(v); P.pintar(); });
@@ -1352,7 +1353,7 @@
     const regras = ag.lista.filter(empDe), semEmpresa = ag.lista.length - regras.length;
     if (semEmpresa) nos.push(el('p', 'nota', semEmpresa + (semEmpresa === 1 ? ' regra é' : ' regras são') + ' de empresa que não aparece para o seu usuário.'));
     if (semEmpresa && !regras.length) return nos;
-    if (!ag.lista.length) return [...nos, el('p', 'nota', 'Nenhuma regra criada. Use “+ Novo cadastro › Nova regra de agendamento” para gerar e enviar a conferência sozinha, no dia e horário marcados.')];
+    if (!ag.lista.length) return [...nos, el('p', 'nota', 'Nenhuma regra criada. Use “+ Nova regra” para gerar e enviar a conferência sozinha, no dia e horário marcados.')];
     const caixa = el('div', 'caixa rolar');
     caixa.append(tabela(['Empresa', 'Setor', 'Grupo(s)', 'Dias', 'Horário', 'Responsável', 'Situação', ''], regras.map(r => {
       const tr = el('tr'), e = empDe(r);
