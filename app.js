@@ -703,7 +703,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 196;
+  const VERSAO = 197;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -3088,6 +3088,7 @@
     lote: (botao, ids, local, grupo) => { marcarDeFora(ids, local, grupo); $(botao).onclick(); } });
   tudo(); salvar();
   if (!identificado()) pedirUsuario();
+  if (window.Abertura && window.Abertura.porCima) window.Abertura.porCima();
   mostrarPendentes(); enviarFila(); listaDoBanco(); sincronizar().then(sincronizarLista); abrirLink();
   document.querySelectorAll('.versao').forEach(p => { p.textContent = 'Versão ' + rotuloVersao(VERSAO); });
   /* Versão nova: janela obrigatória, sem “Depois”. O que mudou vem do novidades.js já guardado pela versão nova. */

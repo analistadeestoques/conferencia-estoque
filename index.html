@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="196">
+<html lang="pt-BR" data-versao="197">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -805,6 +805,18 @@ background-size:220% 100%;animation:brilhoFaixa 1.15s linear infinite}
 <script src="modo.js"></script><script src="janelas.js"></script>
 </head>
 <body>
+<!-- Abertura: só na primeira tela da sessão, sem link de conexão e sem "reduzir movimento". A trava de 4 s tira a cena se o resto falhar. -->
+<div id="abre" popover="manual" aria-hidden="true"></div>
+<script>
+(function () {
+  var a = document.getElementById('abre');
+  try {
+    if (!a.showPopover || location.hash || sessionStorage.getItem('abertura') || matchMedia('(prefers-reduced-motion:reduce)').matches) return a.remove();
+    sessionStorage.setItem('abertura', '1'); a.showPopover();
+    setTimeout(function () { var x = document.getElementById('abre'); if (x) x.remove(); }, 4000);
+  } catch (e) { a.remove(); }
+})();
+</script>
 <script>
 /* Marca "computador" antes da primeira pintura. Sem isto, quem abre ou volta para o Início
    vê num piscar a tela do celular (topo laranja e lista de itens), que só some quando o

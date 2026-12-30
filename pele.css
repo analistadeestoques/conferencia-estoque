@@ -110,3 +110,11 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .mVistoE{left:448px;right:auto;top:84px}.mVistoE img{height:62px}
 .mQuantos{position:absolute;z-index:2;left:412px;top:52px;padding:3px 15px;border-radius:99px;background:#fff;color:#14603f;font-weight:800;font-size:22px;white-space:nowrap;opacity:0;box-shadow:0 3px 9px rgba(15,35,65,.2)}
 #dFim.enviada :is(label,#fResumo,#fConta,#fOk){display:none}#dFim.enviada #fMsg{font-size:16px;text-align:center;margin:0 0 12px}#dFim .mEnvio:empty{display:none}#dFim.enviada #fOnde{text-align:center}
+
+/* ---------- abertura do app (Abertura, no mundo.js) ---------- */
+/* visible: antes de alguém entrar, o app esconde a página toda */
+#abre{visibility:visible;position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:var(--p2,#cfe6f6);transition:opacity .18s}#abre.sai{opacity:0;pointer-events:none}
+.aPalco{position:absolute;left:50%;top:50%;width:540px;height:640px}
+.aChao{position:absolute;left:-1500px;width:3540px;top:520px;height:1600px;border-radius:50%/9%;box-shadow:0 -5px 0 rgba(255,255,255,.45)}
+.aMarco{position:absolute;left:0;bottom:104px;transform-origin:50% 100%}.aMarco img,.aCaixa img{display:block}.aCaixa{position:absolute;opacity:0;transform-origin:50% 100%}
+.aNome{position:absolute;left:-60px;right:-60px;top:112px;text-align:center;font-size:42px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#12305a;opacity:0}

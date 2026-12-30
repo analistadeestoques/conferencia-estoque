@@ -61,6 +61,60 @@
     return { foi: n => { quantos = n || 0; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
   };
 
+  /* Abertura (30/12/2026): enquanto o app carrega por baixo, o analista chega ao lugar e as caixas se arrumam. O #abre é aberto
+     no começo do index.html, uma vez por abertura; some em 1,5 segundo, no primeiro toque ou na primeira tecla. */
+  window.Abertura = (caixa, lugar) => {
+    const l = LUGARES.find(x => x.k === lugar) || LUGARES[0];
+    caixa.replaceChildren(); caixa.style.background = 'linear-gradient(180deg,' + l.ceu + ')';
+    const palco = el('aPalco', caixa), medir = () => { palco.style.transform = 'translate(-50%,-50%) scale(' + Math.min(innerWidth / 540, innerHeight / 640, 1.25).toFixed(3) + ')'; };
+    medir(); addEventListener('resize', medir);
+    el('aChao', palco, 'background:' + l.chao);
+    const marco = el('aMarco', palco); img(l.marco[0], marco, l.marco[1] * 1.15);
+    /* as caixas chegam e param numa pilha, com um item do lugar em cima */
+    const pilha = [['caixa', 326, 92, 92], ['caixa', 424, 92, 92], ['caixote', 377, 168, 88], [l.itens[0], 394, 244, 72]].map(([n, x, y, h], i) => { const d = el('aCaixa', palco, 'left:' + x + 'px;bottom:' + y + 'px'); img(n, d, h); return { d, t0: 120 + i * 150 }; });
+    const sombra = el('mSombra', palco, 'left:206px;top:542px'), eu = el('mEu', palco, 'left:172px;top:328px');
+    const nome = el('aNome', palco); nome.textContent = 'Conferência de Estoque'; if (l.noite) nome.style.color = '#fff';
+    const pose = ([de, q], i) => { const f = de + Math.floor(i) % q; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
+    const cena = t => {
+      const q = lim(t / 780, 0, 1), x = -330 * Math.pow(1 - q, 1.6);
+      eu.style.transform = sombra.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
+      if (q < 1) pose(ANDA, t / 46); else pose(FESTA, Math.min((t - 780) / 75, 9.9));
+      marco.style.transform = 'scale(' + (.6 + .4 * Math.max(0, pula(t / 420))).toFixed(3) + ')'; marco.style.opacity = suave(t / 160);
+      pilha.forEach(p => { const k = (t - p.t0) / 330, m = k > 1 && k < 1.6 ? Math.sin((k - 1) / .6 * Math.PI) : 0; p.d.style.opacity = suave(k * 4); p.d.style.transform = 'translateY(' + (-300 * (1 - Math.pow(lim(k, 0, 1), 2))).toFixed(1) + 'px) scale(' + (1 + .08 * m).toFixed(3) + ',' + (1 - .1 * m).toFixed(3) + ')'; });
+      const n = suave((t - 480) / 300); nome.style.opacity = n; nome.style.transform = 'translateY(' + (18 * (1 - n)).toFixed(1) + 'px)';
+    };
+    cena(0);
+    return { em: cena };
+  };
+  (() => {
+    const caixa = document.getElementById('abre');
+    if (!caixa || !caixa.matches(':popover-open')) return;
+    let a, inicio = 0, antes = 0, saindo = false;
+    try { a = window.Abertura(caixa, document.documentElement.dataset.lugar); } catch (e) { return caixa.hidePopover(); }
+    const sair = () => {
+      if (saindo) return; saindo = true;
+      removeEventListener('pointerdown', toque, true); removeEventListener('keydown', sair, true);
+      caixa.classList.add('sai'); setTimeout(() => { if (caixa.matches(':popover-open')) caixa.hidePopover(); caixa.remove(); }, 200);
+    };
+    /* o toque que pula não pode apertar o botão que está escondido por baixo */
+    const toque = ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const engole = c => { c.preventDefault(); c.stopPropagation(); };
+      addEventListener('click', engole, { capture: true, once: true }); setTimeout(() => removeEventListener('click', engole, true), 450);
+      sair();
+    };
+    addEventListener('pointerdown', toque, true); addEventListener('keydown', sair, true);
+    /* o app chama depois de abrir a janela de entrada, que senão ficaria na frente */
+    window.Abertura.porCima = () => { if (!saindo && caixa.matches(':popover-open')) { caixa.hidePopover(); caixa.showPopover(); } };
+    const passo = agora => {
+      if (saindo) return;
+      if (!inicio) inicio = agora;
+      const t = agora - inicio; if (t >= 1500) return sair();
+      requestAnimationFrame(passo); if (agora - antes < 15) return; antes = agora; a.em(t);
+    };
+    requestAnimationFrame(passo); setTimeout(sair, 2200); /* tela escondida não desenha: sai do mesmo jeito */
+  })();
+
   window.Mundo = (caixa, empresa) => {
     const i0 = LUGAR_DE(empresa);
     const L = LUGARES.map((_, i) => LUGARES[(i0 + i) % 5]), parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
