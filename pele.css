@@ -109,7 +109,7 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .mPc{position:absolute;left:330px;top:108px;transform-origin:50% 100%}.mFolha{position:absolute;left:-26px;top:-37px;opacity:0}.mRastro{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;opacity:0}
 .mVistoE{left:448px;right:auto;top:84px}.mVistoE img{height:62px}
 .mQuantos{position:absolute;z-index:2;left:412px;top:52px;padding:3px 15px;border-radius:99px;background:#fff;color:#14603f;font-weight:800;font-size:22px;white-space:nowrap;opacity:0;box-shadow:0 3px 9px rgba(15,35,65,.2)}
-#dFim.enviada :is(label,#fResumo,#fConta,#fOk){display:none}#dFim.enviada #fMsg{font-size:16px;text-align:center;margin:0 0 12px}#dFim .mEnvio:empty{display:none}#dFim.enviada #fOnde{text-align:center}
+#dFim:is(.enviada,.guardada) :is(label,#fResumo,#fConta,#fOk){display:none}#dFim:is(.enviada,.guardada) #fMsg{font-size:16px;text-align:center;margin:0 0 12px}#dFim .mEnvio:empty{display:none}#dFim:is(.enviada,.guardada) #fOnde{text-align:center}
 
 /* ---------- abertura do app (Abertura, no mundo.js) ---------- */
 /* visible: antes de alguém entrar, o app esconde a página toda */
@@ -126,3 +126,11 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .cMovel{position:absolute;left:264px;top:72px;width:238px;height:196px;border-radius:12px;background:linear-gradient(#0000 82px,#a9743f 82px 92px,#0000 92px 176px,#a9743f 176px 186px,#0000 186px),#fff7ea;border:6px solid #c08a50;border-bottom-width:4px}
 .cVaga{position:absolute;width:62px;height:72px;display:flex;align-items:flex-end;justify-content:center}.mPalco .cVaga img{max-height:66px;max-width:60px}.cVisto{position:absolute;right:-6px;top:-4px;width:30px;height:30px;transform:scale(0)}
 .cSelo{left:470px;right:auto;top:42px}.cSelo img{height:66px}
+
+/* ---------- sem internet (SemRede, no mundo.js) ---------- */
+.sNublado{position:absolute;inset:0;background:linear-gradient(#5f728ecc,#8fa0b799 60%,#0000)}
+.sNuvem{position:absolute;left:300px;top:4px}.sNuvem svg{display:block}
+.sCofre{position:absolute;left:362px;bottom:34px;transform-origin:50% 100%}.mPalco .sCofre{bottom:auto;top:112px}
+.sRelogio{position:absolute;left:430px;top:186px;transform:scale(0)}.sDiz{left:412px;top:268px;color:#8a4a08;font-size:21px;padding:2px 16px}
+.sOnda{animation:sProcura 1.8s linear infinite}.s2{animation-delay:.25s}.s3{animation-delay:.5s}@keyframes sProcura{0%,45%,100%{opacity:.22}20%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.sOnda{animation:none;opacity:.5}}

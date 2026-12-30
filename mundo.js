@@ -61,6 +61,46 @@
     return { foi: n => { quantos = n || 0; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
   };
 
+  /* Sem internet (30/12/2026): não é festa nem erro. O analista guarda a prancheta no aparelho, com um relógio de "esperando",
+     e o sinal fica procurando rede. Quando a contagem chegar, o app troca esta cena pela Envio. */
+  window.SemRede = (caixa, empresa, noCelular) => {
+    const l = LUGARES[LUGAR_DE(empresa)], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    caixa.replaceChildren(); caixa.className = 'mundo mEnvio mSemRede'; caixa.setAttribute('aria-hidden', 'true');
+    const palco = el('mPalco', caixa), medir = () => { palco.style.transform = 'scale(' + caixa.clientWidth / 540 + ')'; };
+    medir(); if (window.ResizeObserver) new ResizeObserver(medir).observe(caixa);
+    el('mCeu', palco, 'background:linear-gradient(180deg,' + l.ceu + ')'); el('sNublado', palco); el('mChaoE', palco, 'background:' + l.chao);
+    img(l.marco[0], el('mFundoE', palco), l.marco[1] * .72);
+    const nuvem = el('sNuvem', palco);
+    nuvem.innerHTML = '<svg viewBox="0 0 190 112" width="190" height="112"><path fill="#fff" d="M44 104q-38-2-36-34q4-28 38-26q12-40 58-34q32 4 40 34q42-2 42 30q-2 30-38 30z"/><g fill="none" stroke="#5d6f8a" stroke-width="9" stroke-linecap="round"><path class="sOnda s3" d="M62 56q34-30 68 0"/><path class="sOnda s2" d="M74 70q22-19 44 0"/></g><circle class="sOnda s1" cx="96" cy="84" r="6.5" fill="#5d6f8a"/><path d="M66 92L128 36" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M66 92L128 36" stroke="#e0701c" stroke-width="7.5" stroke-linecap="round"/></svg>';
+    el('mSombra', palco, 'left:102px;top:266px'); el('mSombra', palco, 'left:' + (noCelular ? 366 : 350) + 'px;top:256px;width:' + (noCelular ? 92 : 122) + 'px');
+    const eu = el('mEu', palco, 'left:64px;top:52px'), cofre = el('sCofre', palco, noCelular ? '' : 'left:328px'); img(noCelular ? 'celular' : 'computador', cofre, noCelular ? 150 : 146);
+    const folha = el('mFolha', palco); img('prancheta', folha, 74);
+    const relogio = el('sRelogio', palco); relogio.innerHTML = '<svg viewBox="0 0 48 48" width="58" height="58"><circle cx="24" cy="24" r="21" fill="#f5a524" stroke="#fff" stroke-width="4"/><path d="M24 13v11.500l7.500 5" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const diz = el('mQuantos sDiz', palco); diz.textContent = 'Guardada';
+    const pose = ([de, q], i) => { const f = de + Math.floor(i) % q; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
+    const arco = q => [196 + 216 * q, 150 - 250 * q * (1 - q) + 40 * q];
+    const cena = t => {
+      const q = suave((t - 350) / 750), [x, y] = arco(q), voa = t > 300 && q < 1;
+      folha.style.opacity = voa ? 1 : 0; folha.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (-12 + 12 * q).toFixed(0) + 'deg) scale(' + (1 - .62 * q).toFixed(2) + ')';
+      const m = t > 1080 && t < 1480 ? Math.sin((t - 1080) / 400 * Math.PI) : 0; cofre.style.transform = 'scale(' + (1 + .07 * m).toFixed(3) + ',' + (1 - .06 * m).toFixed(3) + ')';
+      const k = Math.max(0, pula((t - 1180) / 340)); relogio.style.transform = 'scale(' + k.toFixed(3) + ')';
+      const d = suave((t - 1350) / 260); diz.style.opacity = d; diz.style.transform = 'translateX(-50%) translateY(' + (10 * (1 - d)).toFixed(1) + 'px)';
+      pose(ANOTA, t < 1700 ? 0 : (t - 1700) / 130);
+    };
+    if (parado) { cena(1690); return { em: cena }; }
+    cena(0);
+    let inicio = 0, antes = 0;
+    const passo = agora => {
+      if (!caixa.contains(palco) || !caixa.isConnected) return;
+      inicio = inicio || agora; const t = agora - inicio;
+      if (t < 3900) requestAnimationFrame(passo); /* depois só o sinal pisca, por CSS */
+      if (agora - antes < 22 && t < 3900) return;
+      antes = agora; cena(t < 3900 ? t : 1690);
+    };
+    requestAnimationFrame(passo);
+    return { em: cena };
+  };
+
   /* Tudo certo (30/12/2026): a conferência fechou com todos os itens batendo. O analista passa pela prateleira, cada produto
      ganha o visto, e no fim vem o selo. Quem decide se é "tudo certo" é o tratamento.js; aqui só se desenha. */
   window.Certo = (caixa, empresa, total) => {

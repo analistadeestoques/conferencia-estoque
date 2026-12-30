@@ -703,7 +703,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 198;
+  const VERSAO = 199;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1715,6 +1715,15 @@
     const n = lerFila().length;
     $('bPend').hidden = !n;
     $('bPend').textContent = '⏳ Enviar pendentes (' + n + ')';
+    /* A janela ainda mostra "sem internet" e a contagem dela acabou de sair da fila: chegou de verdade, então comemora. */
+    if (guardada && $('dFim').open && !lerFila().some(x => x.id === guardada.id)) chegouAtrasada();
+  }
+  function chegouAtrasada() {
+    const n = guardada.n; guardada = null;
+    $('dFim').classList.remove('guardada'); $('dFim').classList.add('enviada');
+    try { window.Envio($('fCena'), emp().nome).foi(n); } catch (e) { /* enfeite */ }
+    $('fMsg').classList.add('bom'); $('fMsg').textContent = '✔ A internet voltou e a contagem foi enviada para conferência no computador.';
+    sumir = setTimeout(() => { if ($('dFim').open) $('dFim').close(); }, 6000);
   }
   /* Etapa 8: a mesma contagem que vai para o Google vai tambem para o banco.
      So o arquivo de contagem -- o backup do aparelho, que viaja no mesmo
@@ -1766,11 +1775,11 @@
     return f;
   }
   /* Volta a janela ao normal: sem a animação do envio. */
-  let sumir = 0;
-  function limparEnvio() { clearTimeout(sumir); $('dFim').classList.remove('enviada'); $('fCena').className = ''; $('fCena').replaceChildren(); }
+  let sumir = 0, guardada = null;
+  function limparEnvio() { clearTimeout(sumir); guardada = null; $('dFim').classList.remove('enviada', 'guardada'); $('fCena').className = ''; $('fCena').replaceChildren(); }
   $('dFim').addEventListener('close', limparEnvio);
   function resumoFim() {
-    if ($('dFim').classList.contains('enviada')) return; /* a lista que chega depois do envio não desfaz o aviso */
+    if (/enviada|guardada/.test($('dFim').className)) return; /* a lista que chega depois do envio não desfaz o aviso */
     $('fMsg').textContent = ''; $('fMsg').classList.remove('bom');
     const f = montar(), r = f.total;
     const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
@@ -1865,7 +1874,14 @@
     let cena = null; try { cena = window.Envio($('fCena'), emp().nome); } catch (e) { /* enfeite: o envio segue */ }
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
-    if (erro) limparEnvio();
+    if (erro) {
+      limparEnvio();
+      /* Sem internet a contagem está guardada: mostra isso, sem comemorar. Recusa do banco fica só com o aviso. */
+      if (erro.semRede && $('dFim').open) {
+        guardada = { id: f.pacote.id, n: f.chaves.length }; $('dFim').classList.add('guardada');
+        try { window.SemRede($('fCena'), emp().nome, toque()); } catch (e) { /* enfeite: o aviso basta */ }
+      }
+    }
     else {
       if (cena) cena.foi(f.chaves.length);
       /* Fecha sozinha, a menos que a pessoa feche antes. */

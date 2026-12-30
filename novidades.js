@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [199, '30/12/2026', 'Sem internet: ao enviar sem conexão, o app mostra a contagem sendo guardada no aparelho. Se a internet voltar com a janela aberta, ela é enviada e aparece o visto. O botão Enviar pendentes continua igual.'],
   [198, '30/12/2026', 'Tudo certo: quando uma conferência é finalizada com todos os itens batendo, a prateleira ganha os vistos e o selo. Aparece num cartão no canto e some sozinho. Com falta, sobra ou item sem contagem, nada muda.'],
   [197, '30/12/2026', 'Abertura nova: enquanto o app carrega, o analista chega ao lugar da empresa e arruma as caixas. Dura um segundo e meio e some ao tocar na tela ou ao começar a digitar.'],
   [196, '30/12/2026', 'Contagem enviada: quando a contagem chega ao computador, a prancheta voa até ele, ganha o visto e mostra quantos itens foram. A janela fecha sozinha em alguns segundos. Sem internet, continua o aviso de pendente, sem comemoração.'],
