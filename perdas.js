@@ -135,12 +135,15 @@
     const [de, ate] = faixa(tela.mes), por = {};
     for (const l of r.linhas) por[l.motivo] = C.arred((por[l.motivo] || 0) + l.q);
     const cx = el('div', 'caixa'), tot = el('div', 'totPerdas');
-    for (const [t, v] of [['Total perdido', C.arred(r.linhas.reduce((a, l) => a + l.q, 0))], ...PERDA.filter(m => por[m]).map(m => [C.nomeMotivo(m), por[m]])]) { const b = el('div'); b.append(el('strong', '', C.fmt(v)), el('span', 'nota', t)); tot.append(b); }
+    for (const [t, v] of [['Total perdido', C.arred(r.linhas.reduce((a, l) => a + l.q, 0))], ...PERDA.filter(m => por[m]).map(m => [C.nomeMotivo(m), por[m]])]) { const b = el('div'); b.append(el('strong', '', C.fmt(v)), el('span', 'nota', t)); window.Pele.situacao(b, t); tot.append(b); }
     cx.append(tot);
     if (r.linhas.length) {
       const t = el('table', 'tab14'), h = el('tr');
       ['Data', 'Empresa', 'Setor', 'Produto', 'Motivo', 'Quantidade', 'Quem contou'].forEach((x, n) => h.append(el('th', n === 5 ? 'n' : '', x)));
-      t.append(h, ...r.linhas.map(l => { const tr = el('tr'); [dia(l.data), l.empresa, l.local, l.nome, C.nomeMotivo(l.motivo), C.fmt(l.q), l.quem || '—'].forEach((x, n) => tr.append(el('td', n === 5 ? 'n' : '', x))); return tr; }));
+      t.append(h, ...r.linhas.map(l => { const tr = el('tr'); [dia(l.data), l.empresa, l.local, l.nome, C.nomeMotivo(l.motivo), C.fmt(l.q), l.quem || '—'].forEach((x, n) => tr.append(el('td', n === 5 ? 'n' : '', x))); window.Pele.produto(tr.children[3], l.nome, ''); window.Pele.situacao(tr.children[4], C.nomeMotivo(l.motivo)); return tr; }));
+      const mais = {}; for (const l of r.linhas) mais[l.nome] = (mais[l.nome] || 0) + l.q;
+      const [nome, q] = Object.entries(mais).sort((a, b) => b[1] - a[1])[0];
+      P.frase = nome + ' foi o que mais se perdeu neste mês: ' + C.fmt(C.arred(q)) + '.';
       const rol = el('div', 'rolar'); rol.append(t); cx.append(rol);
       filtros.append(P.botao('Baixar Excel', () => {
         const a = el('a'); a.href = URL.createObjectURL(new Blob([window.gerarXlsx([{ nome: 'Perdas', titulos: [0], larguras: [12, 18, 20, 10, 36, 20, 12, 24],

@@ -266,6 +266,7 @@
     if (grupo && !(todosSet ? e.setores : grupos).some(g => g.nome === grupo)) grupo = '';
     const titulo = () => {
       const h = el('h1', 'cadTitulo', 'Cadastros');
+      window.PC.frase = passoCad === 3 ? 'Procure antes de criar: o item pode já estar em outro grupo.' : passoCad === 'req' ? 'Quanto cada lugar precisa ter.' : passoCad === 'ag' ? 'Conferências que se criam sozinhas.' : 'Empresas, setores, grupos e itens do estoque.';
       if (!A.podeEditar()) return h;
       const l = el('div', 'cadTopo'), s = el('span'); s.id = 'cadSit'; s.setAttribute('role', 'status'); A.pintarSituacao(s);
       l.append(h, s); return l;
@@ -430,7 +431,7 @@
         c.onchange = () => { for (const x of copias) if (c.checked) marcados.add(x.it.id); else marcados.delete(x.it.id); tabela(); };
         const td0 = el('td'), tdE = el('td');
         if (edita) { td0.append(c); const ed = botao('', () => A.editarItem(it.id), 'lapis'); ed.setAttribute('aria-label', 'Editar ' + it.nome); ed.title = 'Editar'; ed.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>'; tdE.append(ed); }
-        tr.append(td0, el('td', '', it.cod || ''), el('td', '', it.nome), el('td', '', it.un || ''), el('td', '', s.nome));
+        tr.append(td0, el('td', '', it.cod || ''), window.Pele.produto(el('td', '', it.nome), it.nome, s.nome), el('td', '', it.un || ''), el('td', '', s.nome));
         if (varios) tr.append(el('td', 'setoresIt', locais.filter(x => onde.get(chaveP({ s, it })).some(y => C.localItem(y.it) === x)).join(', ')));
         tr.append(tdE);
         tab.append(tr);
@@ -495,7 +496,7 @@
     return lin;
   }
   function configuracoes(raiz) {
-    const topo = el('div', 'topoPc'); topo.append(el('h1', '', 'Configurações'));
+    const topo = el('div', 'topoPc'); topo.append(el('h1', '', 'Configurações')); window.PC.frase = 'Pessoas, aparelhos e segurança dos dados.';
     /* Cartão do aparelho: quem é este computador, com apelido que o usuário escolhe. Fica só
        aqui dentro — os outros aparelhos não veem este nome. */
     const cartao = el('div', 'cartaoApar');
@@ -523,12 +524,6 @@
       s2.append(det);
       return s2;
     };
-    const blocoAparencia = () => {
-      const s2 = el('section', 'bloco'), c = el('div', 'caixa');
-      c.append(window.Aparencia.painel({ usuario: A.usuario(), empresas: A.empresas().map(e => e.nome), telas: [['', 'Início'], ['conf', 'Conferência'], ['req', 'Requisição']] }),
-        el('small', 'aparNota', 'Vale só para este computador.'));
-      s2.append(el('h2', '', 'APARÊNCIA'), c); return s2;
-    };
     /* O que sumiu da contagem, para quem trata as diferenças entender o que houve. */
     const blocoRegistro = () => {
       const s2 = el('section', 'bloco'), c = el('div', 'caixa'), lin = el('div', 'linhaCfg'), t = el('div');
@@ -554,7 +549,7 @@
     b.append(bloco('SEGURANÇA DOS DADOS', [
       ['mBk', 'Baixar backup', 'Guarde o arquivo fora do computador', 'Baixar'],
       ['mRs', 'Restaurar backup', 'Substitui os dados deste computador', 'Restaurar']]),
-    blocoOrdem(), blocoRegistro(), blocoAparencia(),
+    blocoOrdem(), blocoRegistro(),
     bloco('AJUDA', [['mNov', 'Novidades', 'O que mudou em cada versão', 'Ver']]),
     bloco('ZERAR DADOS', [
       ['mNova', 'Zerar um grupo', 'Apaga contagens, saldo e observações do grupo', 'Zerar'],
@@ -612,7 +607,9 @@
     A.ajustarMenu();
     /* Não perde o cursor de quem está buscando. */
     const buscando = document.activeElement && document.activeElement.id === 'pcBusca';
+    window.PC.frase = '';
     telas[pagina]($('pc'));
+    window.Pele.titulo($('pc'), pagina, window.PC.frase);
     if (buscando && $('pcBusca')) $('pcBusca').focus();
   }
 

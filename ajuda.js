@@ -19,7 +19,7 @@ window.AJUDA = {
         'Contar na ordem da prateleira: monte a sua lista no computador, em Configurações › Ordem da prateleira. Aqui, “Organizar” ajusta a posição e “A a Z” volta à ordem comum.',
         'Toque no número do Físico para ver quanto foi lançado em cada lugar. Para apagar um lançamento errado, toque nele e confirme.',
         'Lanches e Refeições dos motéis: depois de contar, informe a validade. Se houver mais de uma, toque em “+ Outra validade” e diga a quantidade de cada.',
-        'Neste botão de ajuda, em Aparência, dá para mudar o tema, o tamanho da letra e ligar som ou vibração ao gravar.'
+        'No botão da paleta, ao lado do seu nome, dá para mudar o tema, o tamanho da letra e ligar som ou vibração ao gravar.'
       ]],
       ['3. Andamento e busca', [
         'A barra abaixo dos filtros #0001, #0002… mostra o andamento. O número laranja ao lado é quantos itens faltam: toque nele para ir ao próximo sem contagem.',
@@ -151,9 +151,7 @@ window.AJUDA = {
   const bAjuda = $('bAjuda');
   if (bAjuda) bAjuda.onclick = () => {
     const corpo = $('ajudaCorpo');
-    const ap = document.createElement('section'), t = document.createElement('h2');
-    t.textContent = 'Aparência'; const A = window.App; ap.append(t, window.Aparencia.painel(A && A.identificado() ? { usuario: A.usuario(), empresas: A.empresas().map(e => e.nome) } : null));
-    corpo.replaceChildren(ap, guia(window.AJUDA.cel, false));
+    corpo.replaceChildren(guia(window.AJUDA.cel, false));
     $('dAjuda').showModal();
   };
 

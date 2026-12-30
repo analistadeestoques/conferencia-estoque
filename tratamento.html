@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="194">
+<html lang="pt-BR" data-versao="195">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -45,7 +45,7 @@ body::before{content:'';position:fixed;left:0;right:0;top:0;height:6px;backgroun
 .colunas>div{position:absolute;right:0;top:calc(100% + 6px);z-index:6;background:var(--card);border:1px solid var(--bd-forte);border-radius:12px;padding:8px 14px;box-shadow:0 8px 24px rgba(15,23,36,.18);white-space:nowrap}.colunas label{display:flex;gap:10px;align-items:center;min-height:40px}
 #validades h3{font-size:16px;margin:8px 0 4px}#validades table{max-width:640px}
 button.cod{font-variant-numeric:tabular-nums}
-html[data-cor=azul]{--ouro:#6ea8e0}html[data-cor=turquesa]{--ouro:#4db6ac}html[data-cor=lilas]{--ouro:#a99be0}
+
 
 *{box-sizing:border-box}[hidden]{display:none!important}.semMarcar th:first-child>*,.semMarcar td:first-child>input[type=checkbox]{display:none}
 body{margin:0;background:var(--folha);color:var(--tx);font:15px system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-wrap:wrap;min-height:100vh;align-items:stretch}
@@ -147,10 +147,11 @@ main{padding:16px 14px}
 }
 </style>
 <link rel="stylesheet" href="janelas.css">
+<link rel="stylesheet" href="pele.css">
 <script src="modo.js"></script><script src="janelas.js"></script>
 </head>
 <body>
-<nav id="lado" aria-label="Principal">
+<nav id="lado" class="comFiguras" aria-label="Principal">
   <b>Conferência de Estoque</b>
   <!-- Mesma ordem e mesmos blocos do menu do index.html: o menu não pode mudar de ordem
        quando se abre a Conferência ou o Comparar setores. A classe "grupo" só abre um
@@ -159,19 +160,20 @@ main{padding:16px 14px}
        endereço numa faixa no canto de baixo da janela — bem em cima da linha da versão, que
        fica no pé do menu. A cada passada do mouse a linha sumia e voltava, e parecia que o
        pé do menu piscava. O destino fica no data-para (data-ir ja e usado pelos passos da Conferencia). -->
-  <button type="button" data-para="./">Início</button>
-  <button type="button" data-para="tratamento.html" id="navConf" aria-current="page">Conferência</button>
-  <button type="button" data-para="tratamento.html?setores=1" id="navSet">Comparar setores</button>
-  <button type="button" data-para="./#requisicao">Requisição</button>
-  <button type="button" data-para="./#perdas">Perdas</button>
-  <button type="button" data-para="./#cadastros" class="grupo">Cadastros</button>
-  <button type="button" data-para="./#config">Configurações</button>
-  <button type="button" data-para="./#ajuda" class="grupo">Ajuda</button>
-  <button type="button" data-para="./?de=conf#sugestoes" id="navSug">Sugestões ao DEV</button>
+  <button type="button" data-para="./"><span class="mi" aria-hidden="true"><img src="objetos/prancheta.webp" alt=""></span>Início</button>
+  <button type="button" data-para="tratamento.html" id="navConf" aria-current="page"><span class="mi" aria-hidden="true"><img src="objetos/lupa.webp" alt=""></span>Conferência</button>
+  <button type="button" data-para="tratamento.html?setores=1" id="navSet"><span class="mi" aria-hidden="true"><img src="objetos/balanca.webp" alt=""></span>Comparar setores</button>
+  <button type="button" data-para="./#requisicao"><span class="mi" aria-hidden="true"><img src="objetos/caixa.webp" alt=""></span>Requisição</button>
+  <button type="button" data-para="./#perdas"><span class="mi" aria-hidden="true"><img src="objetos/caixaferida.webp" alt=""></span>Perdas</button>
+  <button type="button" data-para="./#cadastros" class="grupo"><span class="mi" aria-hidden="true"><img src="objetos/etiquetas.webp" alt=""></span>Cadastros</button>
+  <button type="button" data-para="./#config"><span class="mi" aria-hidden="true"><img src="objetos/engrenagem.webp" alt=""></span>Configurações</button>
+  <button type="button" data-para="./#ajuda" class="grupo"><span class="mi" aria-hidden="true"><img src="objetos/boia.webp" alt=""></span>Ajuda</button>
+  <button type="button" data-para="./?de=conf#sugestoes" id="navSug"><span class="mi" aria-hidden="true"><img src="objetos/lampada.webp" alt=""></span>Sugestões ao DEV</button>
   <script>
   /* Antes da primeira pintura, para o clique já valer enquanto o resto do app carrega. */
   for (const b of document.querySelectorAll('#lado button[data-para]')) b.onclick = () => { location.href = b.dataset.para; };
   </script>
+  <button type="button" class="apBt" id="pcApar"><span class="mi" aria-hidden="true"><img src="objetos/paleta.webp" alt=""></span>Aparência</button>
   <div id="rodape"><span id="quem" style="display:block;padding-bottom:0"></span>
     <button type="button" id="sair" hidden>Sair</button><small id="ver"></small></div>
 </nav>
@@ -316,6 +318,7 @@ main{padding:16px 14px}
   <p class="nota" id="eMsg" role="alert"></p>
   <div class="linha entre"><button type="button" id="eCancelar">Cancelar</button><button type="button" class="p" id="eOk">Encerrar contagem</button></div>
 </dialog>
+<script src="pele.js"></script>
 <script src="core.js"></script>
 <script src="supabase.js"></script>
 <script src="banco.js"></script>

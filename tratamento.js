@@ -35,6 +35,8 @@
   }
   /* Já entrou: nome e Sair aparecem mesmo sem permissão, para dar para trocar de usuário. */
   $('quem').textContent = estado.usuario;
+  /* Para a janela Aparência, que aqui não tem o app.js. */
+  window.QuemSou = () => ({ usuario: estado.usuario, empresas: C.empresasVisiveis(estado).map(e => e.nome), telas: [['', 'Início'], ['conf', 'Conferência'], ['req', 'Requisição']].filter(v => !v[0] || C.podeTela(estado, estado.usuario, v[0])) });
   $('sair').hidden = false;
   /* O mesmo menu do Início: tela que a pessoa não abre não aparece. */
   for (const b of document.querySelectorAll('#lado button[data-para]')) {
@@ -315,9 +317,10 @@
       const sel = el('input'); sel.type = 'checkbox'; sel.checked = selecionados.has(l.chave); sel.setAttribute('aria-label', 'Selecionar ' + l.nome);
       sel.onchange = () => { if (sel.checked) selecionados.add(l.chave); else selecionados.delete(l.chave); contarSelecao(); };
       cel(sel); cel(l.cod);
-      const nome = botao(l.nome, () => abrir(l.chave), 'nome');
+      const nome = botao(l.nome, () => abrir(l.chave), 'nome'), figura = window.Pele.caixa(window.Pele.doProduto(l.nome, l.familia), 'fig');
       nome.setAttribute('aria-expanded', aberto === l.chave);
       const item = cel(nome);
+      item.classList.add('comItem'); item.prepend(figura);
       item.append(el('small', '', l.local + ' · ' + l.familia));
       /* Quanto foi contado em cada ponto; com mais de um aparelho, diz de quem é. */
       for (const p of l.pontos || []) item.append(el('small', '', (l.pontos.length > 1 ? p.quem + ': ' : '') + p.pt.map(([n, q]) => n + ' = ' + C.fmt(q)).join(' · ')));
@@ -1315,6 +1318,15 @@
 
   /* ---------- geral ---------- */
   let abaAtual = 'pend', passo = 'pend';
+  /* A etiqueta do título, com o que falta fazer. */
+  function dizerTitulo() {
+    const n = t => atual.linhas.filter(l => l.tipo === t && K.etapa(l) !== 'recontagem').length, qtdDe = (q, um, mais) => q + ' ' + (q === 1 ? um : mais);
+    let frase = 'Escolha uma conferência para ver o resultado.';
+    if (modoSetores) frase = 'O mesmo item em dois setores, lado a lado.';
+    else if (conf && conf.concluida) frase = 'Conferência concluída.';
+    else if (atual) { const f = n('falta'), s = n('sobra'); frase = f || s ? [f && qtdDe(f, 'falta', 'faltas'), s && qtdDe(s, 'sobra', 'sobras')].filter(Boolean).join(' e ') + '.' + (f ? ' Comece pelas faltas.' : '') : 'Nenhuma diferença. Pode finalizar.'; }
+    window.Pele.titulo(document.querySelector('.miolo'), modoSetores ? 'comp' : 'conf', frase);
+  }
   function mostrarAba() {
     const ordem = ['pend', 'aj', 'fim'];
     for (const id of [...ordem, 'set']) $(id).hidden = id !== abaAtual;
@@ -1323,6 +1335,7 @@
       if (b.dataset.a === abaAtual) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     }
     $('passos').hidden = abaAtual === 'set' || (!admin && !podeFinalizar);
+    dizerTitulo();
     $('fSetor').hidden = $('fGrupo').hidden = !atual || abaAtual === 'set' || abaAtual === 'fim';
     if (!atual) return;
     ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fim: mostrarFim })[abaAtual]();

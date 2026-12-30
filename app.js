@@ -344,6 +344,7 @@
     const comVal = K.temValidade(emp(), s, it), val = el('div', 'validade');
     val.hidden = true;
     d.append(nm, cont, ...(comVal ? [val] : []), fis, sal, dif, obs, de);
+    const fig = window.Pele.caixa(window.Pele.doProduto(it.nome, s.nome), 'figIt'); d.append(fig);
     function gravarValidades(l) {
       vivo();
       const t = estado.validades || (estado.validades = {});
@@ -625,7 +626,7 @@
       /* Se a cena já está na tela, não recomeça a conversa. */
       if (!$('lista').querySelector('.ocioso')) {
         $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
-        window.Xadrez($('lista').querySelector('svg'));
+        window.Xadrez($('lista').querySelector('svg'), emp().nome);
       }
       textoOcioso();
       status();
@@ -702,7 +703,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 194;
+  const VERSAO = 195;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';

@@ -1,0 +1,88 @@
+/* O visual do app: cada empresa é um lugar (30/12/2026). Vale para index.html e tratamento.html; ver pele.js.
+   data-lugar vem do modo.js: pb Portal Beach, ab Portal A&B, sh Shangrilá, st Status, di Diamond. Sem empresa conhecida, fica o marinho de sempre.
+   --m1/--m2 menu e botões · --p1/--p2 fundo · --ft título · --s1/--s2/--s3 cenário. Falta, sobra e certo não mudam. */
+html[data-lugar]{--topo:var(--m1);--ac:var(--m1);--ac-escuro:var(--m2);--ac-fundo:var(--m2);--ac-tx:var(--ft);--ac-bd:var(--m1);--ouro:var(--m1);--ouro-tx:#fff;--destaque:var(--p2);--destaque-tx:var(--ft)}
+html[data-lugar=pb]{--p1:#eaf4fb;--p2:#cfe6f6;--ft:#17517f;--s1:#cbe5f6;--s2:#a9d4ef;--s3:#f4e2b8;--m1:#1c5c8e;--m2:#123f66}
+html[data-lugar=ab]{--p1:#f1edfa;--p2:#dcd2f3;--ft:#4b3488;--s1:#d9ccf3;--s2:#c4b2ea;--s3:#f3e6cf;--m1:#573f97;--m2:#3a2a69}
+html[data-lugar=sh]{--p1:#e8f6f1;--p2:#c6e8dc;--ft:#13594f;--s1:#d3ece4;--s2:#aedbce;--s3:#93a9a6;--m1:#1b665b;--m2:#0f443d}
+html[data-lugar=st]{--p1:#fbeef3;--p2:#f5d3e0;--ft:#7a2450;--s1:#f2cfdd;--s2:#e6b2c8;--s3:#ffe6a6;--m1:#7d2a54;--m2:#521a37}
+html[data-lugar=di]{--p1:#eff2f7;--p2:#d8e0eb;--ft:#384a65;--s1:#dce4ee;--s2:#c4d0df;--s3:#afbed1;--m1:#465975;--m2:#2c3a50}
+html[data-tema=noite][data-lugar]{--p1:#0d141f;--ft:#dbe6f5;--ac-tx:var(--viva);--ac-bd:var(--viva);--ouro:var(--m1);--topo:var(--m2);--ac-fundo:#0a111c}
+html[data-tema=noite][data-lugar=pb]{--p2:#122236;--s1:#152c43;--s2:#1a3a57;--s3:#29475f;--m1:#22608f;--m2:#12304a;--viva:#a3cdf0}
+html[data-tema=noite][data-lugar=ab]{--p2:#1c1a33;--s1:#262145;--s2:#332b5c;--s3:#4a4367;--m1:#6249a6;--m2:#2b2150;--viva:#cbbcf5}
+html[data-tema=noite][data-lugar=sh]{--p2:#11261f;--s1:#17342c;--s2:#1f463c;--s3:#3d5450;--m1:#1f7568;--m2:#0f3a33;--viva:#93dccb}
+html[data-tema=noite][data-lugar=st]{--p2:#2a1524;--s1:#3a1c30;--s2:#4d2540;--s3:#8a7440;--m1:#93356a;--m2:#451a34;--viva:#f2b0cd}
+html[data-tema=noite][data-lugar=di]{--p2:#1a2433;--s1:#22304a;--s2:#2d3e58;--s3:#3d5170;--m1:#52678a;--m2:#26344a;--viva:#c0cfe4}
+
+/* ---------- cenário ---------- */
+.cena{position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#fff -10%,var(--p1) 40%,var(--p2))}
+html[data-tema=noite] .cena{background:linear-gradient(180deg,#0d141f,var(--p1) 40%,var(--p2))}
+.cena svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:190px}
+html[data-lugar] body::before{display:none}html[data-lugar] body{background:none}html[data-lugar]{background:var(--p1)}
+.ondaMenu,#lugarTopo{display:none}
+
+/* ---------- figuras ---------- */
+.fig{display:inline-grid;place-items:center;width:40px;height:34px;vertical-align:middle;margin-right:8px;flex:none}.fig img{max-width:38px;max-height:33px;display:block}
+td.comFig{white-space:nowrap}td.comFig.quebra{white-space:normal}
+.obLugar{position:absolute;right:32px;top:10px;height:104px;pointer-events:none}.obLugar img{height:100%;display:block;filter:drop-shadow(0 6px 6px rgba(20,40,70,.18))}
+
+/* ---------- título em etiqueta ---------- */
+html{--q2:#cfe2f8}html[data-tela=req]{--q2:#cbebd4}html[data-tela=perdas]{--q2:#fbd8c2}html:is([data-tela=cad],[data-tela=itens]){--q2:#f7e6a8}html:is([data-tela=conf],[data-tela=comp]){--q2:#ddd1f4}html:is([data-tela=config],[data-tela=ajuda],[data-tela=sug]){--q2:#dbe3ee}html[data-tela=saldo]{--q2:#fbe3b4}
+html[data-tema=noite][data-tela]{--q2:#24384f}
+.tagTela{display:flex;width:fit-content;align-items:center;gap:14px;max-width:100%;padding:9px 26px 9px 48px;background:var(--q2);border-radius:0 12px 12px 0;clip-path:polygon(24px 0,100% 0,100% 100%,24px 100%,0 50%);position:static}
+.tagTela::before{content:"";width:13px;height:13px;border-radius:50%;background:var(--card);margin:0 -4px 0 -22px;flex:none}
+.tagFig{flex:none;width:46px;height:48px;display:grid;place-items:center}.tagFig img{max-width:46px;max-height:48px;display:block}
+.tagTexto{min-width:0}.tagTexto h1,#pc .tagTexto h1{margin:0!important;font-size:23px;line-height:1.2;color:var(--ft,var(--tx))}.tagTexto .sub,#pc .tagTexto .sub{margin:2px 0 0;font-size:14.500px;line-height:1.35;color:var(--tx);max-width:62ch}
+html[data-tema=noite] .tagTexto .sub{color:#d3deec}
+
+/* ---------- menu ---------- */
+#lado button{display:flex;align-items:center;gap:9px}
+#lado button .mi{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;flex:none}#lado .mi img{max-width:23px;max-height:23px;display:block}
+html[data-tema=noite] #lado .mi{background:rgba(255,255,255,.16)}
+#lado.comFiguras button:is([data-secao],[data-para],.apBt){padding:5px 8px 5px 6px!important;min-height:42px;font-size:14.500px;line-height:1.2;border-radius:21px}
+#lado.comFiguras button.grupo{margin:8px 0 0}
+#lado.comFiguras button[aria-current]{background:#fff;color:var(--ft,#14243d);font-weight:700;border-radius:21px 0 0 21px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%)}
+html[data-tema=noite] #lado.comFiguras button[aria-current]{background:#dbe6f5;color:#10243b}#lado.comFiguras button[aria-current] .mi{background:var(--p2,#e6ebf3)}
+#lado .apBt{margin-top:auto;border:0;background:none;color:#fff;font-weight:400;text-align:left;width:100%}#lado .apBt+.quemPc,#lado .apBt+#rodape{margin-top:0!important}
+@media (pointer:fine),(min-width:600px){
+  html[data-lugar] #lado .ondaMenu{display:block;position:absolute;left:0;right:0;bottom:0;height:130px;z-index:-1;opacity:.3;pointer-events:none;overflow:hidden;--s1:#ffffff30;--s2:#ffffff55;--s3:#ffffff70}.ondaMenu svg{width:260%;height:100%;display:block;margin-left:-40%}
+  #lado{isolation:isolate}
+}
+
+/* ---------- listas: cada linha é uma etiqueta ---------- */
+#pc .caixa:has(>table.tab14),#pc .caixa:has(>.rolar>table.tab14){background:none;border:0;box-shadow:none;padding:0}
+#pc table.tab14,#tPend>table,#tAj>table{border-collapse:separate;border-spacing:0 6px}
+#pc table.tab14 th,#tPend>table th,#tAj>table th{background:none;border:0;padding-top:0;padding-bottom:0}
+#pc table.tab14 td,#tPend>table td,#tAj>table td{background:var(--card);border:0;padding-top:6px;padding-bottom:6px}
+#pc table.tab14 td:first-child,#tPend>table tr:not(.abre) td:first-child,#tAj>table td:first-child{border-radius:11px 0 0 11px;box-shadow:inset 6px 0 0 var(--s2,var(--bd));padding-left:18px}
+#pc table.tab14 td:last-child,#tPend>table td:last-child,#tAj>table td:last-child{border-radius:0 11px 11px 0}
+#pc tr[data-sit=falta] td:first-child{box-shadow:inset 6px 0 0 #e0a030}
+#pc table.tab14:not(.compacta) td{height:50px}#pc table.tab14 :is(th,td){padding-left:8px;padding-right:8px}#pc .doDia .btn.fixo{width:auto;min-width:122px}#pc table.compacta{border-spacing:0 4px}#pc table.compacta .fig{width:34px;height:26px}#pc table.compacta .fig img{max-width:32px;max-height:26px}
+#pc .totPerdas>div:has(.fig){display:grid;grid-template-columns:auto 1fr;column-gap:4px;align-items:center;background:var(--card);padding:7px 16px 7px 8px;border-radius:12px}#pc .totPerdas .fig{grid-row:1/3}
+@media (min-width:600px){html[data-lugar] #pc,html[data-lugar] main:has(.miolo){padding-bottom:150px}}
+
+/* ---------- celular: só cor, imagem e acabamento; nada muda de lugar ---------- */
+html[data-lugar] body>header{background:linear-gradient(100deg,var(--m2),var(--m1));border-bottom-color:var(--s3)}
+body>header.recolhido #lugarTopo{display:block;position:absolute;right:60px;top:3px;height:56px;z-index:0;pointer-events:none}#lugarTopo img{height:100%;display:block}
+body>header.recolhido>*:not(#lugarTopo){z-index:1}body>header.recolhido:has(#bPronto:not([hidden])) #lugarTopo,body>header.recolhido.buscando #lugarTopo{display:none}
+.it>.figIt{position:absolute;left:44%;bottom:9px;transform:translateX(-50%) rotate(-5deg);pointer-events:none;height:44px;display:none}.figIt img{max-height:44px;max-width:48px;display:block}
+#bApar img{height:26px;display:block;margin:auto}
+/* Tela de entrada: o botão não pode ter a cor do fundo. */
+html[data-lugar] #dUser #uEntrar{background:#fff;border-color:#fff;color:var(--m2)}
+
+/* As janelas seguem a cor do lugar. */
+html[data-lugar]{--jan-azul:var(--m1)}html[data-lugar] :is(#dAdm,dialog.janela){--av0:var(--m1)}html[data-lugar] dialog.janela>.topo,html[data-lugar] #dAdm.ficha .topo{background:linear-gradient(135deg,var(--m2),var(--m1))}
+
+/* ---------- janela Aparência ---------- */
+.aparencia>div{padding:10px 0}.aparencia strong{display:block;margin-bottom:8px}
+.aparOpcoes{display:flex;flex-wrap:wrap;gap:8px}.aparOpcoes button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;font-size:14px}
+.aparOpcoes button[aria-pressed=true]{background:var(--ouro);border-color:var(--ouro);color:var(--ouro-tx)}
+#dApar{width:min(430px,92vw)}#dApar .aparencia>div{padding:7px 0}#dApar .aparencia strong{margin-bottom:5px;font-size:14px}#dApar .aparOpcoes button{min-height:42px}#dApar select{width:100%}
+#dApar .aparNota{padding:4px 0 0;display:block;color:var(--mut)}
+@media (prefers-reduced-motion:no-preference){.obLugar img{animation:lugarChega .5s cubic-bezier(.2,.9,.25,1.2) both}@keyframes lugarChega{from{transform:translateY(-14px) scale(.9);opacity:0}}}
+#pc,.miolo:not(.miolo .miolo){position:relative}
+td.comItem{position:relative;padding-left:52px!important}td.comItem>.fig{position:absolute;left:4px;top:50%;transform:translateY(-50%);margin:0}
+.miolo>header .tagTela{margin-right:8px}
+@media (max-width:720px){.it:has(.pts)>.figIt{display:block}html[data-letra=gg] .it>.figIt{display:none!important}}
+@media (max-width:350px){html[data-letra=g] .it>.figIt{display:none!important}}
+.miolo>.obLugar{top:-20px;right:0;height:84px}

@@ -350,6 +350,17 @@
   }
 
   P.atualizar = () => { dados.quando = 0; dados.contagens = {}; P.pintar(); };
+  /* Uma frase com o que falta fazer nas conferências do dia, na ordem em que o trabalho anda. */
+  function fraseDoDia(lista) {
+    const n = {}; for (const c of lista) { const s = situacao(c).texto; n[s] = (n[s] || 0) + 1; }
+    const q = (k, um, mais) => n[k] === 1 ? um : n[k] + ' ' + mais;
+    if (n['Falta o saldo'] && A.pode('importar')) return q('Falta o saldo', 'Falta o saldo de 1 grupo.', 'grupos sem saldo.') + ' Informe para liberar a contagem.';
+    if (n['Pronto para enviar'] && pode()) return q('Pronto para enviar', '1 conferência pronta.', 'conferências prontas.') + ' Envie para o celular.';
+    if (n['Contagem recebida'] && A.pode('ver')) return q('Contagem recebida', '1 contagem chegou.', 'contagens chegaram.') + ' Toque em Conferir.';
+    if (n['Em recontagem']) return q('Em recontagem', '1 grupo em recontagem.', 'grupos em recontagem.') + ' Espere voltar do celular.';
+    if (n['No celular']) return q('No celular', '1 grupo esperando a contagem no celular.', 'grupos esperando a contagem no celular.');
+    return lista.every(c => c.concluida) ? 'Tudo concluído neste dia.' : '';
+  }
   P.telas.inicio = raiz => {
     /* O menu ⋮ aberto fica: esta tela se redesenha sozinha a cada atualização, e ele fechava no meio da escolha. */
     if (!dia) dia = A.hoje();
@@ -382,14 +393,15 @@
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
     else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data.' + (pode() ? ' Toque em Nova conferência.' : '')));
     else {
+      P.frase = fraseDoDia(lista);
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
         celula(tr, Q.idTxt(c.id), 'id');
-        celula(tr, c.local, 'neg'); { const g = celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); if (c.ciclico) g.append(el('small', 'nota tagCiclo', 'Inventário cíclico')); } { const td = celula(tr, diaCurto(c.data), 'sem-quebra'); if (!c.concluida && c.data < A.hoje()) { tr.classList.add('atrasada'); td.append(el('div', 'semSaldo', atraso(c.data))); } }
+        celula(tr, c.local, 'neg'); { const g = celula(tr, Q.nomeGrupo(e, c.grupo), 'semi'); window.Pele.grupo(g, Q.nomeGrupo(e, c.grupo)); if (c.ciclico) g.append(el('small', 'nota tagCiclo', 'Inventário cíclico')); } { const td = celula(tr, diaCurto(c.data), 'sem-quebra'); if (!c.concluida && c.data < A.hoje()) { tr.classList.add('atrasada'); td.append(el('div', 'semSaldo', atraso(c.data))); } }
         celula(tr, c.responsavel || (s.r && s.r.responsaveis.join(', ')) || (c.concluida ? c.concluidaPor : '') || '—');
         celula(tr, Q.itensDa(e, c).length, 'n');
         celula(tr, ultima(c));
-        { const sp = el('span', 'sit pilula ' + s.cls, s.texto); if (s.dica) sp.title = 'Motivo: ' + s.dica; celula(tr, sp); }
+        { const sp = el('span', 'sit pilula ' + s.cls, s.texto); if (s.dica) sp.title = 'Motivo: ' + s.dica; window.Pele.situacao(celula(tr, sp), s.texto); tr.dataset.sit = s.cls; }
         const td = celula(tr, '', 'acoes'), cel = el('div', 'acaoCel');
         if (s.acao) cel.append(s.acao);
         const opcoesLinha = [];
@@ -623,7 +635,7 @@
       const nos = [tabela(['Cód.', 'Produto', 'Unid.', { t: 'Saldo', cls: 'n' }, 'Vai para', 'Situação'], ver.map(x => {
         const tr = el('tr'), grupo = x.s ? C.nomeArq(x.s.nome) : '';
         const c = x.s && abertas().find(c => c.local === local && c.grupo === grupo);
-        celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
+        celula(tr, x.cod); const tdNome = window.Pele.produto(celula(tr, x.nome, 'semi'), x.nome, x.s ? x.s.nome : ''); tdNome.classList.add('quebra'); celula(tr, x.un);
         if (x.it && x.omie && C.norm(x.omie) !== C.norm(x.nome)) tdNome.append(el('div', 'nota', 'No ' + sis + ': ' + x.omie));
         if (somaDe(x) && somaDe(x).n > 1) tdNome.append(el('div', 'avisoSoma', 'Repetido em ' + somaDe(x).n + ' linhas: vai gravar a soma, ' + C.fmt(somaDe(x).q)));
         celula(tr, x.q === null ? '' : C.fmt(x.q), 'n neg');
@@ -1181,7 +1193,7 @@
     const caixa = el('div', 'caixa rolar');
     const tabReqDia = tabela(['Produto', { t: 'Quantidade ideal', cls: 'n' }, { t: 'Saldo', cls: 'n' }, { t: 'Requisitar', cls: 'n' }, ''], visiveis.map(l => {
       const tr = el('tr', ignorado(r, l.k) ? 'ignorado' : ''), q = pedirDe(l.k), s = saldoDe(l.k);
-      celula(tr, l.it.nome, 'semi'); celula(tr, traco(idealDe(r, l.k)), 'n total');
+      window.Pele.produto(celula(tr, l.it.nome, 'semi'), l.it.nome, r.grupos.length === 1 ? r.grupos[0] : ''); celula(tr, traco(idealDe(r, l.k)), 'n total');
       celula(tr, !saldo ? '—' : s === null ? el('span', 'semSaldo', 'sem saldo') : C.fmt(s), 'n');
       celula(tr, ignorado(r, l.k) ? el('span', 'semSaldo', 'Ignorado') : !saldo ? '—' : q === null ? '' : q > 0 ? celulaPedido(l.k, q) : el('span', 'zero', C.fmt(q)), 'n pedir');
       celula(tr, botao(ignorado(r, l.k) ? 'Reativar' : 'Ignorar', () => { marcarIgnorado(r, l.k, !ignorado(r, l.k)); P.pintar(); }, 'mini'));
@@ -1194,6 +1206,7 @@
     if (!itens.length) caixa.append(el('p', 'nota', 'Nenhum item nesses grupos.'));
     else if (itens.every(l => idealDe(r, l.k) === null)) caixa.append(el('p', 'nota', 'Preencha as quantidades em Cadastros › Requisição.'));
     else if (!visiveis.length) caixa.append(el('p', 'nota', 'Nenhum item com requisição a fazer' + (grupo ? ' em ' + nomeG(grupo) : '') + '. Desmarque "Ocultar zeradas" para ver todos.'));
+    { const n = saldo ? quantosPedir(mostrados) : 0; P.frase = !saldo ? 'Informe o saldo de hoje e veja quanto pedir.' : n ? (n === 1 ? '1 item para pedir.' : n + ' itens para pedir.') : 'Nada para pedir com o saldo de hoje.'; }
     raiz.replaceChildren(cab, ...(rq.erro ? [el('p', 'nota', rq.erro)] : []), cartoes, barra, caixa);
   };
   /* Quem clica em Requisição no menu volta para a lista, mesmo que estivesse colando saldo. */
