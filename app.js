@@ -619,14 +619,14 @@
     const ocioso = semContagem(), aceitar = faltaAceitar();
     document.body.classList.toggle('semContagem', ocioso);
     document.body.classList.toggle('aAceitar', aceitar);
-    /* Sem conferência aceita: os robôs. As solicitadas ficam só na caixa do topo. */
+    /* Sem conferência aceita: a animação. As solicitadas ficam só na caixa do topo. */
     if (ocioso || aceitar) {
       pintores = [];
       $('q').value = ''; $('filtro').value = ''; recontVista = '';
       /* Se a cena já está na tela, não recomeça a conversa. */
       if (!$('lista').querySelector('.ocioso')) {
         $('lista').replaceChildren($('tOcioso').content.cloneNode(true));
-        window.Xadrez($('lista').querySelector('svg'), emp().nome);
+        window.Mundo($('lista').querySelector('.cenaOciosa'), emp().nome);
       }
       textoOcioso();
       status();

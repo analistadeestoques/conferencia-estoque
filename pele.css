@@ -87,3 +87,17 @@ td.comItem{position:relative;padding-left:52px!important}td.comItem>.fig{positio
 @media (max-width:350px){html[data-letra=g] .it>.figIt{display:none!important}}
 .miolo>.obLugar{top:-20px;right:0;height:84px}
 html[data-tela=config] #pc .obLugar{top:4px;height:82px}
+
+/* ---------- celular sem contagem: o mundo do analista (mundo.js) ---------- */
+.mundo{position:relative;width:100%;aspect-ratio:540/530;border-radius:20px;overflow:hidden;background:#d5f0fd;-webkit-tap-highlight-color:transparent;isolation:isolate}
+.mPalco{position:absolute;left:0;top:0;width:540px;height:530px;transform-origin:0 0}.mPalco *{box-sizing:border-box}.mPalco img{display:block;width:auto;max-width:none;pointer-events:none}
+.mCeu,.mNoite{position:absolute;inset:0;will-change:opacity}.mNoite{height:300px}.mNuvem{position:absolute;left:0;top:0;opacity:.75;will-change:transform}
+.mPlaneta{position:absolute;border-radius:50%;will-change:transform}.mChao{position:absolute;inset:0;border-radius:50%;box-shadow:0 -3px 0 rgba(255,255,255,.55),0 0 26px rgba(20,40,80,.25)}
+.mFinca{position:absolute;left:50%;top:50%;width:0;height:0}.mFinca img{position:absolute;bottom:0;left:0;transform:translateX(-50%)}
+.mSombra{position:absolute;width:98px;height:16px;border-radius:50%;background:rgba(20,30,50,.28)}
+.mEu{position:absolute;width:168px;height:224px;transform:scale(1.04);transform-origin:0 0;background:url(objetos/analista.webp) 0 0/1344px 896px no-repeat}
+.mCoisa{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}.mCoisa>img:first-child{position:absolute;bottom:0;left:0;height:76px;transform:translateX(-50%);filter:drop-shadow(0 3px 2px rgba(20,30,50,.25))}.mCoisa .mVisto{position:absolute;height:33px;left:6px;bottom:54px}
+.mPainel{position:absolute;left:50px;top:20px;width:436px;height:112px;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(15,35,65,.2);display:flex;align-items:center;color:#16233b}
+.mBarras{display:flex;gap:10px;padding:10px 0 8px 27px;align-items:flex-end}.mCol{width:26px;text-align:center}.mTrilho{height:60px;border-radius:7px;background:#e8eef6;overflow:hidden}.mBarra{height:100%;transform:scaleY(0);transform-origin:50% 100%;border-radius:7px 7px 0 0}.mCol img{height:24px;margin:5px auto 0;max-width:26px;object-fit:contain}
+.mDizer{flex:1;padding:0 14px 0 26px;text-align:left}.mTitulo{font-size:28px;font-weight:800;line-height:1.1;letter-spacing:-.01em}.mSub{font-size:16px;color:#52617a;margin-top:2px}.mAss{height:44px;margin:-4px 0 -40px -8px}.mAss img{height:46px}
+.mCarimbo{position:absolute;right:-24px;top:-10px;opacity:0}.mCarimbo img{height:66px}.mPapel{position:absolute;left:0;top:0;width:9px;height:14px;border-radius:2px;opacity:0}

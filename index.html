@@ -144,7 +144,7 @@ header select{flex:1;min-width:150px;width:0}
 @keyframes an{0%,100%{opacity:1}50%{opacity:.25}}
 
 body.fora>:not(dialog,script){visibility:hidden}
-/* Celular sem nada para contar: robôs jogando xadrez */
+/* Celular sem nada para contar: a animação é do mundo.js */
 body.semContagem :is(#progLinha,#bLupa,#bTec,#q,#bPronto,#faixa,#chipsConf,#bImpConf,.linhaStat){display:none!important}
 /* Antes de aceitar: robôs; as contagens ficam na caixa do topo */
 body.aAceitar :is(#progLinha,#bLupa,#bTec,#q,#bPronto,#faixa,#bImpConf,.linhaStat){display:none!important}
@@ -878,7 +878,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 </header>
 <main id="lista"></main>
 <template id="tOcioso"><div class="ocioso">
-  <svg viewBox="0 0 540 530" role="img" text-anchor="middle" aria-label="Robôs jogando xadrez"></svg>
+  <div class="cenaOciosa"></div>
   <h3>Nenhuma contagem por aqui</h3>
   <p>Quando houver uma, ela aparece nesta tela.</p>
 </div></template>
@@ -1228,7 +1228,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <script src="novidades.js"></script>
 <script src="conferencias.js"></script>
 <script src="virada.js"></script>
-<script src="xadrez.js"></script>
+<script src="mundo.js"></script>
 <script src="registro.js"></script>
 <script src="ordem.js"></script>
 <script src="qr.js"></script>
