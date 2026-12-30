@@ -117,6 +117,7 @@ window.AJUDA = {
       ]],
       ['7. Configurações', [
         'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, conectar um aparelho novo por QR Code ou link, enviar a lista de itens e conectar ao Google.',
+        'O que cada pessoa pode: em Usuários, escolha um perfil pronto (Contador, Conferente, Supervisor ou Só consulta) ou marque uma a uma. A tela que a pessoa não abre some do menu dela.',
         'Segurança dos dados: baixar backup e restaurar. Guarde o arquivo de backup fora do computador.',
         'Zerar (cuidado): apaga contagens, saldo e observações de um grupo, ou o saldo de uma empresa. O app baixa um backup antes.'
       ]],

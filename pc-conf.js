@@ -7,7 +7,8 @@
   const dataBR = d => d ? d.split('-').reverse().join('/') : '';
   const curta = d => dataBR(d).slice(0, 5);
   const nomeArq = () => C.nomeArq(A.emp().nome);
-  const pode = () => A.identificado() && A.pode('conferir');
+  const pode = () => A.identificado() && A.pode('criar');
+  const podeAgenda = () => A.identificado() && A.pode('agenda');
   const liberado = id => !$(id).hidden && !$(id).closest('section').hidden;
 
   /* ---------- dados do Google ---------- */
@@ -194,7 +195,7 @@
   let dia = '', avisoInicio = '';
   function situacao(c) {
     const e = A.emp(), ver = '' + c.id;
-    const conferir = texto => A.pode('consulta') ? botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo') : null;
+    const conferir = texto => A.pode('ver') ? botao(texto, () => { location.href = 'tratamento.html?id=' + ver; }, 'btn fixo') : null;
     const saldo = (texto, cls) => A.pode('importar') ? botao(texto, () => abrirSaldo(c), cls) : null;
     if (c.concluida) return c.encerrada || c.motivoEncerramento || c.motivo ? { texto: 'Cancelada', cls: 'cancelada', acao: conferir('Ver'), dica: c.motivo || c.motivoEncerramento } : { texto: 'Concluída', cls: 'ok', acao: conferir('Ver') };
     if (!c.enviada) {
@@ -296,7 +297,7 @@
   /* Finalizadas sem ir para a planilha, de todas as empresas liberadas. `planilha: false` é gravado ao finalizar
      sem gravar; conferência antiga não tem o campo e não entra, porque não há como saber. */
   function faltaGravar() {
-    if (!A.pode('tratamento')) return null;
+    if (!A.pode('finalizar')) return null;
     const l = (dados.conferencias || []).filter(c => c.concluida && !c.encerrada && c.planilha === false && Q.empresaDe(A.empresas(), c.empresa)).sort((a, b) => a.id - b.id);
     if (!l.length) return null;
     const cx = el('section', 'faltaGravar');
@@ -379,7 +380,7 @@
     { const f = faltaGravar(); if (f) raiz.append(f); }
     const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
     if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
-    else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data. Toque em Nova conferência.'));
+    else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data.' + (pode() ? ' Toque em Nova conferência.' : '')));
     else {
       caixa.append(tabela(['ID', 'Local', 'Grupo', 'Data', 'Responsável', { t: 'Itens', cls: 'n' }, 'Última conferência', 'Situação', ''], lista.map(c => {
         const tr = el('tr'), s = situacao(c);
@@ -395,7 +396,7 @@
         if (!c.concluida) {
           /* Sugestão nº 23: mandar uma conferência sozinha, sem esperar as outras do dia ficarem prontas. */
           if (!c.enviada && pode()) opcoesLinha.push(['Enviar esta para o celular', () => enviar(null, c)]);
-          if (pode() && (!s.r || !s.r.enviadas || Q.emRecontagem(s.r))) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
+          if (A.identificado() && A.pode('contar') && (!s.r || !s.r.enviadas || Q.emRecontagem(s.r))) opcoesLinha.push(['Contar aqui', () => P.contarAqui(c)]);
           /* Antes do envio o saldo tem botão na linha; depois, fica aqui para atualizar. */
           if (c.enviada && A.identificado() && A.pode('importar')) opcoesLinha.push(['Informar saldo', () => abrirSaldo(c)]);
           if (s.encerrar) opcoesLinha.push(['Encerrar', () => encerrarSemContagem(c)]);
@@ -942,7 +943,7 @@
 
   /* Cadastros › Requisição: quanto cada lugar precisa ter. */
   P.novaRequisicao = () => {
-    if (!pode() || !A.servidor()) return null;
+    if (!podeAgenda() || !A.servidor()) return null;
     carregarReqs();
     return rq.lista ? () => janelaRequisicao() : null;
   };
@@ -957,7 +958,7 @@
     const sel = filtro('Requisição', todas.map(x => [String(x.id), rotuloReq(x)]), rq.id, v => { escolherReq(v); P.pintar(); });
     sel.classList.add('seletorReq');
     topo.append(sel);
-    if (pode()) {
+    if (podeAgenda()) {
       const tres = tresPontos('req' + r.id, [['Editar requisição', () => janelaRequisicao(r)], ['Excluir requisição', () => excluirReq(r)]]);
       tres.setAttribute('aria-label', 'Opções da requisição'); tres.classList.add('tresReq');
       topo.append(tres);
@@ -968,14 +969,14 @@
     const dica = el('div', 'lote plano');
     dica.append(el('span', 'nota', pg ? 'Garrafas que ficam no PDV × doses que cada garrafa rende = total em doses. Salva sozinho ao digitar.' : r.colunas.length ? 'Quanto cada lugar precisa ter. Salva sozinho ao digitar.' : 'Use o + da tabela para criar a primeira coluna.'), salvo);
 
-    const itens = itensDaReq(r), mais = pode() && !pg && r.colunas.length < 12;
+    const itens = itensDaReq(r), mais = podeAgenda() && !pg && r.colunas.length < 12;
     const t = el('table', 'tabReq'), h = el('tr');
     h.append(el('th', '', 'Produto'));
     for (const c of r.colunas) {
       const th = el('th', 'n', pg && c === pg.d ? 'Doses por garrafa' : c.nome);
       if (!naConta(c)) th.append(el('small', 'foraConta', 'não entra na conta'));
       /* As duas colunas da conta têm nome fixo: trocar o nome mudaria o cálculo. */
-      if (pode() && (!pg || !naConta(c))) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
+      if (podeAgenda() && (!pg || !naConta(c))) { const b = botao('✎', () => janelaColuna(r, c), 'lapis'); b.setAttribute('aria-label', 'Renomear ou excluir a coluna ' + c.nome); th.append(b); }
       h.append(th);
     }
     if (mais) {
@@ -990,7 +991,7 @@
       const campos = r.colunas.map(col => {
         const c = el('input', 'ideal'), v = (r.valores[l.k] || {})[col.id];
         c.inputMode = 'decimal'; c.autocomplete = 'off'; c.value = typeof v === 'number' ? C.fmt(v) : '';
-        c.disabled = !pode() || !naConta(col); c.setAttribute('aria-label', col.nome + ': ' + l.it.nome);
+        c.disabled = !podeAgenda() || !naConta(col); c.setAttribute('aria-label', col.nome + ': ' + l.it.nome);
         celula(tr, c, 'n');
         return c;
       });
@@ -1103,7 +1104,7 @@
     const todas = doReq();
     if (!todas.length) {
       raiz.replaceChildren(cab, el('p', 'nota', 'Nenhuma requisição criada. Monte a primeira em Cadastros › Requisição.'));
-      if (pode()) raiz.append(botao('Ir para Cadastros', () => P.verCadRequisicao(), 'btn p'));
+      if (podeAgenda()) raiz.append(botao('Ir para Cadastros', () => P.verCadRequisicao(), 'btn p'));
       return;
     }
     const r = reqAtual(todas);
@@ -1339,7 +1340,7 @@
 
   /* Cadastros › Agendamentos: regras de geração automática, para quem pode conferir. */
   P.novoAgendamento = () => {
-    if (!pode() || !A.servidor()) return null;
+    if (!podeAgenda() || !A.servidor()) return null;
     carregarAgendamentos();
     return ag.lista ? () => janelaAgendamento() : null;
   };
@@ -1349,7 +1350,7 @@
     if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
     if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
     const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
-    if (window.Supa.passe() && noBanco('agendamentos') && A.pode('conferir')) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
+    if (window.Supa.passe() && noBanco('agendamentos') && podeAgenda()) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
     /* Regra de empresa que este usuário não vê, ou que foi renomeada ou excluída. */
     const regras = ag.lista.filter(empDe), semEmpresa = ag.lista.length - regras.length;
     if (semEmpresa) nos.push(el('p', 'nota', semEmpresa + (semEmpresa === 1 ? ' regra é' : ' regras são') + ' de empresa que não aparece para o seu usuário.'));

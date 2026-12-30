@@ -1067,29 +1067,59 @@
     return copia;
   }
 
-  /* O que o administrador libera para cada usuário (contar e enviar saldo são de todos; o administrador tem tudo). */
-  /* [chave, nome, o que libera]. "inventario" nunca controlou criar conferência — isso é de
-     "conferir" —, só o bloco Zerar das Configurações; o nome antigo mentia e obrigava a dar o
-     poder de apagar para quem só precisava criar conferência. Nome corrigido em 23/12/2026. */
-  /* A permissão vale para o que a pessoa faz, não para o botão que ela usa (30/12/2026). As mesmas marcas estão no banco
-     (SQL 49). Restaurar backup e mudar o que já está cadastrado são só do administrador. */
-  const PERMISSOES = [
-    ['importar', 'Informar saldo', 'Atualizar o saldo dos itens, colando ou pelo Excel'],
-    ['cadastrar', 'Cadastrar itens', 'Incluir item novo: colando a lista, pelo Excel ou em “+ Novo item”'],
-    ['conferir', 'Conferir contagens', 'Abrir a Conferência, criar conferência nova e regras de agendamento'],
-    ['excluir', 'Excluir conferência', 'Apaga a conferência e as contagens dela'],
-    ['recontagem', 'Pedir recontagem', 'Mandar o item de volta para o celular'],
-    ['tratamento', 'Tratamento', 'Ajustar diferenças e concluir'],
-    ['inventario', 'Zerar saldos e grupos', 'Apaga contagens e saldo — cuidado']];
-  /* Quem ainda não teve as marcas definidas continua com isto. */
-  const PADRAO = ['importar', 'conferir', 'recontagem'];
+  /* O que o administrador libera para cada usuário: ver, fazer e finalizar separados, tela a tela (30/12/2026).
+     A permissão vale para o que a pessoa faz, não para o botão que ela usa. As mesmas marcas estão no banco (SQL 50):
+     mexeu numa, mexa na outra. Restaurar backup e mudar o que já está cadastrado são só do administrador.
+     [chave, nome, o que libera] */
+  const GRUPOS_PERM = [
+    ['Contagem', [['contar', 'Contar', 'Contar e enviar'], ['criar', 'Criar conferência', 'Criar, enviar para o celular e encerrar a que ninguém contou'],
+      ['importar', 'Informar saldo', 'Atualizar o saldo dos itens, colando ou pelo Excel']]],
+    ['Conferência', [['ver', 'Ver conferência', 'Abrir a Conferência e o Comparar setores, sem mudar nada'], ['recontagem', 'Pedir recontagem', 'Mandar o item de volta para o celular'],
+      ['ajustar', 'Ajustar diferença', 'Corrigir quantidade, dar o motivo e marcar como ajustado'], ['finalizar', 'Finalizar', 'Fechar a conferência e gravar na planilha'],
+      ['perdas', 'Ver perdas', 'Abrir a tela Perdas']]],
+    ['Cadastros', [['agenda', 'Requisição e agenda', 'Montar requisição, agendamento e dias sem conferência'],
+      ['cadastrar', 'Cadastrar itens', 'Incluir item novo: colando a lista, pelo Excel ou em “+ Novo item”']]],
+    ['Cuidado', [['excluir', 'Excluir conferência', 'Apaga a conferência e as contagens dela'], ['inventario', 'Zerar saldos', 'Apaga contagens e saldo']]]];
+  const PERMISSOES = GRUPOS_PERM.flatMap(g => g[1]);
+  /* Fazer exige ver. */
+  const EXIGE = { recontagem: ['ver'], ajustar: ['ver'], finalizar: ['ver', 'ajustar'], inventario: ['importar'] };
+  /* Excluir e Zerar não entram em nenhum perfil: marca-se de propósito. */
+  const PERFIS = [['Contador', ['contar']], ['Conferente', ['contar', 'criar', 'importar', 'ver', 'recontagem']],
+    ['Supervisor', ['contar', 'criar', 'importar', 'ver', 'recontagem', 'ajustar', 'finalizar', 'perdas', 'agenda', 'cadastrar']],
+    ['Só consulta', ['ver', 'perdas']]];
+  /* Quem não teve marcas definidas. */
+  const PADRAO = PERFIS[1][1];
+  /* Aparelho com a lista de antes traz “conferir” e “tratamento”. Só valem quando não há nenhuma marca nova: o banco
+     também devolve os nomes antigos, para o app que ainda não atualizou. */
+  function marcasNovas(l) {
+    const m = new Set(l || []);
+    if (!['contar', 'criar', 'ver', 'ajustar', 'finalizar', 'perdas', 'agenda'].some(x => m.has(x))) {
+      if (m.has('conferir')) for (const x of ['contar', 'criar', 'agenda', 'ver']) m.add(x);
+      if (m.has('tratamento')) for (const x of ['ver', 'ajustar', 'finalizar', 'perdas']) m.add(x);
+    }
+    for (let k = 0; k < 2; k++) for (const x of [...m]) for (const y of EXIGE[x] || []) m.add(y);
+    return PERMISSOES.map(p => p[0]).filter(x => m.has(x));
+  }
+  /* Marca ou desmarca uma, levando junto o que ela exige ou o que depende dela. */
+  function trocarMarca(l, p, liga) {
+    const m = new Set(l);
+    const poe = x => { m.add(x); (EXIGE[x] || []).forEach(poe); };
+    const tira = x => { m.delete(x); for (const y in EXIGE) if (m.has(y) && EXIGE[y].includes(x)) tira(y); };
+    (liga ? poe : tira)(p);
+    return PERMISSOES.map(x => x[0]).filter(x => m.has(x));
+  }
+  const nomePerfil = l => { const m = marcasNovas(l).join(), p = PERFIS.find(x => marcasNovas(x[1]).join() === m); return p ? p[0] : 'Personalizado'; };
   function permitido(estado, usuario, p) {
     /* Enviar saldo é de todos: não é permissão que se marca. */
     if (!estado.admin || usuario === estado.admin || p === 'enviar') return true;
     const marcas = (estado.permissoes || {})[usuario];
-    /* "consulta" = abrir o Tratamento: sem marcas definidas, só consulta e observação. */
-    if (p === 'consulta') return !marcas || marcas.includes('tratamento');
-    return (marcas || PADRAO).includes(p);
+    return (marcas ? marcasNovas(marcas) : PADRAO).includes(p);
+  }
+  /* Quais telas do menu a pessoa abre. As outras não aparecem. */
+  function podeTela(estado, usuario, tela) {
+    const um = (...l) => l.some(p => permitido(estado, usuario, p));
+    return tela === 'conf' || tela === 'comp' ? um('ver') : tela === 'perdas' ? um('perdas')
+      : tela === 'req' ? um('agenda', 'criar', 'importar') : tela === 'cad' ? um('agenda', 'cadastrar') : true;
   }
 
   /* Empresas que o usuário enxerga. Sem marcas (ou administrador), todas. É só o que aparece na tela: os dados continuam no aparelho. */
@@ -1186,6 +1216,6 @@
   /* O motivo vale só no dia em que foi informado. */
   const motivosDe = (estado, id, data) => { const m = (estado.motivos || {})[id]; return m && m.data === data ? m.l : []; };
 
-  const api = { sistemaDe, controlarEm, editarProduto, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, PADRAO, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, lerColado, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
+  const api = { sistemaDe, controlarEm, editarProduto, copiarParaSetor, renomearFamilias, excluirGrupoNoLocal, moverParaGrupo, PERMISSOES, GRUPOS_PERM, PERFIS, PADRAO, marcasNovas, trocarMarca, nomePerfil, podeTela, permitido, empresasVisiveis, chaveSaldo, fotoSaldo, mudancasSaldo, aplicarSaldo, MOTIVOS, nomeMotivo, motivosPara, semMotivo, textoMotivos, motivosDe, ALMOX, moverGrupoDeSetor, desativarGrupoNoLocal, locaisDe, duvidaMilhar, gruposNoLocal, vincular, criarLocal, excluirLocal, renomearLocal, renomearGrupo, catPara, ajustarSetores, limparUnidades, tirarValores, temItens, excluirItem, excluirDesligado, excluirProduto, locaisDoProduto, desligarItem, reativarItem, editarItem, mesmoItem, normLogin, loginValido, loginDe, loginsDe, chaveCod, chaveLocal, linhas, ehCabecalho, saldoDaLinha, lerColado, arred, localItem, listaItens, soCadastro, juntarListas, contarItens, aplicarLista, enderecoValido, linkConexao, lerLink, grupoDe, gruposDe, nomeArq, backupSemPins, finalizacao, arquivoUsuarios, lerUsuarios, novoSetor, novaEmpresa, estadoInicial, numSistema, numsContagem, previaCadastro, importarCadastro, importarSaldo, casarSaldo, gravarSaldoPares, parecido, nomeDaLinha, importarPosicao, reorganizarPorFamilia, separarEmpresas, importarExcel, situacao, resumo, relatorio, csv, backup, lerBackup, apagarDados, fmt, norm, sinal, ROTULO };
   if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(this);

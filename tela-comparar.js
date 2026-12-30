@@ -69,10 +69,11 @@
   const recontarEste = l => A.pode('recontagem') ? [botao('Recontar este item', () => pedirRecontagem([l.chave]))] : [];
 
   function detalhe(l) {
-    const caixa = el('div', 'det'), obs = el('input', 'obs'), linha = el('div', 'row'), admin = A.pode('tratamento');
+    const caixa = el('div', 'det'), obs = el('input', 'obs'), linha = el('div', 'row'), admin = A.pode('ajustar');
     obs.type = 'text'; obs.maxLength = 500; obs.value = l.obsConf; obs.placeholder = 'Observação da conferência';
     obs.setAttribute('aria-label', 'Observação de ' + l.nome);
     const salvarObs = () => marcar(l, { obs: obs.value }, 'Observação salva.');
+    if (!admin) { linha.append(...recontarEste(l)); caixa.append(linha); return caixa; }
     if (noCelular()) {
       /* Sem a parte de observações no script, sobra só a recontagem. */
       if (!semMarcas) { obs.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); salvarObs(); } }; linha.append(botao('Salvar observação', salvarObs)); caixa.append(obs); }
@@ -273,6 +274,7 @@
     filtro = 'div'; $('cBusca').value = ''; sfiltro = 'dois'; $('sBusca').value = ''; aba(false);
     $('cImp').textContent = aviso || '';
     for (const id of ['cRecontar', 'cEncerrar']) $(id).hidden = !A.pode('recontagem');
+    $('cGuardar').hidden = !A.pode('finalizar');
     $('cData').value = A.hoje(); $('cMes').value = A.hoje().slice(0, 7);
     $('dComp').classList.toggle('cel', noCelular());
     $('dComp').showModal();

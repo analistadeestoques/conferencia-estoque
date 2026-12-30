@@ -36,17 +36,27 @@
   /* Já entrou: nome e Sair aparecem mesmo sem permissão, para dar para trocar de usuário. */
   $('quem').textContent = estado.usuario;
   $('sair').hidden = false;
-  if (!C.permitido(estado, estado.usuario, 'consulta')) {
+  /* O mesmo menu do Início: tela que a pessoa não abre não aparece. */
+  for (const b of document.querySelectorAll('#lado button[data-para]')) {
+    const t = b.id === 'navConf' || b.id === 'navSet' ? 'conf' : { './#requisicao': 'req', './#perdas': 'perdas', './#cadastros': 'cad' }[b.dataset.para];
+    b.hidden = !!t && !C.podeTela(estado, estado.usuario, t);
+  }
+  if (!C.permitido(estado, estado.usuario, 'ver')) {
     msg('A Conferência não está liberada para o seu usuário. Fale com o administrador.');
     for (const id of ['emp', 'data', 'buscar', 'relDia']) $(id).disabled = true;
     return;
   }
-  /* "admin" = pode tratar: o administrador ou quem ele liberou. */
-  const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'tratamento'), auth = (estado.chaves || {})[estado.usuario] || estado.pins[estado.usuario];
+  /* "admin" = pode ajustar: o administrador ou quem ele liberou. Finalizar é outra marca. */
+  const admin = !!estado.admin && C.permitido(estado, estado.usuario, 'ajustar'), podeFinalizar = !!estado.admin && C.permitido(estado, estado.usuario, 'finalizar'),
+    auth = (estado.chaves || {})[estado.usuario] || estado.pins[estado.usuario];
   const podeRecontar = C.permitido(estado, estado.usuario, 'recontagem');
-  const podeEncerrar = admin;
-  document.querySelectorAll('.adm').forEach(e => { e.hidden = !admin; });
-  for (const id of ['recontar', 'encerrar', 'encerrarContagem']) $(id).hidden = !podeRecontar;
+  const podeEncerrar = podeFinalizar || (!!estado.admin && C.permitido(estado, estado.usuario, 'criar'));
+  $('encerrarContagem').hidden = !podeEncerrar;
+  $('tPend').classList.toggle('semMarcar', !podeRecontar); /* as caixinhas só servem para pedir recontagem */
+  for (const id of ['recontar', 'encerrar']) $(id).hidden = !podeRecontar;
+  /* Só os passos que a pessoa faz. Quem só vê fica no Conferir, sem barra de passos. */
+  for (const [a, sim] of [['aj', admin], ['fim', podeFinalizar]]) for (const b of document.querySelectorAll('#passos [data-a="' + a + '"], [data-ir="' + a + '"]')) b.hidden = !sim;
+  $('passos').hidden = !admin && !podeFinalizar;
 
   /* Sem resposta no prazo, desiste: nenhuma tela fica esperando para sempre.
      O abort() do fetch deveria bastar sozinho, mas já se viu na prática (motel, 07/12) a tela
@@ -349,7 +359,7 @@
     $('saldoDe').hidden = !g;
     if (!g) return;
     $('saldoDeTxt').textContent = 'Saldo guardado do dia ' + dataBR(g.data) + (g.trocado ? ', trocado em ' + new Date(g.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') + '. O saldo novo do sistema não muda esta conferência.';
-    $('saldoAgora').hidden = !podeEncerrar || finalizada(conf);
+    $('saldoAgora').hidden = !admin || finalizada(conf);
   }
   $('saldoAgora').onclick = async () => {
     const c = conf, v = vez;
@@ -501,7 +511,7 @@
   /* ---------- Etapa 5: banco x planilha ---------- */
   let ultimasContagens = null;
   const temBanco = () => !!(window.Supa && window.Supa.gravaContagens());
-  function mostrarBotaoBanco() { $('bBanco').hidden = !temBanco(); }
+  function mostrarBotaoBanco() { $('bBanco').hidden = !temBanco() || !podeFinalizar; }
   mostrarBotaoBanco();
   $('bBanco').onclick = () => {
     $('bcEmp').replaceChildren(...C.empresasVisiveis(estado, estado.usuario).map(e => el('option', '', e.nome)));
@@ -1312,7 +1322,7 @@
       b.classList.toggle('feito', ordem.indexOf(b.dataset.a) < ordem.indexOf(abaAtual));
       if (b.dataset.a === abaAtual) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     }
-    $('passos').hidden = abaAtual === 'set';
+    $('passos').hidden = abaAtual === 'set' || (!admin && !podeFinalizar);
     $('fSetor').hidden = $('fGrupo').hidden = !atual || abaAtual === 'set' || abaAtual === 'fim';
     if (!atual) return;
     ({ pend: mostrarPendencias, aj: mostrarAjustes, set: mostrarSetores, fim: mostrarFim })[abaAtual]();
@@ -1492,7 +1502,7 @@
       /* Etapa 5: o computador copia para o banco o que acabou de receber.
          Em segundo plano e sem reclamar: a planilha é que vale. */
       ultimasContagens = { emp, data, l: contagens };
-      if (window.Banco && window.Supa && window.Supa.gravaContagens()) {
+      if (window.Banco && window.Supa && window.Supa.gravaContagens() && C.permitido(estado, estado.usuario, 'contar')) {
         window.Banco.espelhar(emp, data, contagens).catch(() => {});
       }
       /* Nada enviado na data: avisa já, sem esperar o resto. */
@@ -1515,7 +1525,7 @@
       msg(comMarcas ? '' : 'Só consulta e recontagem: falta atualizar o script do Google para salvar observações, motivos e ajustes.');
       desenhar(r, (guardadas && guardadas.marcas) || {});
       /* Veio de "Gravar agora", no Início: vai direto para a janela da planilha. */
-      if (gravarJa && conf && String(conf.id) === gravarJa) { gravarJa = ''; ir('fim'); if (!$('guardar').disabled) $('guardar').click(); }
+      if (gravarJa && podeFinalizar && conf && String(conf.id) === gravarJa) { gravarJa = ''; ir('fim'); if (!$('guardar').disabled) $('guardar').click(); }
     } catch (e) { if (v === vez) msg(e.message + (antigo ? ' Mostrando o que foi visto às ' + antigo + '; toque em Atualizar (↻).' : '')); }
   }
   let aptosFora = [];

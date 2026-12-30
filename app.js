@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 193;
+  const VERSAO = 194;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -901,8 +901,8 @@
     try { voltar = sessionStorage.getItem(KEY + '-voltar') || ''; sessionStorage.removeItem(KEY + '-voltar'); } catch (e) { /* sem sessão */ }
     if (/^tratamento\.html(\?[\w=&]*)?$/.test(voltar)) return location.replace(voltar);
     if (!toque() && !location.hash) {
-      if (ini.tela === 'conf' && pode('consulta')) return location.replace('tratamento.html');
-      if (ini.tela === 'req' && window.PC) window.PC.ir('req');
+      if (ini.tela === 'conf' && pode('ver')) return location.replace('tratamento.html');
+      if (ini.tela === 'req' && window.PC && podeTela('req')) window.PC.ir('req');
     }
     setTimeout(mostrarRecebidas, 300);
   }
@@ -1162,10 +1162,10 @@
   /* Aguardando: ainda não iniciada, ou com recontagem pedida. */
   const pendente = c => { const s = situacaoConf(c); return s.recontar > 0 || (!s.enviada && !(infoLista().iniciadas || {})[c.id]); };
   /* Iniciar só com a autorização de quem conta; conferência já iniciada abre direto. */
-  /* O banco só recebe contagem de quem tem "Conferir contagens". Avisa antes: a pessoa contava tudo e só no fim era recusada. */
+  /* O banco só recebe contagem de quem tem "Contar". Avisa antes: a pessoa contava tudo e só no fim era recusada. */
   function podeContar() {
-    if (pode('conferir')) return true;
-    alert('O seu usuário não pode enviar contagem. Peça ao administrador para marcar “Conferir contagens” no seu cadastro.');
+    if (pode('contar')) return true;
+    alert('O seu usuário não pode contar. Peça ao administrador para marcar “Contar” no seu cadastro.');
     return false;
   }
   function iniciarConf(c) {
@@ -1309,6 +1309,7 @@
   }
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
+  const podeTela = t => !estado.admin || !identificado() || C.podeTela(estado, estado.usuario, t);
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
   function atalhoImportar() { return !!servidor() && !!estado.admin && !soConfere() && pode('importar') && pode('enviar') && !matchMedia('(pointer: coarse)').matches; }
   function ajustarMenu() {
@@ -1317,8 +1318,8 @@
     $('mServ').querySelector('b').textContent = servidor() && servidor().url ? '✔ Conectado ao Google' : 'Conectar ao Google';
     $('mLink').hidden = !souAdmin();
     $('mLista').hidden = !souAdmin() || !servidor();
-    $('mComp').hidden = !identificado() || !servidor() || !pode('conferir');
-    $('mTrat').hidden = !identificado() || !servidor() || !pode('consulta') || matchMedia('(pointer: coarse)').matches;
+    $('mComp').hidden = !identificado() || !servidor() || !pode('ver');
+    $('mTrat').hidden = !identificado() || !servidor() || !pode('ver') || matchMedia('(pointer: coarse)').matches;
     $('mUsuarios').hidden = !souAdmin();
     /* Itens se editam só no computador do administrador; nos outros aparelhos, a mudança se perderia. */
     $('mItensEd').hidden = soRecebe();
@@ -1360,16 +1361,8 @@
     $('aPin').placeholder = nome ? 'Vazia mantém a atual' : '6 ou mais caracteres';
     $('aPend').hidden = !nome || criouSenha(nome);
     $('aNome').value = nome; $('aLogin').value = nome ? logins()[nome] : ''; $('aPin').value = ''; dizU('');
-    const marcas = (estado.permissoes || {})[nome] || C.PADRAO;
     $('aPerm').hidden = !!nome && nome === estado.admin;
-    const caixasPerm = el('div', 'caixasU');
-    caixasPerm.append(...C.PERMISSOES.map(([id, rotulo, explica]) => {
-      const lab = el('label'), cx = el('input'), txt = el('span', '', rotulo);
-      cx.type = 'checkbox'; cx.value = id; cx.checked = marcas.includes(id);
-      if (explica) lab.title = explica;
-      lab.append(cx, txt); return lab;
-    }));
-    $('aPerm').replaceChildren(el('legend', '', 'O que pode fazer'), caixasPerm);
+    pintarMarcas(C.marcasNovas((estado.permissoes || {})[nome] || C.PADRAO));
     marcasIniciais = marcadas().join();
     const ve = (estado.visiveis || {})[nome];
     $('aEmp').hidden = $('aPerm').hidden;
@@ -1382,9 +1375,28 @@
     $('aEmp').replaceChildren(el('legend', '', 'Empresas'), caixasEmp);
     empresasIniciais = empresasMarcadas().join();
   }
+  /* Perfil pronto em cima; embaixo, as marcas por tela. Marcar uma liga o que ela exige. */
+  function pintarMarcas(marcas, foco) {
+    const caixa = (tipo, valor, rotulo, dica, ligado, faz) => {
+      const lab = el('label'), cx = el('input'); cx.type = tipo; cx.value = valor; cx.checked = ligado;
+      if (tipo === 'radio') cx.name = 'aPerfil';
+      if (dica) lab.title = dica;
+      cx.onchange = faz; lab.append(cx, el('span', '', rotulo)); return lab;
+    };
+    const perfil = C.nomePerfil(marcas), linhaP = el('div', 'caixasU perfisU'), nos = [el('legend', '', 'Perfil'), linhaP];
+    linhaP.append(...C.PERFIS.map(([n, l]) => caixa('radio', n, n, '', n === perfil, () => pintarMarcas(C.marcasNovas(l), n))));
+    if (perfil === 'Personalizado') linhaP.append(caixa('radio', perfil, perfil, 'Marcas escolhidas uma a uma', true, () => {}));
+    for (const [titulo, l] of C.GRUPOS_PERM) {
+      const g = el('div', 'caixasU' + (titulo === 'Cuidado' ? ' cuidadoU' : '')); g.setAttribute('role', 'group'); g.setAttribute('aria-label', titulo);
+      g.append(...l.map(([id, rotulo, explica]) => caixa('checkbox', id, rotulo, explica, marcas.includes(id), e => pintarMarcas(C.trocarMarca(marcas, id, e.target.checked), id))));
+      nos.push(el('p', 'telaU', titulo), g);
+    }
+    $('aPerm').replaceChildren(...nos);
+    if (foco) { const f = $('aPerm').querySelector('input[value="' + foco + '"]'); if (f) f.focus({ preventScroll: true }); }
+  }
   let marcasIniciais = '', empresasIniciais = '';
   const empresasMarcadas = () => [...$('aEmp').querySelectorAll('input:checked')].map(c => c.value);
-  const marcadas = () => [...$('aPerm').querySelectorAll('input:checked')].map(c => c.value);
+  const marcadas = () => [...$('aPerm').querySelectorAll('input[type=checkbox]:checked')].map(c => c.value);
   /* Recado da janela. O de sucesso some sozinho; o de erro fica até a pessoa agir. */
   let somePorUsuario = 0;
   function dizU(texto, bom) {
@@ -1418,11 +1430,11 @@
   }
   let abertaU = '';
   function detalhesU(n) {
-    const adm = n === estado.admin, d = el('div', 'dentroU'), ve = (estado.visiveis || {})[n], m = (estado.permissoes || {})[n] || C.PADRAO;
+    const adm = n === estado.admin, d = el('div', 'dentroU'), ve = (estado.visiveis || {})[n], m = C.marcasNovas((estado.permissoes || {})[n] || C.PADRAO);
     const tags = (lista, classe) => { const c = el('div', 'tagsU'); c.append(...lista.map(x => el('span', classe, x))); return c; };
     const todas = adm || !ve || !ve.length || ve.length === estado.empresas.length;
     d.append(el('p', '', 'Empresas'), tags(todas ? ['Todas'] : ve, 'emp'));
-    d.append(el('p', '', 'Pode fazer'), tags(adm ? ['Administrador, acessa tudo'] : C.PERMISSOES.filter(([id]) => m.includes(id)).map(([, r]) => r), ''));
+    d.append(el('p', '', adm ? 'Pode fazer' : 'Pode fazer · ' + C.nomePerfil(m)), tags(adm ? ['Administrador, acessa tudo'] : C.PERMISSOES.filter(([id]) => m.includes(id)).map(([, r]) => r), ''));
     if (!criouSenha(n)) d.append(tags(['Ainda não criou a própria senha'], 'av'));
     const acoes = el('div', 'acoesU');
     const botao = (tipo, rotulo, classe, faz) => {
@@ -1481,8 +1493,8 @@
     /* A senha é embaralhada com o mesmo "sal" que o usuário já tinha. */
     const sal = antigo ? (estado.sais[antigo] || C.norm(antigo)) : C.norm(novo);
     const hash = senha ? await resumoSal(sal, senha) : '';
-    /* As marcas só são gravadas quando mudam: quem nunca teve continua no padrão. */
-    const permissoes = antigo !== estado.admin && marcadas().join() !== marcasIniciais ? marcadas() : undefined;
+    /* As marcas só são gravadas quando mudam. Pessoa nova sempre leva as dela. */
+    const permissoes = (!antigo || antigo !== estado.admin) && (!antigo || marcadas().join() !== marcasIniciais) ? marcadas() : undefined;
     /* Lista vazia = todas, inclusive as que forem criadas depois. */
     const visiveis = !vaiRestringir ? undefined : empresasMarcadas().length === estado.empresas.length ? [] : empresasMarcadas();
     let semScript = false, semEmpresas = false;
@@ -1685,7 +1697,7 @@
       /* Arquivo do Portal importado com outra empresa aberta: mostra o Portal. */
       const portal = minhas().filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
       if (r.destino === 'Portal Beach e Portal A&B' && portal.length && !portal.includes(emp())) { estado.sel = { emp: (portal.find(e => e.nome === 'Portal Beach') || portal[0]).id, set: '' }; salvar(); tudo(); salvar(); }
-      if (pode('conferir')) window.Conferir.abrirEBuscar(resumo);
+      if (pode('ver')) window.Conferir.abrirEBuscar(resumo);
       else alert('Pronto. ' + resumo + avisoSaldo());
     } catch (e) { alert('Não foi possível importar. ' + e.message); }
   };
@@ -2469,7 +2481,7 @@
   /* O que a tela de conferência das contagens usa. */
   window.App = { sair, emp, estado: () => estado, salvar: () => salvar(), identificado, pedirUsuario, usuario: () => estado.usuario, servidor, idAparelho,
     abrirEmpresa: id => { estado.sel = { emp: id, set: '' }; salvar(); tudo(); salvar(); },
-    podeVerResultado: () => souAdmin() || !estado.admin,
+    podeTela, podeVerResultado: () => souAdmin() || !estado.admin,
     enviarPacote: async pacote => {
       localStorage.setItem(KFILA, JSON.stringify(lerFila().concat(pacote)));
       mostrarPendentes();

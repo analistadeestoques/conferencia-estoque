@@ -276,11 +276,11 @@
     const barra = el('div', 'passos'), menu = el('div', 'menuCad');
     const comAptos = ehMotel(e) && A.podeVerResultado() && !A.soRecebe();
     if (passoCad === 4 && !comAptos) passoCad = 3;
-    /* Requisição: o que cada lugar precisa ter, para quem pode conferir. */
-    const comReq = A.identificado() && A.pode('conferir');
+    /* Requisição: o que cada lugar precisa ter, para quem tem essa marca. */
+    const comReq = A.identificado() && A.pode('agenda');
     if (passoCad === 'req' && !comReq) passoCad = 3;
-    /* Agendamentos: regras de geração automática de conferência, para quem pode conferir. */
-    const comAg = A.identificado() && A.pode('conferir');
+    /* Agendamentos: regras de geração automática de conferência, para quem tem essa marca. */
+    const comAg = A.identificado() && A.pode('agenda');
     if (passoCad === 'ag' && !comAg) passoCad = 3;
     const passos = PASSOS.map((nome, i) => [i, nome]);
     if (comReq) passos.push(['req', 'Requisição']);
@@ -598,11 +598,14 @@
 
   function pintar() {
     if (pagina === 'contar' && largo.matches && !contando) pagina = 'inicio';
+    /* Endereço guardado de uma tela que a pessoa não abre: vai para o Início. */
+    if (!A.podeTela(MENU[pagina] || pagina)) pagina = 'inicio';
     barraContagem();
     const ok = ativo() && A.identificado() && !!telas[pagina];
     document.body.toggleAttribute('data-pc', ativo());
     for (const b of document.querySelectorAll('#lado button[data-secao]')) {
       if (b.dataset.secao === (MENU[pagina] || pagina)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      b.hidden = !A.podeTela(b.dataset.secao);
     }
     $('pcQuem').textContent = A.identificado() ? A.usuario() : '';
     if (!ok) return $('pc').replaceChildren();

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="193">
+<html lang="pt-BR" data-versao="194">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -121,6 +121,8 @@ header select{flex:1;min-width:150px;width:0}
 #aEmp,#aPerm{border:0;margin:0 0 10px;padding:0}#aEmp legend,#aPerm legend{font-size:13px;color:var(--mut);padding:0;margin-bottom:2px}
 .caixasU{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.caixasU label{position:relative;display:flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--bd-forte);border-radius:99px;font-size:14px;line-height:1.2;cursor:pointer}.caixasU input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
 .caixasU label:has(:checked){background:var(--av0);border-color:var(--av0);color:#fff;font-weight:600}.caixasU label:has(:checked) span::before{content:"✓ "}.caixasU label:has(:focus-visible){outline:2px solid var(--ouro);outline-offset:2px}
+#aPerm .telaU{margin:12px 0 0;font-size:13px;color:var(--mut)}#aPerm .cuidadoU label{border-color:var(--at-tx)}#aPerm .cuidadoU label:has(:checked){background:#a63c0c;border-color:#a63c0c}
+@media(min-width:760px){dialog#dAdm:has(#aForm:not([hidden])){width:800px}#aForm .caixasU label{min-height:34px}#aForm .caixasU{gap:6px}#aForm .caixasU label{padding:0 12px}#aPerm .telaU{margin-top:6px}}
 #dVersao{width:min(360px,92vw);text-align:center;padding:22px 20px}
 #dVersao::backdrop{background:rgba(10,30,50,.7)}
 #dVersao h3{margin:10px 0 4px;font-size:20px}

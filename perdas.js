@@ -109,7 +109,7 @@
     const topo = el('div', 'topoPc'); topo.append(el('h1', '', 'Perdas'));
     const abas = el('div', 'abasP'); abas.setAttribute('role', 'group'); abas.setAttribute('aria-label', 'O que mostrar');
     abas.append(...ABAS.map(([k, t]) => { const b = P.botao(t, () => { tela.aba = k; P.pintar(); }, ''); b.setAttribute('aria-pressed', tela.aba === k); return b; }));
-    if (!A.pode('consulta')) return raiz.replaceChildren(topo, el('p', 'nota', 'As perdas não estão liberadas para o seu usuário.'));
+    if (!A.pode('perdas')) return raiz.replaceChildren(topo, el('p', 'nota', 'As perdas não estão liberadas para o seu usuário.'));
     if (!tela.mes) tela.mes = mesDe(A.hoje());
     const atual = mesDe(A.hoje()), empresas = A.empresas().filter(e => !tela.emp || e.nome === tela.emp), anos = [...new Set(faixa(tela.mes).map(d => +d.slice(0, 4)))];
     const partes = empresas.flatMap(e => anos.map(a => ({ e, d: tela.dados[e.nome + '|' + a], a })));
