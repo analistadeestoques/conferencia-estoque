@@ -9,7 +9,7 @@
   const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
   const agora = () => new Date().toTimeString().slice(0, 8).replace(':', 'h').replace(':', '-');
   const dataBR = d => d.split('-').reverse().join('/');
-  const msg = t => { $('msg').textContent = t; };
+  const msg = t => { $('msg').textContent = t; if (t === 'Buscando…' && window.Espera) window.Espera($('msg')); };
   const num = n => n === null || n === undefined ? '' : C.fmt(n);
 
   /* Versão no rodapé do menu (a primeira linha do histórico é a atual) e botão Sair. */
@@ -1024,6 +1024,10 @@
     clearInterval(relogio);
     let caixa = $(id);
     if (!caixa) { caixa = el('div'); caixa.id = id; caixa.style.marginTop = '12px'; m.before(caixa); }
+    /* Gravar na planilha demora: o analista caminha até a última etapa (mundo.js). A mesma cena segue de uma etapa para outra. */
+    let cena = caixa.querySelector('.mEspera');
+    if (atual < nomes.length && !cena && window.Caminhada) { cena = el('div'); caixa.append(cena); try { window.Caminhada(cena, document.documentElement.dataset.lugar); } catch (e) { cena = null; } }
+    if (atual >= nomes.length) cena = null;
     const trilho = el('div'); trilho.style.cssText = 'display:flex;gap:6px'; trilho.setAttribute('aria-hidden', 'true');
     trilho.append(...nomes.map((n, i) => {
       const e = el('div'), faixa = el('div'), nome = el('div', '', (i < atual ? '✔ ' : '') + n);
@@ -1034,7 +1038,8 @@
     }));
     const linha = el('div'), fala = el('span', '', texto), tempo = el('span');
     linha.style.cssText = 'font-size:14px;margin-top:8px'; fala.setAttribute('role', 'status'); linha.append(fala, tempo);
-    caixa.replaceChildren(trilho, linha);
+    for (const x of [...caixa.children]) if (x !== cena) x.remove();
+    if (cena) cena.before(trilho, linha); else caixa.append(trilho, linha);
     m.textContent = '';
     if (!desde) return;
     const contar = () => { tempo.textContent = ' ' + Math.round((Date.now() - desde) / 1000) + ' s'; };

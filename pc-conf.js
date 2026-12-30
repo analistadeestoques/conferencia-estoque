@@ -390,7 +390,7 @@
     if (avisoInicio) { const p = el('p', 'nota', avisoInicio); p.setAttribute('role', 'status'); raiz.append(p); }
     { const f = faltaGravar(); if (f) raiz.append(f); }
     const caixa = el('div', 'caixa rolar doDia'), lista = doDia(), e = A.emp();
-    if (!dados.conferencias) caixa.append(el('p', 'nota', dados.erro ? 'Nada para mostrar.' : 'Buscando…'));
+    if (!dados.conferencias) caixa.append(dados.erro ? el('p', 'nota', 'Nada para mostrar.') : esperando());
     else if (!lista.length) caixa.append(el('p', 'nota', 'Nenhuma conferência nesta data.' + (pode() ? ' Toque em Nova conferência.' : '')));
     else {
       P.frase = fraseDoDia(lista);
@@ -945,11 +945,13 @@
   const idealDe = (r, k) => Q.requisitar(colunasDe(r, k), 0);
   const traco = v => v === null || v === undefined ? '—' : C.fmt(v);
   /* O que impede de mostrar a lista; null quando está tudo pronto. */
+  /* Texto de espera com a caminhada do mundo.js, que só entra se demorar. */
+  const esperando = () => window.Espera(el('p', 'nota', 'Buscando…'));
   function semLista() {
     if (!A.servidor()) return [el('p', 'nota', 'Este computador ainda não está conectado ao Google.'), botao('Conectar ao Google', () => $('mServ').click(), 'botao p')];
     carregarReqs();
     if (rq.antigo) return [el('p', 'nota', 'Para usar as requisições, falta atualizar o script do Google.')];
-    if (!rq.lista) return [el('p', 'nota', rq.erro || 'Buscando…')];
+    if (!rq.lista) return [rq.erro ? el('p', 'nota', rq.erro) : esperando()];
     return null;
   }
 
@@ -1361,7 +1363,7 @@
     if (!A.servidor()) return [el('p', 'nota', 'Este computador ainda não está conectado ao Google.'), botao('Conectar ao Google', () => $('mServ').click(), 'botao p')];
     carregarAgendamentos();
     if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
-    if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
+    if (!ag.lista) return [ag.erro ? el('p', 'nota', ag.erro) : esperando()];
     const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
     if (window.Supa.passe() && noBanco('agendamentos') && podeAgenda()) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
     /* Regra de empresa que este usuário não vê, ou que foi renomeada ou excluída. */

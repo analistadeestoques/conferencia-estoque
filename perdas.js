@@ -121,7 +121,7 @@
     if (tela.erro) { raiz.append(el('p', 'nota', tela.erro)); tela.erro = ''; return; }
     const faltam = tela.aba === 'nao' ? [] : partes.filter(x => !x.d || !x.d.l), semConfs = tela.aba !== 'perdas' && !(tela.confs && tela.confs.l);
     if (faltam.length || semConfs) {
-      raiz.append(el('p', 'nota', 'Buscando…'));
+      raiz.append(window.Espera(el('p', 'nota', 'Buscando…')));
       if (faltam.some(x => !x.d) || semConfs && !tela.confs) Promise.all([...faltam.map(x => buscar(x.e, x.a)), ...(semConfs ? [buscarConfs()] : [])]).then(() => { if (P.pagina() === 'perdas') P.pintar(); });
       return;
     }

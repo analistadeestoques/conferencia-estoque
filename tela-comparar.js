@@ -7,7 +7,7 @@
   const num = n => n === null ? '' : C.fmt(n);
   let semMarcas = false, atual = null, base = null, marcas = {}, filtro = 'div', aberto = '', empresaNome = '', pedido = 0;
   const empresa = () => A.empresas().find(e => e.nome === empresaNome) || A.emp();
-  const msg = t => { $('cMsg').textContent = t; };
+  const msg = t => { $('cMsg').textContent = t; if (t === 'Buscando…' && window.Espera) window.Espera($('cMsg')); };
   const pasta = () => C.nomeArq(empresaNome);
   const pedir = (acao, dados) => A.chamar(acao, Object.assign({ auth: A.auth(), empresa: pasta() }, dados));
   const falhou = e => msg(e.semRede ? 'Sem internet. Tente de novo com conexão.' : e.message);

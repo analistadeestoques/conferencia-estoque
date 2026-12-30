@@ -139,6 +139,52 @@
     return { em: cena };
   };
 
+  /* Carregando (30/12/2026): o analista caminha e os produtos do lugar passam. A fila corre por CSS; aqui só trocam os passos. */
+  window.Caminhada = (caixa, lugar) => {
+    const l = LUGARES.find(x => x.k === lugar) || LUGARES[0], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    caixa.replaceChildren(); caixa.className = 'mundo mEspera'; caixa.setAttribute('aria-hidden', 'true');
+    const palco = el('mPalco', caixa), medir = () => { palco.style.transform = 'scale(' + caixa.clientWidth / 540 + ')'; };
+    medir(); if (window.ResizeObserver) new ResizeObserver(medir).observe(caixa);
+    el('mCeu', palco, 'background:linear-gradient(180deg,' + l.ceu + ')'); el('eChao', palco, 'background:' + l.chao);
+    const fila = el('eFila', palco), volta = [l.itens[0], 'caixote', l.itens[1], l.itens[2], 'caixa'];
+    volta.concat(volta).forEach((n, i) => img(n, el('eCoisa', fila, 'left:' + i * 150 + 'px'), /^caix/.test(n) ? 74 : 62));
+    el('mSombra', palco, 'left:88px;top:139px;width:74px;height:11px');
+    const eu = el('mEu eEu', palco);
+    const pose = i => { const f = ANDA[0] + Math.floor(i) % ANDA[1]; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
+    pose(0);
+    let antes = 0;
+    const passo = agora => {
+      if (!caixa.isConnected) return;
+      requestAnimationFrame(passo);
+      if (agora - antes < 46) return;
+      antes = agora; pose(agora / 62);
+    };
+    if (!parado) requestAnimationFrame(passo);
+  };
+  /* Espera(p): p é o texto "Buscando…". Só mostra a caminhada se ele continuar na tela depois de 0,6 s, e tira assim que o texto
+     mudar. Tela que se redesenha no meio da busca não recomeça a contagem do tempo. */
+  let esperaDesde = 0, esperaViva = 0;
+  window.Espera = p => {
+    const texto = p.textContent, agora = Date.now();
+    if (agora - esperaViva > 400) esperaDesde = agora;
+    let cena = null;
+    const olho = new MutationObserver(() => { if (p.textContent !== texto) fim(); });
+    const fim = () => { olho.disconnect(); clearInterval(pulso); if (cena) cena.remove(); if (p.fimEspera === fim) p.fimEspera = null; };
+    const bater = () => {
+      if (!p.isConnected) { if (Date.now() - agora > 3000 || cena) fim(); return; }
+      esperaViva = Date.now();
+      if (cena || esperaViva - esperaDesde < 600) return;
+      cena = document.createElement('div'); p.after(cena);
+      try { window.Caminhada(cena, document.documentElement.dataset.lugar); } catch (e) { fim(); }
+    };
+    if (p.fimEspera) p.fimEspera();
+    p.fimEspera = fim;
+    const pulso = setInterval(bater, 100);
+    olho.observe(p, { childList: true, characterData: true, subtree: true });
+    setTimeout(bater, 0);
+    return p;
+  };
+
   /* Abertura (30/12/2026): enquanto o app carrega por baixo, o analista chega ao lugar e as caixas se arrumam. O #abre é aberto
      no começo do index.html, uma vez por abertura; some em 1,5 segundo, no primeiro toque ou na primeira tecla. */
   window.Abertura = (caixa, lugar) => {

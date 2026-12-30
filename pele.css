@@ -134,3 +134,11 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .sRelogio{position:absolute;left:430px;top:186px;transform:scale(0)}.sDiz{left:412px;top:268px;color:#8a4a08;font-size:21px;padding:2px 16px}
 .sOnda{animation:sProcura 1.8s linear infinite}.s2{animation-delay:.25s}.s3{animation-delay:.5s}@keyframes sProcura{0%,45%,100%{opacity:.22}20%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.sOnda{animation:none;opacity:.5}}
+
+/* ---------- carregando (Caminhada e Espera, no mundo.js) ---------- */
+.mEspera{aspect-ratio:540/172;max-width:420px;margin:12px auto;border-radius:16px;animation:eEntra .25s}@keyframes eEntra{from{opacity:0}}
+.eChao{position:absolute;left:0;right:0;top:132px;height:60px;box-shadow:0 -3px 0 rgba(255,255,255,.45)}
+.eFila{position:absolute;left:0;top:0;width:1500px;height:146px;animation:eAnda 6.6s linear infinite;will-change:transform}@keyframes eAnda{to{transform:translateX(-750px)}}
+.eCoisa{position:absolute;bottom:0;width:90px;display:flex;justify-content:center;align-items:flex-end}.mPalco .eCoisa img{max-width:90px}
+.mEspera .eEu{left:69px;top:12px;transform:scale(.62)}
+@media (prefers-reduced-motion:reduce){.eFila,.mEspera{animation:none}}
