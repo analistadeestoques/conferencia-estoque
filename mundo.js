@@ -18,8 +18,51 @@
   const lim = (v, a, b) => Math.max(a, Math.min(b, v)), suave = x => { x = lim(x, 0, 1); return x * x * (3 - 2 * x); };
   const pula = x => { x = lim(x, 0, 1); return x ? 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2) : 0; };
 
+  const LUGAR_DE = empresa => { const n = String(empresa || '').toLowerCase(); return Math.max(0, LUGARES.findIndex(l => ({ pb: /beach/, ab: /a&b/, sh: /shangri/, st: /status/, di: /diamond/ })[l.k].test(n))); };
+
+  /* Contagem enviada (30/12/2026): enquanto espera a resposta, o analista anota; quando o banco confirma, a prancheta voa até o
+     computador e ganha o visto. Só foi() comemora. Dura uns 3 segundos e fica parada: não segura ninguém. */
+  window.Envio = (caixa, empresa) => {
+    const l = LUGARES[LUGAR_DE(empresa)], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    caixa.replaceChildren(); caixa.className = 'mundo mEnvio'; caixa.setAttribute('aria-hidden', 'true');
+    const palco = el('mPalco', caixa), medir = () => { palco.style.transform = 'scale(' + caixa.clientWidth / 540 + ')'; };
+    medir(); if (window.ResizeObserver) new ResizeObserver(medir).observe(caixa);
+    el('mCeu', palco, 'background:linear-gradient(180deg,' + l.ceu + ')');
+    const chao = el('mChaoE', palco, 'background:' + l.chao), fundo = el('mFundoE', palco); img(l.marco[0], fundo, l.marco[1] * .72); img(l.beira[0][0], el('mFundoE dir', palco), 118);
+    el('mSombra', palco, 'left:82px;top:266px'); el('mSombra', palco, 'left:352px;top:268px;width:118px');
+    const eu = el('mEu', palco, 'left:44px;top:52px'), pc = el('mPc', palco); img('computador', pc, 168);
+    const rastro = Array.from({ length: 7 }, () => el('mRastro', palco)), folha = el('mFolha', palco); img('prancheta', folha, 74);
+    const visto = el('mCarimbo mVistoE', palco); img('selo', visto);
+    const selo = el('mQuantos', palco), papel = Array.from({ length: 14 }, (_, i) => ({ d: el('mPapel', palco, 'background:' + ['#f0b429', '#1f3d6b', '#2fb27c', '#ffffff'][i % 4]), a: -2.6 + i * .16, v: 190 + (i * 53 % 90), f: i * 1.9 }));
+    const pose = ([de, q], i) => { const f = de + Math.floor(i) % q; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
+    /* o caminho da prancheta, em arco */
+    const arco = q => [176 + 218 * q, 150 - 380 * q * (1 - q) - 18 * q];
+    let chegou = 0, quantos = 0, acabou = false;
+    const chega = t => {
+      const q = suave((t - 180) / 820), [x, y] = arco(q), voa = t > 120 && q < 1, bate = pula((t - 1000) / 340), solta = (t - 1000) / 1000;
+      folha.style.opacity = voa ? 1 : 0; folha.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (-18 + 380 * q).toFixed(0) + 'deg) scale(' + (1 - .35 * q).toFixed(2) + ')';
+      rastro.forEach((r, i) => { const p = q - .05 - i * .055, [rx, ry] = arco(Math.max(0, p)); r.style.opacity = voa && p > 0 ? (.85 - i * .11).toFixed(2) : 0; r.style.transform = 'translate(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px) scale(' + (1 - i * .1).toFixed(2) + ')'; });
+      const m = t > 1000 && t < 1500 ? Math.sin((t - 1000) / 500 * Math.PI) : 0; pc.style.transform = 'scale(' + (1 + .07 * m).toFixed(3) + ',' + (1 - .05 * m).toFixed(3) + ')';
+      const k = t > 1000 ? Math.min(1, bate) : 0; visto.style.opacity = k ? 1 : 0; visto.style.transform = 'scale(' + (k ? 2 - bate : 0).toFixed(3) + ') rotate(' + (-12 + 30 * (1 - k)).toFixed(0) + 'deg)';
+      const c = suave((t - 1250) / 750); const n = Math.round(quantos * c); selo.textContent = n + (n === 1 ? ' item' : ' itens'); selo.style.opacity = quantos ? suave((t - 1150) / 200) : 0; selo.style.transform = 'translateX(-50%) translateY(' + (12 * (1 - suave((t - 1150) / 260))).toFixed(1) + 'px)';
+      papel.forEach(p => { const v = solta > 0 && solta < 1.7; p.d.style.opacity = v ? (1 - suave((solta - 1.1) / .6)).toFixed(2) : 0; if (v) p.d.style.transform = 'translate(' + (412 + Math.cos(p.a) * p.v * solta).toFixed(1) + 'px,' + (120 + Math.sin(p.a) * p.v * solta + 190 * solta * solta).toFixed(1) + 'px) rotate(' + (solta * 400 + p.f * 40).toFixed(0) + 'deg)'; });
+      if (t < 1000) pose(ANOTA, 0); else pose(FESTA, Math.min((t - 1000) / 75, 29.9));
+      if (t >= 3300) { pose(FESTA, 0); acabou = true; }
+    };
+    const inicio = performance.now(); let antes = 0;
+    pose(ANOTA, 0);
+    const passo = agora => {
+      if (!caixa.isConnected || acabou) return;
+      requestAnimationFrame(passo);
+      if (agora - antes < 22) return;
+      antes = agora; if (chegou) chega(agora - chegou); else pose(ANOTA, (agora - inicio) / 105);
+    };
+    if (!parado) requestAnimationFrame(passo);
+    return { foi: n => { quantos = n || 0; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
+  };
+
   window.Mundo = (caixa, empresa) => {
-    const n = String(empresa || '').toLowerCase(), i0 = Math.max(0, LUGARES.findIndex(l => ({ pb: /beach/, ab: /a&b/, sh: /shangri/, st: /status/, di: /diamond/ })[l.k].test(n)));
+    const i0 = LUGAR_DE(empresa);
     const L = LUGARES.map((_, i) => LUGARES[(i0 + i) % 5]), parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
     caixa.classList.add('mundo'); caixa.setAttribute('role', 'img'); caixa.setAttribute('aria-label', 'Um analista percorre os cinco lugares contando o estoque, e a contagem vira gráfico.');
     caixa.replaceChildren();

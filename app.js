@@ -703,7 +703,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 195;
+  const VERSAO = 196;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1765,7 +1765,12 @@
     f.pacote.arquivos.push({ nome: f.pacote.id + '_contagem.json', conteudo: JSON.stringify(c) });
     return f;
   }
+  /* Volta a janela ao normal: sem a animação do envio. */
+  let sumir = 0;
+  function limparEnvio() { clearTimeout(sumir); $('dFim').classList.remove('enviada'); $('fCena').className = ''; $('fCena').replaceChildren(); }
+  $('dFim').addEventListener('close', limparEnvio);
   function resumoFim() {
+    if ($('dFim').classList.contains('enviada')) return; /* a lista que chega depois do envio não desfaz o aviso */
     $('fMsg').textContent = ''; $('fMsg').classList.remove('bom');
     const f = montar(), r = f.total;
     const cego = emp().setores.some(s => s.cego && C.nomeArq(s.nome) === $('fGrupo').value);
@@ -1795,7 +1800,7 @@
     const atual = C.nomeArq(setor().nome), chaves = fams.map(s => C.nomeArq(s.nome));
     /* Contando uma conferência no computador, só o grupo dela pode ser finalizado. */
     opcoes($('fGrupo'), fams.filter(s => !contandoAqui || C.nomeArq(s.nome) === atual).map(s => [C.nomeArq(s.nome), s.nome]), chaves.includes(atual) ? atual : chaves[0]);
-    resumoFim();
+    limparEnvio(); resumoFim();
     $('dFim').showModal();
     /* A conferência pode ter sido aberta agora no computador: busca a lista
        antes de dizer que não há. Sem internet, segue com o que o aparelho tem. */
@@ -1855,8 +1860,17 @@
     /* No celular, a contagem enviada sai da tela. */
     if (toque() && f.conf) { revendo = null; lista(); pintarConf(); }
     $('fOk').disabled = true; $('fMsg').classList.add('bom'); $('fMsg').textContent = 'Enviando…';
+    /* Enquanto espera, o analista anota; só comemora se o envio deu certo (mundo.js). */
+    $('dFim').classList.add('enviada');
+    let cena = null; try { cena = window.Envio($('fCena'), emp().nome); } catch (e) { /* enfeite: o envio segue */ }
     let erro = await enviarFila();
     if (!erro && lerFila().some(x => x.id === f.pacote.id)) erro = await enviarFila();
+    if (erro) limparEnvio();
+    else {
+      if (cena) cena.foi(f.chaves.length);
+      /* Fecha sozinha, a menos que a pessoa feche antes. */
+      sumir = setTimeout(() => { if ($('dFim').open) $('dFim').close(); }, 6000);
+    }
     $('fMsg').classList.toggle('bom', !erro);
     $('fMsg').textContent = !erro ? '✔ Contagem enviada para conferência no computador.'
       : erro.semRede ? 'Sem internet: ficou PENDENTE e será enviado quando a conexão voltar, com o app aberto.'
