@@ -116,7 +116,7 @@ window.AJUDA = {
         'Esse saldo não é gravado nem altera o saldo das conferências: ao fechar ou recarregar o app, cole de novo.'
       ]],
       ['7. Configurações', [
-        'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, enviar o link de conexão para um celular ou tablet novo, enviar a lista de itens e conectar ao Google.',
+        'Pessoas e aparelhos: definir o administrador, cadastrar usuários e permissões, conectar um aparelho novo por QR Code ou link, enviar a lista de itens e conectar ao Google.',
         'Segurança dos dados: baixar backup e restaurar. Guarde o arquivo de backup fora do computador.',
         'Zerar (cuidado): apaga contagens, saldo e observações de um grupo, ou o saldo de uma empresa. O app baixa um backup antes.'
       ]],

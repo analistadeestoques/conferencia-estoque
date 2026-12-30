@@ -45,7 +45,7 @@
     extras: ['sugestoes', 'sugestao', 'statusSugestao', 'ideais', 'ordens', 'salvarOrdem'],
     conferencias: ['conferencias', 'saldosGuardados', 'criarConferencia', 'concluirConferencia', 'excluirConferencia',
       'enviarConferencias', 'atualizarSaldoConferencia', 'ultimasContagens'],
-    dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'lista'],
+    dia: ['arquivo', 'contagens', 'recontagem', 'salvarSaldo', 'salvarLista', 'incluirItens', 'lista'],
     agenda: ['agendamentos', 'salvarAgendamento', 'excluirAgendamento'],
     tratamento: ['marcacoes', 'marcar', 'comparacoes', 'salvarComparacao'],
     requisicoes: ['requisicoes', 'salvarRequisicao', 'salvarQuantidades', 'excluirRequisicao'],
@@ -387,6 +387,12 @@
      Etapa 6 (tabela `listas`, cópia pronta); aqui ela deixa de ser cópia e
      passa a ser o original. */
   let espelhando = Promise.resolve();
+  /* Quem não é administrador e tem "Cadastrar itens" só acrescenta (SQL 49): o banco recusa o resto. */
+  async function incluirItens(d) {
+    const r = await rest('/rpc/incluir_itens', { method: 'POST', body: JSON.stringify({ entradas: d.entradas || [] }) });
+    if (!r) throw new Error('Os itens não foram gravados.');
+    return { ok: true, incluidos: Number(r.incluidos) || 0, fora: r.fora || [] };
+  }
   async function salvarLista(d) {
     if (!d.lista) throw new Error('Lista vazia.');
     /* salvar_lista (SQL 40): grava tudo de uma vez, e só se este aparelho já viu a versão que está lá. */
@@ -879,7 +885,7 @@
   /* ==================================================================== */
   const ACOES = { conferencias, saldosGuardados, agendamentos, usuarios, salvar, excluir, codigo, recuperar,
     criarConferencia, concluirConferencia, excluirConferencia, enviarConferencias,
-    atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista,
+    atualizarSaldoConferencia, arquivo, contagens, recontagem, salvarSaldo, salvarLista, incluirItens,
     salvarAgendamento, excluirAgendamento, sugestoes, sugestao, statusSugestao, ideais, lista, ordens, salvarOrdem, ultimasContagens,
     marcacoes, marcar, comparacoes, salvarComparacao,
     requisicoes, salvarRequisicao, salvarQuantidades, excluirRequisicao };

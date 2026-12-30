@@ -1045,13 +1045,16 @@
   /* [chave, nome, o que libera]. "inventario" nunca controlou criar conferência — isso é de
      "conferir" —, só o bloco Zerar das Configurações; o nome antigo mentia e obrigava a dar o
      poder de apagar para quem só precisava criar conferência. Nome corrigido em 23/12/2026. */
+  /* A permissão vale para o que a pessoa faz, não para o botão que ela usa (30/12/2026). As mesmas marcas estão no banco
+     (SQL 49). Restaurar backup e mudar o que já está cadastrado são só do administrador. */
   const PERMISSOES = [
-    ['importar', 'Importar saldo', 'Colar o saldo do sistema no app'],
-    ['conferir', 'Conferir contagens', 'Abrir a Conferência e criar conferência nova'],
+    ['importar', 'Informar saldo', 'Atualizar o saldo dos itens, colando ou pelo Excel'],
+    ['cadastrar', 'Cadastrar itens', 'Incluir item novo: colando a lista, pelo Excel ou em “+ Novo item”'],
+    ['conferir', 'Conferir contagens', 'Abrir a Conferência, criar conferência nova e regras de agendamento'],
+    ['excluir', 'Excluir conferência', 'Apaga a conferência e as contagens dela'],
     ['recontagem', 'Pedir recontagem', 'Mandar o item de volta para o celular'],
     ['tratamento', 'Tratamento', 'Ajustar diferenças e concluir'],
-    ['inventario', 'Zerar saldos e grupos', 'Apaga contagens e saldo — cuidado'],
-    ['restaurar', 'Restaurar backup', 'Substitui os dados do computador']];
+    ['inventario', 'Zerar saldos e grupos', 'Apaga contagens e saldo — cuidado']];
   /* Quem ainda não teve as marcas definidas continua com isto. */
   const PADRAO = ['importar', 'conferir', 'recontagem'];
   function permitido(estado, usuario, p) {

@@ -23,5 +23,5 @@ CUIDADOS
 - Ao publicar uma versão nova, mude o número em sw.js (conferencia-v1, v2...) e abra o app com internet duas vezes.
 
 LINK DE CONEXÃO
-No aparelho do administrador já conectado: Menu > Enviar link de conexão.
-No aparelho novo, abra o link uma vez no Chrome. O link leva a chave: mande só para quem vai usar.
+No aparelho do administrador já conectado: Configurações > Conectar um aparelho (QR Code ou link).
+No aparelho novo, aponte a câmera para o código ou abra o link uma vez no Chrome. O link leva a chave: mande só para quem vai usar.

@@ -122,8 +122,8 @@
     ok.addEventListener('click', () => { outro_ = false; });
     const acoes = el('div', 'acoesCad'); acoes.append(cancela); if (tipo === 'item') acoes.append(mais); acoes.append(ok);
     f.append(erro, acoes);
-    f.onsubmit = ev => {
-      ev.preventDefault(); erro.textContent = ''; erro.classList.remove('bom');
+    f.onsubmit = async ev => {
+      ev.preventDefault(); if (ok.disabled) return; erro.textContent = ''; erro.classList.remove('bom');
       let r; const seguir = outro_; outro_ = false;
       if (tipo === 'empresa') r = A.cad.criarEmpresa(nome.value, copia.checked ? copiaDe.value : '');
       else if (tipo === 'setor') r = A.cad.criarSetor(selEmp.value, nome.value);
@@ -134,7 +134,9 @@
         const outro = n && e.setores.filter(s => s.id !== selGrp.value)
           .map(s => ({ s, it: s.itens.find(i => ls.includes(C.localItem(i)) && (C.norm(i.nome) === n || (k && i.cod && C.chaveCod(i.cod) === k))) })).find(x => x.it);
         if (outro && !confirm('Já existe “' + outro.it.nome + '”' + (outro.it.cod ? ' (código ' + outro.it.cod + ')' : '') + ' no grupo ' + outro.s.nome + '.\n\nCriar mesmo assim no grupo escolhido?')) return;
-        r = A.cad.criarItem(selEmp.value, ls, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+        ok.disabled = mais.disabled = true;
+        r = await A.cad.criarItem(selEmp.value, ls, selGrp.value, { nome: nome.value, cod: cod.value, un: un.value });
+        ok.disabled = mais.disabled = false;
       }
       if (r && r.erro) { erro.textContent = r.erro; return; }
       if (seguir) { erro.classList.add('bom'); erro.textContent = '✓ ' + nome.value.trim() + ' criado.'; nome.value = cod.value = ''; nome.focus(); passoCad = 3; return; }
@@ -302,6 +304,9 @@
     const extras = [];
     if (passoCad === 3 && pode('bItens')) extras.push(['Colar lista de itens', 'em ' + e.nome + ' › ' + l, () => ir('itens')]);
     if (passoCad === 3 && pode('bExcel')) extras.push(['Importar Excel do sistema', '', () => $('bExcel').click()]);
+    /* Quem não pode cadastrar fica sabendo por quê, em vez de procurar um botão que não aparece. */
+    if (passoCad === 3 && !pode('bItens') && A.identificado() && A.servidor() && A.estado().admin && !A.podeEditar() && !A.pode('cadastrar'))
+      extras.unshift(['Colar lista de itens', 'Só com a permissão “Cadastrar itens”', () => alert('O seu usuário não pode cadastrar itens. Peça ao administrador para marcar “Cadastrar itens” em Configurações › Usuários.')]);
     for (const [t, s, fn] of extras) {
       const it = el('button', 'itemCad'); it.type = 'button'; it.append(el('span', '', t)); if (s) it.append(el('small', '', s));
       it.onclick = () => { menu.hidden = true; fn(); }; menu.append(it);
@@ -542,7 +547,7 @@
     a.append(bloco('PESSOAS E APARELHOS', [
       ['mSouAdm', 'Definir-me como administrador', 'Libera o cadastro de usuários', 'Definir'],
       ['mUsuarios', 'Usuários', 'Quem tem acesso, permissões e senha', 'Abrir'],
-      ['mLink', 'Ligar um celular ou tablet', 'Envia o link de conexão', 'Enviar'],
+      ['mLink', 'Conectar um aparelho', 'QR Code ou link para celular, tablet ou computador', 'Conectar'],
       ['mLista', 'Enviar lista de itens', 'Os aparelhos recebem itens e saldo', 'Enviar'],
       ['mServ', 'Conexão com o Google', 'Servidor central das contagens', 'Abrir'],
       ['mSupa', 'Conexão com o Supabase', 'Banco novo: endereço, chave e a chavinha do login', 'Abrir']]));

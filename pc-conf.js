@@ -398,7 +398,7 @@
           /* Antes do envio o saldo tem botão na linha; depois, fica aqui para atualizar. */
           if (c.enviada && A.identificado() && A.pode('importar')) opcoesLinha.push(['Informar saldo', () => abrirSaldo(c)]);
           if (s.encerrar) opcoesLinha.push(['Encerrar', () => encerrarSemContagem(c)]);
-          if (pode()) opcoesLinha.push(['Excluir', () => excluir(c)]);
+          if (A.identificado() && A.pode('excluir')) opcoesLinha.push(['Excluir', () => excluir(c)]);
         }
         if (opcoesLinha.length) cel.append(tresPontos(Q.idTxt(c.id), opcoesLinha));
         td.append(cel);
@@ -680,7 +680,8 @@
     /* Item que já está em outro grupo: quem decide é a pessoa. As escolhas valem para este grupo. */
     const marca = (x, n) => [e.id, local, grupo && grupo.id, n, x.cod, x.nome].join('|');
     const lidas = () => grupo ? C.previaCadastro(e, grupo, local, ci.texto).map((x, n) => Object.assign(x, { marca: marca(x, n) })) : [];
-    const entra = x => x.estado === 'novo' || x.estado === 'existe' || (x.estado === 'outro' && ci.escolhas[x.marca] === 'criar');
+    /* Quem só inclui não muda o que já existe. */
+    const entra = x => x.estado === 'novo' || (x.estado === 'existe' && !A.soInclui()) || (x.estado === 'outro' && ci.escolhas[x.marca] === 'criar');
     function desenhar() {
       if (!ci.texto.trim()) {
         const x = el('textarea'); x.id = 'pcColarItens'; x.placeholder = 'Copie a lista (código e nome) e cole aqui (Ctrl+V)'; x.setAttribute('aria-label', 'Lista de itens');
@@ -695,8 +696,8 @@
         el('span', 'nota', ' · ' + novos + (novos === 1 ? ' nova' : ' novas') + ' · ' + existem + (existem === 1 ? ' já existe' : ' já existem') + (outros ? ' · ' + outros + ' em outro grupo' : '') + ' · para trocar, aperte Ctrl+V'));
       if (duvidas) resumo.append(el('strong', 'nota', ' · ' + duvidas + (duvidas === 1 ? ' linha para confirmar' : ' linhas para confirmar')));
       faixa.replaceChildren(resumo, botao('Limpar', () => { ci.texto = ''; ci.escolhas = {}; desenhar(); }, 'btn peq'));
-      bGravar.disabled = duvidas > 0 || !todas.some(entra) || !A.pode('importar');
-      const SIT = { novo: 'Item novo', existe: 'Já existe (atualiza)', invalido: 'Sem nome', repetido: 'Repetido (não entra)', desligado: 'Desligado (não entra)' };
+      bGravar.disabled = duvidas > 0 || !todas.some(entra) || !A.podeCadastrar();
+      const SIT = { novo: 'Item novo', existe: A.soInclui() ? 'Já existe (não muda)' : 'Já existe (atualiza)', invalido: 'Sem nome', repetido: 'Repetido (não entra)', desligado: 'Desligado (não entra)' };
       caixa.replaceChildren(tabela(['Cód.', 'Item', 'Unid.', 'Situação'], todas.map(x => {
         const tr = el('tr'); celula(tr, x.cod); const tdNome = celula(tr, x.nome, 'semi'); celula(tr, x.un);
         if (x.estado !== 'outro') { celula(tr, el('span', 'sit' + (x.estado === 'novo' ? ' ok' : ' pilula falta'), SIT[x.estado])); return tr; }
@@ -706,15 +707,18 @@
         sel.value = ci.escolhas[x.marca] || '';
         sel.onchange = () => { ci.escolhas[x.marca] = sel.value; const topoAntes = caixa.scrollTop; desenhar(); caixa.scrollTop = topoAntes; };
         celula(tr, sel); return tr;
-      })), el('p', 'nota', 'Vai para ' + e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '') + '. Itens que já existem neste grupo só têm o nome, a unidade e o código atualizados; o saldo e a contagem ficam.'));
+      })), el('p', 'nota', 'Vai para ' + e.nome + ' › ' + local + (grupo ? ' › ' + grupo.nome : '') + (A.soInclui() ? '. Só os itens novos entram; o que já existe não muda.' : '. Itens que já existem neste grupo só têm o nome, a unidade e o código atualizados; o saldo e a contagem ficam.')));
     }
-    bGravar.onclick = () => {
-      if (!grupo || !ci.texto.trim()) return;
+    bGravar.onclick = async () => {
+      if (!grupo || !ci.texto.trim() || bGravar.disabled) return;
       const todas = lidas(), recusada = x => x.estado === 'outro' && !entra(x), fora = todas.filter(recusada).length;
       /* As repetidas, sem nome e desligadas seguem para a gravação, que as lista como ignoradas. */
-      const r = A.colarItens(e.id, local, grupo.id, todas.filter(x => !recusada(x) && !(x.de && recusada(x.de))).map(x => x.l));
+      const vao = A.soInclui() ? todas.filter(entra) : todas.filter(x => !recusada(x) && !(x.de && recusada(x.de)));
+      bGravar.disabled = true;
+      let r; try { r = await A.colarItens(e.id, local, grupo.id, vao.map(x => x.l)); }
+      catch (x) { bGravar.disabled = false; return alert('Os itens não foram gravados. ' + x.message); }
       ci.texto = ''; ci.escolhas = {};
-      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + (fora ? ', ' + fora + (fora === 1 ? ' não criado (já está em outro grupo)' : ' não criados (já estão em outro grupo)') : '') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + '\n\nToque em Enviar para o celular para levar a lista.');
+      alert(r.novos + (r.novos === 1 ? ' item novo' : ' itens novos') + ', ' + r.atualizados + (r.atualizados === 1 ? ' atualizado' : ' atualizados') + (fora ? ', ' + fora + (fora === 1 ? ' não criado (já está em outro grupo)' : ' não criados (já estão em outro grupo)') : '') + '.' + (r.ignorados.length ? '\n\nLinhas ignoradas (' + r.ignorados.length + '):\n' + r.ignorados.slice(0, 20).join('\n') : '') + (A.soInclui() ? '' : '\n\nToque em Enviar para o celular para levar a lista.'));
       P.ir('cad');
     };
     desenhar();
@@ -1343,7 +1347,7 @@
     if (ag.antigo) return [el('p', 'nota', 'Para usar os agendamentos, falta atualizar o script do Google.')];
     if (!ag.lista) return [el('p', 'nota', ag.erro || 'Buscando…')];
     const nos = ag.erro ? [el('p', 'nota', ag.erro)] : [];
-    if (window.Supa.passe() && noBanco('agendamentos') && A.pode('inventario')) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
+    if (window.Supa.passe() && noBanco('agendamentos') && A.pode('conferir')) { const l = el('div', 'topoPc linha'); l.append(botao('Dias sem conferência', janelaDias, 'btn')); nos.push(l); }
     /* Regra de empresa que este usuário não vê, ou que foi renomeada ou excluída. */
     const regras = ag.lista.filter(empDe), semEmpresa = ag.lista.length - regras.length;
     if (semEmpresa) nos.push(el('p', 'nota', semEmpresa + (semEmpresa === 1 ? ' regra é' : ' regras são') + ' de empresa que não aparece para o seu usuário.'));

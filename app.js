@@ -702,7 +702,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 191;
+  const VERSAO = 192;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1264,8 +1264,13 @@
 
   /* Tela Colar itens: cadastra a lista colada no setor e grupo escolhidos. */
   /* linhas: o texto colado ou só as linhas que a tela mandou gravar. */
-  function colarItens(empresaId, local, setorId, linhas) {
+  async function colarItens(empresaId, local, setorId, linhas) {
     const e = estado.empresas.find(z => z.id === empresaId), s = e.setores.find(z => z.id === setorId);
+    if (soInclui()) {
+      const novas = linhas.map(l => l.length === 1 ? ['', l[0]] : l).map(([cod, nome, un]) => entrada(e, s, local, { cod, nome, un: C.numSistema(un) === null ? un : '' }));
+      const r = await incluirItens(novas);
+      return { novos: r.incluidos, atualizados: 0, ignorados: r.fora.map(textoFora) };
+    }
     const r = C.importarCadastro(s, linhas, { removerAusentes: false, desligados: e.desligados, excluidos: e.excluidos, local, cat: C.catPara(e, local) });
     salvar(); tudo(); salvar();
     return r;
@@ -1278,6 +1283,21 @@
      Celular e outras pessoas só recebem. */
   const podeEditar = () => podeEnviar() && (!toque() || infoLista().origem === true);
   const soRecebe = () => !!servidor() && infoLista().origem === false && !podeEditar();
+  /* Cadastrar itens sem ser administrador: o item vai direto para o banco, que só acrescenta, e volta na lista de todos. */
+  const soInclui = () => !!servidor() && !!estado.admin && !podeEditar() && !toque() && pode('cadastrar');
+  const podeCadastrar = () => soInclui() || (!$('bItens').hidden && !$('gItens').hidden);
+  /* Sem poder editar o cadastro, a planilha só atualiza o saldo dos itens que já existem. */
+  const soSaldo = () => !!servidor() && !!estado.admin && !podeEditar();
+  const entrada = (e, s, local, d) => ({ e: e.nome, s: s.nome, cat: C.catPara(e, local), cod: String(d.cod || '').trim(), nome: String(d.nome || '').trim(), un: String(d.un || '').trim().toUpperCase() });
+  const textoFora = x => [x.cod, x.nome].filter(Boolean).join(' ') + ' (' + x.motivo + ')';
+  async function incluirItens(entradas) {
+    if (!window.Virada || !window.Virada.cuidaDe('incluirItens')) throw new Error('Este computador precisa estar ligado ao banco para cadastrar itens.');
+    const r = await chamar('incluirItens', { entradas });
+    /* A volta que já estava no ar pode ter lido a lista de antes. */
+    if (sincLista) await sincLista;
+    await sincronizarLista();
+    return r;
+  }
   /* Cadastro de usuários: só o administrador. */
   const souAdmin = () => identificado() && !!estado.admin && estado.usuario === estado.admin;
   function pode(p) { return !estado.admin || (identificado() && C.permitido(estado, estado.usuario, p)); }
@@ -1300,10 +1320,11 @@
     for (const id of ['bExcel', 'bSaldo']) $(id).hidden = !pode('importar');
     for (const id of ['gCad', 'gAp']) $(id).hidden = restrito;
     for (const id of ['bItens', 'mMotel']) $(id).hidden = restrito || conferencia || soRecebe();
+    if (soInclui()) $('bItens').hidden = false;
     for (const id of ['mLocais', 'mSetores', 'mEmpresas']) $(id).hidden = soRecebe();
-    $('gItens').hidden = !pode('importar') && (restrito || conferencia);
+    $('gItens').hidden = !pode('importar') && !soInclui() && (restrito || conferencia);
     $('gInv').hidden = !pode('inventario');
-    $('mRs').hidden = conferencia || !pode('restaurar');
+    $('mRs').hidden = conferencia || restrito;
     if (conferencia) {
       for (const id of ['gCad', 'gInv']) $(id).hidden = true;
       for (const id of ['mSouAdm', 'mLink', 'mLista', 'mUsuarios']) $(id).hidden = true;
@@ -1615,23 +1636,42 @@
   const escolherExcel = conferir => { conferirDepois = conferir; $('xFile').value = ''; $('xFile').click(); };
   $('bExcel').onclick = () => { $('dMenu').close(); escolherExcel(false); };
   $('bImpConf').onclick = () => escolherExcel(true);
+  /* O administrador importa saldo e cadastro. Os outros, só o saldo: o cadastro mudado aqui não valeria para ninguém e
+     sumiria na lista seguinte. Os itens novos voltam em `itensNovos`, para cadastrar ou avisar. */
+  function importarPlanilha(est, plan) {
+    if (!soSaldo()) return C.importarExcel(est, emp().id, plan);
+    const c = JSON.parse(JSON.stringify(est)), ids = new Set(est.empresas.flatMap(e => e.setores.flatMap(s => s.itens.map(i => i.id))));
+    const r = C.importarExcel(c, emp().id, plan), sys = new Map(); r.itensNovos = [];
+    for (const e of c.empresas) for (const s of e.setores) for (const i of s.itens) {
+      if (ids.has(i.id)) { if (s.sys[i.id] !== undefined) sys.set(i.id, s.sys[i.id]); }
+      else r.itensNovos.push(entrada(est.empresas.find(x => x.id === e.id), s, C.localItem(i), i));
+    }
+    for (const e of est.empresas) for (const s of e.setores) for (const i of s.itens) if (sys.has(i.id)) s.sys[i.id] = sys.get(i.id);
+    return r;
+  }
   $('xFile').onchange = async () => {
     const f = $('xFile').files[0];
     if (!f) return;
     try {
       const plan = await window.lerXlsx(await f.arrayBuffer());
       /* Trabalha numa cópia: se algo falhar ou for cancelado, nada muda. */
-      const copia = JSON.parse(JSON.stringify(estado));
-      const r = C.importarExcel(copia, emp().id, plan);
+      let copia = JSON.parse(JSON.stringify(estado)), foraNovos = [];
+      const r = importarPlanilha(copia, plan), novos = r.itensNovos || [], cadastra = soInclui();
       /* No atalho só pergunta se algum item ficaria de fora. */
-      if ((!conferirDepois || r.naoIdentificados.length || (r.propria && r.novos)) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + ' novos\n' + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
+      if ((!conferirDepois || novos.length || r.naoIdentificados.length || (r.propria && r.novos)) && !confirm('Importar para “' + r.destino + '”?\n\n' + r.total + ' itens na planilha\n' + r.atualizados + ' já cadastrados (contagens mantidas)\n' + r.novos + (novos.length ? cadastra ? ' novos (serão cadastrados para todos)\n' : ' novos, que NÃO entram: só quem tem “Cadastrar itens” inclui item\n' : ' novos\n') + r.fora + ' do app que não estão na planilha (mantidos)' + (r.desligados ? '\n' + r.desligados + ' desativados ou excluídos por você (ignorados)' : '')
         + (r.naoIdentificados.length ? '\n\nNÃO importados, empresa não identificada (' + r.naoIdentificados.length + '):\n' + r.naoIdentificados.slice(0, 10).join('\n') : ''))) return;
-      const vindos = saldoVindo(b => C.importarExcel(b, emp().id, plan));
+      if (novos.length && cadastra) {
+        foraNovos = (await incluirItens(novos)).fora.map(textoFora);
+        /* A lista voltou do banco com os itens novos: agora o saldo deles também tem onde entrar. */
+        copia = JSON.parse(JSON.stringify(estado)); importarPlanilha(copia, plan);
+      } else foraNovos = novos.map(x => [x.cod, x.nome].filter(Boolean).join(' '));
+      const vindos = saldoVindo(b => importarPlanilha(b, plan));
       const envio = comSaldo(() => { estado = copia; }, vindos);
       $('q').value = ''; $('filtro').value = '';
       salvar(); tudo(); salvar();
       envio();
-      const resumo = 'Saldo atualizado: ' + r.total + (r.total === 1 ? ' item' : ' itens') + (r.novos ? ' (' + r.novos + (r.novos === 1 ? ' novo)' : ' novos)') : '') + '.';
+      const resumo = 'Saldo atualizado: ' + r.total + (r.total === 1 ? ' item' : ' itens') + (r.novos && !novos.length ? ' (' + r.novos + (r.novos === 1 ? ' novo)' : ' novos)') : '') + '.' + (novos.length > foraNovos.length ? ' Itens cadastrados: ' + (novos.length - foraNovos.length) + '.' : '');
+      if (foraNovos.length) alert('Ficaram de fora ' + foraNovos.length + (foraNovos.length === 1 ? ' item novo' : ' itens novos') + '. Envie ao administrador para cadastrar:\n\n' + foraNovos.slice(0, 20).join('\n') + (foraNovos.length > 20 ? '\n… e mais ' + (foraNovos.length - 20) : ''));
       if (!conferirDepois) return alert('Pronto. ' + resumo + avisoSaldo());
       /* Arquivo do Portal importado com outra empresa aberta: mostra o Portal. */
       const portal = minhas().filter(e => e.nome === 'Portal Beach' || e.nome === 'Portal A&B');
@@ -1895,7 +1935,7 @@
       /* Lista gravada antes da 1.8.6, sem os inativos: os que estão aqui contam como mudança e sobem. */
       vista.empresas.forEach(e => { const de = r.lista.empresas.find(x => C.norm(x.nome) === C.norm(e.nome)); for (const k of ['desligados', 'excluidos', 'ajustes']) if (de && !Array.isArray(de[k])) e[k] = []; });
       guardarBase(vista);
-    }
+    } else gravarInfo({ base: undefined }); // quem só recebe não tem o que salvar: a base velha virava aviso falso de mudança
     /* Desfazer agora voltaria também o que o outro computador mudou. */
     $('desfazer').hidden = true;
     return true;
@@ -1918,7 +1958,11 @@
      traz a dele, junta e tenta de novo. */
   let salvandoCad = null;
   function enviarLista(auto) {
-    if (!salvandoCad) salvandoCad = salvarParaTodos(auto).finally(() => { salvandoCad = null; situacaoCad(); });
+    if (!salvandoCad) salvandoCad = salvarParaTodos(auto).finally(() => {
+      salvandoCad = null; situacaoCad();
+      /* Configurações também diz se falta salvar, e ficava com o texto de antes do envio. */
+      if (window.PC && window.PC.pagina() === 'config') window.PC.depois();
+    });
     situacaoCad();
     return salvandoCad;
   }
@@ -2166,7 +2210,7 @@
     $('dServ').close();
     if ($('dUser').open) mostrar('entrar'); else if (!identificado()) pedirUsuario();
     await sincronizarLista();
-    alert(souAdmin() ? 'Aparelho conectado. Para ligar os outros: Menu → Enviar link de conexão.' : 'Aparelho conectado.');
+    alert(souAdmin() ? 'Aparelho conectado. Para conectar os outros: Configurações → Conectar um aparelho.' : 'Aparelho conectado.');
     enviarFila();
     return true;
   }
@@ -2187,13 +2231,44 @@
     /* Etapa 6: se este computador já está no Supabase, o link leva junto o
        endereço e a chave publicável, para ninguém digitar chave em celular. */
     const url = C.linkConexao(location.origin + location.pathname, c, SB.cfg());
-    if (navigator.share) {
-      try { await navigator.share({ title: 'Conectar a Conferência de Estoque', url }); return; }
-      catch (e) { if (e.name === 'AbortError') return; }
-    }
-    try { await navigator.clipboard.writeText(url); alert('Link copiado. Cole e mande só para quem vai usar.'); }
-    catch (e) { prompt('Copie o link e mande só para quem vai usar:', url); }
+    janelaConectar(url);
   };
+  /* Conectar um aparelho: código para a câmera, link para copiar e os envios. O código é desenhado aqui mesmo (qr.js):
+     o link leva a chave e não pode passar por site nenhum. */
+  const ICONE_C = { copiar: 'M9 9h11v11H9zM5 15H4V4h11v1', zap: 'M4 20l1.3-4A8 8 0 1 1 8 18.8zM9 9c0 3 3 6 6 6l1-1.6-2-1-1 .8c-1-.5-1.700-1.200-2.200-2.200l.8-1-1-2z', email: 'M3 5h18v14H3zM3 7l9 6 9-6', sms: 'M4 5h16v11H9l-5 4z', mais: 'M18 7.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM6 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM18 21.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8.200 10.800l7.600-4.500M8.200 13.200l7.600 4.500' };
+  const icC = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONE_C[k] + '"/></svg>';
+  function janelaConectar(url) {
+    const d = el('dialog', 'dConectar'); d.dataset.icone = 'elo';
+    const titulo = 'Conectar a Conferência de Estoque', texto = titulo + ': ' + url;
+    d.append(el('h3', '', 'Conectar um aparelho'));
+    try {
+      const q = window.qrcode(0, 'L'); q.addData(url, 'Byte'); q.make();
+      const n = q.getModuleCount(), m = 4; let p = '';
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) { const x0 = x; while (x + 1 < n && q.isDark(y, x + 1)) x++; p += 'M' + (x0 + m) + ' ' + (y + m) + 'h' + (x - x0 + 1) + 'v1H' + (x0 + m) + 'z'; }
+      const cx = el('div', 'qrC');
+      cx.innerHTML = '<svg viewBox="0 0 ' + (n + 2 * m) + ' ' + (n + 2 * m) + '" role="img" aria-label="Código para a câmera do outro aparelho" shape-rendering="crispEdges"><path d="' + p + '"/></svg>';
+      d.append(el('p', 'guiaC', 'No outro aparelho, abra a câmera e aponte para o código.'), cx, el('p', 'ouC', 'ou envie o link'));
+    } catch (e) { /* sem o código, o link continua servindo */ }
+    const campo = el('input'); campo.readOnly = true; campo.value = url; campo.setAttribute('aria-label', 'Link de conexão'); campo.onfocus = () => campo.select();
+    const bC = el('button', 'p'); bC.type = 'button';
+    const rotulo = t => { bC.innerHTML = icC('copiar'); bC.append(el('span', '', t)); };
+    rotulo('Copiar');
+    bC.onclick = async () => {
+      try { await navigator.clipboard.writeText(url); } catch (e) { campo.focus(); campo.select(); if (!document.execCommand('copy')) return rotulo('Copie à mão'); }
+      rotulo('Copiado ✓'); setTimeout(() => rotulo('Copiar'), 2500);
+    };
+    const lk = el('div', 'linkC'); lk.append(campo, bC); d.append(lk);
+    /* Tablet com tela de computador também é aparelho de mão: olha o toque, não o tamanho. */
+    const mao = navigator.maxTouchPoints > 1 && !/Windows/.test(navigator.userAgent), t = encodeURIComponent(texto);
+    const envios = [['zap', 'WhatsApp', () => mao ? location.href = 'whatsapp://send?text=' + t : window.open('https://web.whatsapp.com/send?text=' + t, '_blank', 'noopener')],
+      ['email', 'E-mail', () => { location.href = 'mailto:?subject=' + encodeURIComponent(titulo) + '&body=' + t; }]];
+    if (mao) envios.push(['sms', 'Mensagem', () => { location.href = 'sms:?body=' + t; }]);
+    if (mao && navigator.share) envios.push(['mais', 'Mais', () => navigator.share({ title: titulo, url }).catch(() => { /* desistiu */ })]);
+    const cx = el('div', 'enviosC');
+    for (const [k, nome, fn] of envios) { const b = el('button', 'envC ' + k), i = el('span'); b.type = 'button'; i.innerHTML = icC(k); b.append(i, document.createTextNode(nome)); b.onclick = fn; cx.append(b); }
+    d.append(cx, el('p', 'avisoC', 'Leva a chave de acesso. Mostre só para quem vai usar.'));
+    document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+  }
   async function abrirLink() {
     if (!location.hash.startsWith('#conectar=')) return;
     const cfg = C.lerLink(location.hash);
@@ -2394,7 +2469,7 @@
       if (!erro && lerFila().some(x => x.id === pacote.id)) erro = await enviarFila();
       return erro;
     },
-    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, podeEditar, pendente: faltaSalvar, pintarSituacao,
+    podeEnviar, enviarLista: auto => enviarLista(auto), liberarApartamentos, pintarTopo: () => pintarConf(), mandarSaldos: () => mandarSaldos(), gravarSaldo, colarItens, saldoEm, soRecebe, podeEditar, podeCadastrar, soInclui, pendente: faltaSalvar, pintarSituacao,
     saldoInfo: () => { try { return JSON.parse(localStorage.getItem(KSALDOEM + '-info')) || {}; } catch (e) { return {}; } },
     empresas: () => minhas(), chamar, souAdmin, pode, hoje, agora, baixar, avisos, auth: auth_, sincronizar: () => sincronizarLista(), infoLista, gravarInfo,
     apelido, renomearAparelho, backupEm, temAdmin: () => !!estado.admin, quantosUsuarios: () => (estado.usuarios || []).length };
@@ -2885,6 +2960,15 @@
     return { ok: true };
   };
   const limpo = t => String(t || '').replace(/\s+/g, ' ').trim();
+  async function incluirNaTela(empId, locais, grupoId, d) {
+    const e = empPor(empId), s = e.setores.find(x => x.id === grupoId);
+    if (!s) return { erro: 'Escolha o grupo.' };
+    if (!limpo(d.nome)) return { erro: 'Informe o nome do item.' };
+    try {
+      const r = await incluirItens([].concat(locais).map(l => entrada(e, s, l, d)));
+      return r.incluidos ? { ok: true } : { erro: 'Não entrou: ' + (r.fora[0] || {}).motivo + '.' };
+    } catch (x) { return { erro: x.message }; }
+  }
   /* A trava do renomear tem de olhar onde o dado MORA. Depois da virada
      (22/12/2026) a conferência e a regra de agendamento nascem no banco, e a
      planilha do Google parou naquele dia: perguntar só a ela deixaria
@@ -2929,7 +3013,7 @@
       if (e.setores.some(s => C.norm(s.nome) === C.norm(nome))) throw new Error('Esta empresa já tem o grupo “' + nome + '”.');
       const s = C.novoSetor(nome); e.setores.push(s); C.vincular(e, local, nome, true); estado.sel = { emp: e.id, set: s.id, loc: local };
     }),
-    criarItem: (empId, locais, grupoId, d) => comDesfazer('Item criado.', () => {
+    criarItem: (empId, locais, grupoId, d) => soInclui() ? incluirNaTela(empId, locais, grupoId, d) : comDesfazer('Item criado.', () => {
       const e = empPor(empId), s = e.setores.find(x => x.id === grupoId); if (!s) throw new Error('Escolha o grupo.');
       const nome = limpo(d.nome); if (!nome) throw new Error('Informe o nome do item.');
       const linha = (d.cod || d.un) ? [limpo(d.cod), nome, limpo(d.un)].join('\t') : nome;

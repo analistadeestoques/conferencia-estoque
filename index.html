@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="191">
+<html lang="pt-BR" data-versao="192">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1090,7 +1090,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <section class="grupo" id="gInv"><h4>Inventário</h4><div class="cartao"><button type="button" class="opc" id="mNova"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.200M17 2v4h4"/></svg><b>Zerar um grupo</b><small>Apaga contagens, saldo e observações do grupo</small></button>
 <button type="button" class="opc x" id="mZerar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14"/></svg><b>Zerar saldos da empresa</b><small>Você escolhe a empresa. Baixa um backup antes</small></button></div></section>
 <section class="grupo" id="gAp"><h4>Aparelhos e usuários</h4><div class="cartao"><button type="button" class="opc" id="mSouAdm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><b>Definir-me como administrador</b><small>Libera o cadastro de usuários</small></button>
-<button type="button" class="opc" id="mLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><b>Enviar link de conexão</b><small>Para ligar outro celular ou tablet</small></button>
+<button type="button" class="opc" id="mLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg><b>Conectar um aparelho</b><small>QR Code ou link para celular, tablet ou computador</small></button>
 <button type="button" class="opc" id="mLista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/></svg><b>Enviar lista de itens</b><small>Os aparelhos recebem itens e saldo</small></button>
 <button type="button" class="opc" id="mUsuarios"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 7M18 14c3 1 4 3 4 7"/></svg><b>Usuários</b><small>Ver quem tem acesso, adicionar e trocar senha</small></button>
 <button type="button" class="opc" id="mServ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h11a4 4 0 0 0 0-8 6 6 0 0 0-12-1 4.500 4.500 0 0 0 1 9z"/></svg><b>Conectar ao Google</b><small>Endereço e chave do script</small></button>
@@ -1227,6 +1227,7 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
 <script src="xadrez.js"></script>
 <script src="registro.js"></script>
 <script src="ordem.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
 <script src="teclado.js"></script>
 <script src="pc.js"></script>
