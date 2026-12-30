@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-versao="200">
+<html lang="pt-BR" data-versao="201">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -46,7 +46,7 @@ html[data-tema=noite]{color-scheme:dark;
 html[data-tema=noite] #aviso{background:#a8421a}
 .aparOpcoes select{flex:1;min-width:180px}
 /* Tamanho da letra e faixa com a cor da propriedade: escolhas do modo.js, iguais em tratamento.html. */
-html[data-letra=g] :is(#lista,#pc,#dAjuda,#dFim){zoom:1.12}html[data-letra=gg] :is(#lista,#pc,#dAjuda,#dFim){zoom:1.25}
+html[data-letra=g] :is(#lista,#pc,#dAjuda,#dFim,#dApEnv){zoom:1.12}html[data-letra=gg] :is(#lista,#pc,#dAjuda,#dFim,#dApEnv){zoom:1.25}
 @media(pointer:fine){body::before{content:'';position:fixed;left:0;right:0;top:0;height:6px;background:var(--cor-emp,transparent);z-index:9}}
 .tresP circle{fill:currentColor;stroke:none}
 .validade{grid-column:1/-1;display:flex;flex-direction:column;gap:6px}.validade[hidden]{display:none}
@@ -1029,6 +1029,15 @@ if (matchMedia('(pointer:fine)').matches && location.hash !== '#contar') documen
     <div id="nMsg" role="alert"></div>
     <div class="row"><button type="submit" class="p" id="nOk">Criar</button><button type="button" data-fechar>Cancelar</button></div>
   </form>
+</dialog>
+
+<!-- Envio dos apartamentos (motéis): só a cena e o aviso; quem abre é o tela-motel.js -->
+<dialog id="dApEnv" class="cenaJ" data-icone="enviar">
+  <h3>Enviar apartamentos</h3>
+  <div id="apCena"></div>
+  <p id="apOnde"></p>
+  <div id="apMsg" role="status"></div>
+  <div class="row"><button type="button" data-fechar>Fechar</button></div>
 </dialog>
 
 <dialog id="dFim">

@@ -116,18 +116,38 @@
     if (!confirm('Começar uma nova conferência? As marcações atuais saem deste aparelho.' + (conf().enviada ? '' : ' Elas AINDA NÃO foram enviadas.'))) return;
     comecar(); $('oMsg').textContent = ''; abrirApto(null);
   };
+  /* Janela do envio (30/12/2026): as mesmas cenas da contagem, do mundo.js. Só comemora quando a conferência chegou de verdade;
+     recusa fica com o aviso na tela, sem cena. guardada: a que espera a internet com a janela ainda aberta. */
+  let guardada = null, sumir = 0;
+  const NA_FILA = 'Sem internet: ficou PENDENTE e será enviada quando a conexão voltar, com o app aberto.';
+  const cenaDe = fazer => { try { return fazer(); } catch (e) { return null; /* enfeite: o aviso basta */ } };
+  function dizer(texto, bom) { $('apMsg').textContent = texto; $('apMsg').classList.toggle('bom', bom); }
+  function comemorar(cena, texto, n) { if (cena) cena.foi(n, 'apto', 'aptos'); dizer(texto, true); sumir = setTimeout(() => { if ($('dApEnv').open) $('dApEnv').close(); }, 6000); }
+  $('dApEnv').addEventListener('close', () => { clearTimeout(sumir); guardada = null; $('apCena').className = ''; $('apCena').replaceChildren(); });
+  addEventListener('fila:mudou', ev => {
+    if (!guardada || !$('dApEnv').open || ev.detail.includes(guardada.id)) return;
+    const g = guardada, texto = '✔ A internet voltou e a conferência dos apartamentos foi enviada.'; guardada = null;
+    comemorar(cenaDe(() => window.Envio($('apCena'), g.empresa)), texto, g.n); $('oMsg').textContent = texto;
+  });
   $('oFim').onclick = async () => {
     const m = motel(), c = conf();
     if (M.marcados(m, c) < m.aptos) return;
     if (!A.servidor()) { alert('Primeiro conecte este aparelho ao Google.'); return; }
     const pacote = M.pacote(A.emp(), m, c, { data: c.data, hora: A.agora(), usuario: A.usuario(), aparelho: A.idAparelho() });
     $('oMsg').textContent = 'Enviando…'; $('oFim').disabled = true;
+    const janela = $('dApEnv'), empresa = A.emp().nome, n = M.marcados(m, c);
+    $('apOnde').textContent = empresa + ' · Apartamentos · ' + A.usuario(); dizer('Enviando…', true); janela.showModal();
+    const cena = cenaDe(() => window.Envio($('apCena'), empresa));
     let texto;
     try {
       const erro = await A.enviarPacote(pacote);
-      texto = !erro ? '✔ Conferência dos apartamentos enviada.' : erro.semRede ? 'Sem internet: ficou PENDENTE e será enviada quando a conexão voltar, com o app aberto.' : 'Ficou PENDENTE. O Google recusou: ' + erro.message;
+      texto = !erro ? '✔ Conferência dos apartamentos enviada.' : erro.semRede ? NA_FILA : 'Ficou PENDENTE. O Google recusou: ' + erro.message;
       c.enviada = A.agora(); A.salvar();
-    } catch (e) { texto = 'Sem espaço no aparelho. Envie os pendentes antes.'; }
+      if (!janela.open) { /* a pessoa já fechou: fica o aviso na tela */ }
+      else if (!erro) comemorar(cena, texto, n);
+      else if (erro.semRede) { guardada = { id: pacote.id, n, empresa }; dizer(texto, false); cenaDe(() => window.SemRede($('apCena'), empresa, noCelular())); }
+      else janela.close();
+    } catch (e) { texto = 'Sem espaço no aparelho. Envie os pendentes antes.'; if (janela.open) janela.close(); }
     desenhar(); $('oMsg').textContent = texto;
   };
 

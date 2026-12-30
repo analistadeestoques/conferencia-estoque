@@ -37,14 +37,14 @@
     const pose = ([de, q], i) => { const f = de + Math.floor(i) % q; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
     /* o caminho da prancheta, em arco */
     const arco = q => [176 + 218 * q, 150 - 380 * q * (1 - q) - 18 * q];
-    let chegou = 0, quantos = 0, acabou = false;
+    let chegou = 0, quantos = 0, acabou = false, nomes = ['item', 'itens'];
     const chega = t => {
       const q = suave((t - 180) / 820), [x, y] = arco(q), voa = t > 120 && q < 1, bate = pula((t - 1000) / 340), solta = (t - 1000) / 1000;
       folha.style.opacity = voa ? 1 : 0; folha.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + (-18 + 380 * q).toFixed(0) + 'deg) scale(' + (1 - .35 * q).toFixed(2) + ')';
       rastro.forEach((r, i) => { const p = q - .05 - i * .055, [rx, ry] = arco(Math.max(0, p)); r.style.opacity = voa && p > 0 ? (.85 - i * .11).toFixed(2) : 0; r.style.transform = 'translate(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px) scale(' + (1 - i * .1).toFixed(2) + ')'; });
       const m = t > 1000 && t < 1500 ? Math.sin((t - 1000) / 500 * Math.PI) : 0; pc.style.transform = 'scale(' + (1 + .07 * m).toFixed(3) + ',' + (1 - .05 * m).toFixed(3) + ')';
       const k = t > 1000 ? Math.min(1, bate) : 0; visto.style.opacity = k ? 1 : 0; visto.style.transform = 'scale(' + (k ? 2 - bate : 0).toFixed(3) + ') rotate(' + (-12 + 30 * (1 - k)).toFixed(0) + 'deg)';
-      const c = suave((t - 1250) / 750); const n = Math.round(quantos * c); selo.textContent = n + (n === 1 ? ' item' : ' itens'); selo.style.opacity = quantos ? suave((t - 1150) / 200) : 0; selo.style.transform = 'translateX(-50%) translateY(' + (12 * (1 - suave((t - 1150) / 260))).toFixed(1) + 'px)';
+      const c = suave((t - 1250) / 750); const n = Math.round(quantos * c); selo.textContent = n + ' ' + nomes[n === 1 ? 0 : 1]; selo.style.opacity = quantos ? suave((t - 1150) / 200) : 0; selo.style.transform = 'translateX(-50%) translateY(' + (12 * (1 - suave((t - 1150) / 260))).toFixed(1) + 'px)';
       papel.forEach(p => { const v = solta > 0 && solta < 1.7; p.d.style.opacity = v ? (1 - suave((solta - 1.1) / .6)).toFixed(2) : 0; if (v) p.d.style.transform = 'translate(' + (412 + Math.cos(p.a) * p.v * solta).toFixed(1) + 'px,' + (120 + Math.sin(p.a) * p.v * solta + 190 * solta * solta).toFixed(1) + 'px) rotate(' + (solta * 400 + p.f * 40).toFixed(0) + 'deg)'; });
       if (t < 1000) pose(ANOTA, 0); else pose(FESTA, Math.min((t - 1000) / 75, 29.9));
       if (t >= 3300) { pose(FESTA, 0); acabou = true; }
@@ -58,7 +58,7 @@
       antes = agora; if (chegou) chega(agora - chegou); else pose(ANOTA, (agora - inicio) / 105);
     };
     if (!parado) requestAnimationFrame(passo);
-    return { foi: n => { quantos = n || 0; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
+    return { foi: (n, um, varios) => { quantos = n || 0; if (um) nomes = [um, varios]; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
   };
 
   /* Sem internet (30/12/2026): não é festa nem erro. O analista guarda a prancheta no aparelho, com um relógio de "esperando",

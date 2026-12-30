@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [201, '30/12/2026', 'Apartamentos dos motéis: o envio agora abre a mesma janela da contagem, com a prancheta indo para o computador e o número de apartamentos. Sem internet, mostra que ficou guardada e avisa quando chegar.'],
   [200, '30/12/2026', 'Carregando: quando a busca demora mais de meio segundo, e enquanto a planilha é gravada, o analista caminha entre os produtos do lugar. Some assim que a resposta chega. Busca rápida continua sem animação.'],
   [199, '30/12/2026', 'Sem internet: ao enviar sem conexão, o app mostra a contagem sendo guardada no aparelho. Se a internet voltar com a janela aberta, ela é enviada e aparece o visto. O botão Enviar pendentes continua igual.'],
   [198, '30/12/2026', 'Tudo certo: quando uma conferência é finalizada com todos os itens batendo, a prateleira ganha os vistos e o selo. Aparece num cartão no canto e some sozinho. Com falta, sobra ou item sem contagem, nada muda.'],

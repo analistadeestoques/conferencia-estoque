@@ -703,7 +703,7 @@
 
   /* Identificação de quem conta (sem senha) e data automática. */
   /* Número mostrado na tela; deve ser o mesmo do CACHE em sw.js. */
-  const VERSAO = 200;
+  const VERSAO = 201;
   /* Até a 99, o número corrido; da 100 em diante, separado por pontos (101 aparece como 1.0.1). */
   const rotuloVersao = v => Number(v) >= 100 ? String(v).split('').join('.') : String(v);
   const SESSAO = KEY + '-sessao';
@@ -1715,6 +1715,8 @@
     const n = lerFila().length;
     $('bPend').hidden = !n;
     $('bPend').textContent = '⏳ Enviar pendentes (' + n + ')';
+    /* A tela dos apartamentos acompanha a contagem dela por aqui (tela-motel.js). */
+    dispatchEvent(new CustomEvent('fila:mudou', { detail: lerFila().map(x => x.id) }));
     /* A janela ainda mostra "sem internet" e a contagem dela acabou de sair da fila: chegou de verdade, então comemora. */
     if (guardada && $('dFim').open && !lerFila().some(x => x.id === guardada.id)) chegouAtrasada();
   }

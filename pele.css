@@ -142,3 +142,6 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .eCoisa{position:absolute;bottom:0;width:90px;display:flex;justify-content:center;align-items:flex-end}.mPalco .eCoisa img{max-width:90px}
 .mEspera .eEu{left:69px;top:12px;transform:scale(.62)}
 @media (prefers-reduced-motion:reduce){.eFila,.mEspera{animation:none}}
+
+/* ---------- envio dos apartamentos ---------- */
+#dApEnv #apOnde{text-align:center;color:var(--mut);margin:0 0 6px}#dApEnv #apMsg{font-size:16px;font-weight:600;text-align:center;margin:0 0 12px;color:var(--tx-falta)}#dApEnv #apMsg.bom{color:var(--tx-ok)}
