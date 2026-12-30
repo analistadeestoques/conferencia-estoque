@@ -118,3 +118,11 @@ html[data-tela=config] #pc .obLugar{top:4px;height:82px}
 .aChao{position:absolute;left:-1500px;width:3540px;top:520px;height:1600px;border-radius:50%/9%;box-shadow:0 -5px 0 rgba(255,255,255,.45)}
 .aMarco{position:absolute;left:0;bottom:104px;transform-origin:50% 100%}.aMarco img,.aCaixa img{display:block}.aCaixa{position:absolute;opacity:0;transform-origin:50% 100%}
 .aNome{position:absolute;left:-60px;right:-60px;top:112px;text-align:center;font-size:42px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#12305a;opacity:0}
+
+/* ---------- tudo certo (Certo, no mundo.js) ---------- */
+#tudoCerto{position:fixed;inset:auto 20px 20px auto;width:min(360px,calc(100vw - 40px));margin:0;padding:12px;border:1px solid var(--bd);border-radius:20px;background:var(--card);color:var(--tx);box-shadow:0 14px 40px rgba(15,35,65,.28);cursor:pointer;transition:opacity .25s,transform .25s}#tudoCerto.sai{opacity:0;transform:translateY(12px)}
+#tudoCerto .mEnvio{margin:0 0 9px}.txCerto{text-align:center;font-weight:700;color:var(--tx-ok)}
+#dProx .mCerto{margin:0 auto 8px;max-width:330px}#dProx .txCerto{margin-bottom:10px}
+.cMovel{position:absolute;left:264px;top:72px;width:238px;height:196px;border-radius:12px;background:linear-gradient(#0000 82px,#a9743f 82px 92px,#0000 92px 176px,#a9743f 176px 186px,#0000 186px),#fff7ea;border:6px solid #c08a50;border-bottom-width:4px}
+.cVaga{position:absolute;width:62px;height:72px;display:flex;align-items:flex-end;justify-content:center}.mPalco .cVaga img{max-height:66px;max-width:60px}.cVisto{position:absolute;right:-6px;top:-4px;width:30px;height:30px;transform:scale(0)}
+.cSelo{left:470px;right:auto;top:42px}.cSelo img{height:66px}

@@ -61,6 +61,44 @@
     return { foi: n => { quantos = n || 0; if (parado) chega(3300); else chegou = performance.now(); }, em: ms => chega(ms) };
   };
 
+  /* Tudo certo (30/12/2026): a conferência fechou com todos os itens batendo. O analista passa pela prateleira, cada produto
+     ganha o visto, e no fim vem o selo. Quem decide se é "tudo certo" é o tratamento.js; aqui só se desenha. */
+  window.Certo = (caixa, empresa, total) => {
+    const l = LUGARES[LUGAR_DE(empresa)], parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    caixa.replaceChildren(); caixa.className = 'mundo mEnvio mCerto'; caixa.setAttribute('aria-hidden', 'true');
+    const palco = el('mPalco', caixa), medir = () => { palco.style.transform = 'scale(' + caixa.clientWidth / 540 + ')'; };
+    medir(); if (window.ResizeObserver) new ResizeObserver(medir).observe(caixa);
+    el('mCeu', palco, 'background:linear-gradient(180deg,' + l.ceu + ')'); el('mChaoE', palco, 'background:' + l.chao);
+    img(l.marco[0], el('mFundoE', palco), l.marco[1] * .72);
+    el('mSombra', palco, 'left:112px;top:266px'); el('mSombra', palco, 'left:258px;top:264px;width:250px');
+    const movel = el('cMovel', palco), [a, b, c] = l.itens;
+    const vistos = [a, b, c, c, a, b].map((n, i) => { const v = el('cVaga', movel, 'left:' + (12 + i % 3 * 76) + 'px;top:' + (i < 3 ? 10 : 102) + 'px'); img(n, v); const k = el('cVisto', v); k.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="11" fill="#1f9d63" stroke="#fff" stroke-width="2"/><path d="M7 12.4l3.4 3.4L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return { v, k }; });
+    const eu = el('mEu', palco, 'left:74px;top:52px'), selo = el('mCarimbo cSelo', palco); img('selo', selo);
+    const conta = el('mQuantos', palco, 'left:383px;top:20px'), papel = Array.from({ length: 14 }, (_, i) => ({ d: el('mPapel', palco, 'background:' + ['#f0b429', '#1f3d6b', '#2fb27c', '#ffffff'][i % 4]), a: -2.7 + i * .17, v: 190 + (i * 53 % 90), f: i * 1.9 }));
+    const pose = ([de, q], i) => { const f = de + Math.floor(i) % q; eu.style.backgroundPosition = -(f % 8) * LQ + 'px ' + -Math.floor(f / 8) * AQ + 'px'; };
+    const cena = t => {
+      let feitos = 0;
+      vistos.forEach((x, i) => { const q = (t - 260 - i * 150) / 260, k = Math.max(0, pula(q)), m = q > 0 && q < 1 ? Math.sin(q * Math.PI) : 0; if (q > 0) feitos++; x.k.style.transform = 'scale(' + k.toFixed(3) + ')'; x.v.style.transform = 'translateY(' + (-9 * m).toFixed(1) + 'px)'; });
+      const f = (t - 1300) / 1000, k = Math.max(0, pula((t - 1300) / 340));
+      selo.style.opacity = k ? 1 : 0; selo.style.transform = 'scale(' + (k ? 2 - Math.min(k, 1.2) : 0).toFixed(3) + ') rotate(' + (-12 + 30 * (1 - Math.min(1, k))).toFixed(0) + 'deg)';
+      conta.textContent = Math.round(total * feitos / 6) + ' de ' + total; conta.style.opacity = suave((t - 200) / 200); conta.style.transform = 'translateX(-50%)';
+      papel.forEach(p => { const v = f > 0 && f < 1.7; p.d.style.opacity = v ? (1 - suave((f - 1.1) / .6)).toFixed(2) : 0; if (v) p.d.style.transform = 'translate(' + (383 + Math.cos(p.a) * p.v * f).toFixed(1) + 'px,' + (120 + Math.sin(p.a) * p.v * f + 190 * f * f).toFixed(1) + 'px) rotate(' + (f * 400 + p.f * 40).toFixed(0) + 'deg)'; });
+      if (t < 1300) pose(ANOTA, t / 105); else pose(FESTA, Math.min((t - 1300) / 75, 29.9));
+    };
+    if (parado) { cena(9000); return { em: cena }; }
+    cena(0);
+    let inicio = 0, antes = 0;
+    const passo = agora => {
+      if (!caixa.isConnected) return;
+      inicio = inicio || agora; const t = agora - inicio;
+      if (t < 3600) requestAnimationFrame(passo);
+      if (agora - antes < 22 && t < 3600) return;
+      antes = agora; cena(t);
+    };
+    requestAnimationFrame(passo);
+    return { em: cena };
+  };
+
   /* Abertura (30/12/2026): enquanto o app carrega por baixo, o analista chega ao lugar e as caixas se arrumam. O #abre é aberto
      no começo do index.html, uma vez por abertura; some em 1,5 segundo, no primeiro toque ou na primeira tecla. */
   window.Abertura = (caixa, lugar) => {

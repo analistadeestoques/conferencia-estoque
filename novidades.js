@@ -1,5 +1,6 @@
 /* Histórico mostrado em Menu → Novidades. A cada versão publicada, acrescentar uma linha no topo. */
 window.NOVIDADES = [
+  [198, '30/12/2026', 'Tudo certo: quando uma conferência é finalizada com todos os itens batendo, a prateleira ganha os vistos e o selo. Aparece num cartão no canto e some sozinho. Com falta, sobra ou item sem contagem, nada muda.'],
   [197, '30/12/2026', 'Abertura nova: enquanto o app carrega, o analista chega ao lugar da empresa e arruma as caixas. Dura um segundo e meio e some ao tocar na tela ou ao começar a digitar.'],
   [196, '30/12/2026', 'Contagem enviada: quando a contagem chega ao computador, a prancheta voa até ele, ganha o visto e mostra quantos itens foram. A janela fecha sozinha em alguns segundos. Sem internet, continua o aviso de pendente, sem comemoração.'],
   [195, '30/12/2026', 'Visual novo: cada empresa é um lugar (praia, piscina, hotel no centro da cidade, noite de lua e cristal) e cada tela, grupo, produto e situação tem a sua figura. O título diz, numa frase, o que falta fazer. A Aparência saiu de Configurações e da Ajuda e ficou ao lado do seu nome, com uma paleta de pintura; a cor de destaque deu lugar à cor da empresa. No celular, nada mudou de lugar, e quem está sem contagem vê o analista percorrendo os cinco lugares, contando e montando o gráfico.'],

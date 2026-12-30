@@ -714,12 +714,32 @@
     if (!lote.length) return msg('Para finalizar, escolha o número na lista do alto: ' + fora.join(', ') + '.');
     abrirPlanilha(lote, fora);
   }
+  /* "Tudo certo" (30/12/2026): só quando TODOS os itens foram contados e bateram. Item sem contagem, sem saldo, em conflito ou em
+     recontagem não conta como certo, nem conferência de motel com apartamento por conferir. Diferença já ajustada também não. */
+  const tudoBateu = linhas => !!linhas.length && !aptosFora.length && linhas.every(l => l.tipo === 'ok' && K.etapa(l) !== 'recontagem');
+  const fraseCerto = n => 'Tudo certo: ' + (n === 1 ? 'o item bateu' : 'os ' + n + ' itens bateram') + ' com o sistema.';
+  function festejar(n) {
+    const desenhar = pai => {
+      const cena = el('div'), t = el('div', 'txCerto', fraseCerto(n)); pai.replaceChildren(cena, t);
+      try { window.Certo(cena, $('emp').value, n); } catch (e) { cena.remove(); /* enfeite: a frase basta */ }
+    };
+    /* Com a janela das outras conferências aberta, a cena vai no alto dela; senão, num cartão no canto que some sozinho. */
+    if ($('dProx').open) return desenhar($('xFesta'));
+    const velho = $('tudoCerto'); if (velho) velho.remove();
+    const d = el('div'); d.id = 'tudoCerto'; d.setAttribute('popover', 'manual'); d.setAttribute('role', 'status');
+    if (!d.showPopover) return;
+    document.body.append(d); d.showPopover(); desenhar(d);
+    const sair = () => { d.classList.add('sai'); setTimeout(() => d.remove(), 260); };
+    d.onclick = sair; setTimeout(sair, 6500);
+  }
+  $('dProx').addEventListener('close', () => $('xFesta').replaceChildren());
+  let concluidasAgora = [];
   /* planilha: { nome } quando foi gravada, false quando a pessoa finalizou sem gravar; sem nada, não há planilha para este setor. */
   async function finalizar(extra, antesDePerguntar, planilha) {
     let certo = false;
     $('guardar').disabled = true;
     try {
-      const resultado = K.historico(atual);
+      const resultado = K.historico(atual), bateu = tudoBateu(atual.linhas) && atual.linhas.length;
       if (conf) {
         conferencias = (await chamar('concluirConferencia', { id: conf.id, resultado, diferencas: resultado.itens.length, planilha, contou: atual.responsaveis })).conferencias; copiarConf(conferencias);
         conf = conferencias.find(c => c.id === conf.id) || conf;
@@ -728,6 +748,7 @@
         certo = true;
         if (antesDePerguntar) await antesDePerguntar();
         perguntarProxima(extra);
+        if (bateu) festejar(bateu);
       } else { await pedir('salvarComparacao', { resultado }); msg('Conferência finalizada e guardada no histórico.' + extra); }
     } catch (e) { msg(e.message); }
     $('guardar').disabled = false;
@@ -979,13 +1000,15 @@
   async function concluirId(x, planilha) {
     const resultado = K.historico({ data: x.c.data, linhas: x.linhas });
     conferencias = (await chamar('concluirConferencia', { id: x.c.id, resultado, diferencas: resultado.itens.length, planilha, contou: x.quem })).conferencias; copiarConf(conferencias);
+    concluidasAgora.push({ id: Q.idTxt(x.c.id), linhas: x.linhas });
   }
   function depoisDoLote(feitas, extra) {
     listarIds(); mostrarFim();
     const texto = 'Finalizada(s): ' + feitas.join(', ') + '.' + extra;
     msg(texto);
-    if (!doId().some(c => !finalizada(c))) return;
-    perguntarProxima(extra, texto);
+    const linhas = concluidasAgora.filter(x => feitas.includes(x.id)).flatMap(x => x.linhas); concluidasAgora = [];
+    if (doId().some(c => !finalizada(c))) perguntarProxima(extra, texto);
+    if (tudoBateu(linhas)) festejar(linhas.length);
   }
   /* Enquanto grava, nada na janela pode ser tocado nem fechado. */
   let gravando = false;
