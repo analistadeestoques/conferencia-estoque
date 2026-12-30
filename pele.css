@@ -86,3 +86,4 @@ td.comItem{position:relative;padding-left:52px!important}td.comItem>.fig{positio
 @media (max-width:720px){.it:has(.pts)>.figIt{display:block}html[data-letra=gg] .it>.figIt{display:none!important}}
 @media (max-width:350px){html[data-letra=g] .it>.figIt{display:none!important}}
 .miolo>.obLugar{top:-20px;right:0;height:84px}
+html[data-tela=config] #pc .obLugar{top:4px;height:82px}
